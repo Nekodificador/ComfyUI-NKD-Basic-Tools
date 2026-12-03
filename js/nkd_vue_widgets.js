@@ -24311,42 +24311,57 @@ app.registerExtension({
       );
       const EDITOR_MIN_H = 90;
       let overheadH = MIN_EDITOR_H - EDITOR_MIN_H;
-      const innerComputeSize = domWidget.computeSize;
-      domWidget.computeSize = (width) => {
-        const result2 = innerComputeSize(width);
+      const measureOverhead = () => {
         const root = container.firstElementChild;
         const editorEl = container.querySelector(".nkd-pvar-editor");
         if (root && editorEl && root.offsetHeight > 0 && editorEl.offsetHeight > 0) {
           overheadH = root.offsetHeight - editorEl.offsetHeight;
         }
-        result2[1] = overheadH + EDITOR_MIN_H + ROW_SAFETY;
+        return overheadH;
+      };
+      const innerComputeSize = domWidget.computeSize;
+      const classicComputeSize = (width) => {
+        const result2 = innerComputeSize(width);
+        result2[1] = measureOverhead() + EDITOR_MIN_H + ROW_SAFETY;
         return result2;
+      };
+      Object.defineProperty(domWidget, "computeSize", {
+        configurable: true,
+        get: () => {
+          var _a2;
+          return ((_a2 = window.LiteGraph) == null ? void 0 : _a2.vueNodesMode) ? void 0 : classicComputeSize;
+        }
+      });
+      domWidget.computeLayoutSize = () => ({ minHeight: overheadH + EDITOR_MIN_H, minWidth: MIN_W });
+      const fitEditor = (node) => {
+        var _a2;
+        if (((_a2 = window.LiteGraph) == null ? void 0 : _a2.vueNodesMode) || !node.size) return;
+        const editorEl = container.querySelector(".nkd-pvar-editor");
+        if (!editorEl) return;
+        const overhead = node.computeSize()[1] - EDITOR_MIN_H;
+        const available = Math.max(EDITOR_MIN_H, node.size[1] - overhead);
+        if (Math.abs(available - editorEl.offsetHeight) > 2) {
+          editorEl.style.height = available + "px";
+        }
       };
       const syncFill = () => {
         var _a2, _b2;
         const on = !!((_a2 = window.LiteGraph) == null ? void 0 : _a2.vueNodesMode);
         const root = container.firstElementChild;
-        if (!root || root.classList.contains("fill") === on) return;
+        if (!root) return;
+        if (on) (_b2 = container.querySelector(".nkd-pvar-editor")) == null ? void 0 : _b2.style.removeProperty("height");
+        if (root.classList.contains("fill") === on) return;
         root.classList.toggle("fill", on);
         container.style.display = on ? "flex" : "";
         container.style.flexDirection = on ? "column" : "";
-        if (on) (_b2 = container.querySelector(".nkd-pvar-editor")) == null ? void 0 : _b2.style.removeProperty("height");
+        if (!on) requestAnimationFrame(() => fitEditor(this));
       };
       syncFill();
       const origResize = this.onResize;
       this.onResize = function(size) {
-        var _a2;
         origResize == null ? void 0 : origResize.apply(this, arguments);
         if (size[0] < MIN_W) size[0] = MIN_W;
-        if ((_a2 = window.LiteGraph) == null ? void 0 : _a2.vueNodesMode) return;
-        const editorEl = container.querySelector(".nkd-pvar-editor");
-        if (!editorEl) return;
-        const computed2 = this.computeSize();
-        const overhead = computed2[1] - EDITOR_MIN_H;
-        const available = Math.max(EDITOR_MIN_H, size[1] - overhead);
-        if (Math.abs(available - editorEl.offsetHeight) > 2) {
-          editorEl.style.height = available + "px";
-        }
+        fitEditor(this);
       };
       requestAnimationFrame(() => {
         instance == null ? void 0 : instance.setSaved((savedWidget == null ? void 0 : savedWidget.value) ?? "");
@@ -24362,6 +24377,7 @@ app.registerExtension({
       };
       const varsTimer = window.setInterval(() => {
         syncFill();
+        measureOverhead();
         syncLabels(this);
         instance == null ? void 0 : instance.setVariables(readVariables(this));
       }, 800);
@@ -24373,6 +24389,7 @@ app.registerExtension({
           syncLabels(this);
           instance == null ? void 0 : instance.deserialise(textWidget.value ?? "");
           instance == null ? void 0 : instance.setVariables(readVariables(this));
+          fitEditor(this);
         });
         return r;
       };

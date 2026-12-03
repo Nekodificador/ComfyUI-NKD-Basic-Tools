@@ -336,29 +336,61 @@ comfyApp.registerExtension({
       // become the minimum and the node could grow but never shrink back.
       const EDITOR_MIN_H = 90;
       let overheadH = MIN_EDITOR_H - EDITOR_MIN_H;
-      const innerComputeSize = domWidget.computeSize;
-      domWidget.computeSize = (width: number) => {
-        const result = innerComputeSize(width);
+      const measureOverhead = () => {
         const root = container.firstElementChild as HTMLElement | null;
         const editorEl = container.querySelector<HTMLElement>(".nkd-pvar-editor");
         if (root && editorEl && root.offsetHeight > 0 && editorEl.offsetHeight > 0) {
           overheadH = root.offsetHeight - editorEl.offsetHeight;
         }
-        result[1] = overheadH + EDITOR_MIN_H + ROW_SAFETY;
+        return overheadH;
+      };
+      const innerComputeSize = domWidget.computeSize;
+      const classicComputeSize = (width: number) => {
+        const result = innerComputeSize(width);
+        result[1] = measureOverhead() + EDITOR_MIN_H + ROW_SAFETY;
         return result;
       };
+      // Nodes 2.0 (frontend 1.61+) gives a widget with computeSize a fixed-height
+      // row; only computeLayoutSize makes the row growable so the editor fills
+      // the node. Hide computeSize there and keep it for the classic canvas.
+      Object.defineProperty(domWidget, "computeSize", {
+        configurable: true,
+        get: () => ((window as any).LiteGraph?.vueNodesMode ? undefined : classicComputeSize),
+      });
+      // Cached overhead only: the frontend calls this every resize frame, and
+      // reading offsetHeight here forces a page-wide reflow that lags every node.
+      // The varsTimer poll keeps overheadH fresh.
+      domWidget.computeLayoutSize = () => ({ minHeight: overheadH + EDITOR_MIN_H, minWidth: MIN_W });
 
       // Nodes 2.0 stretches the widget host to the node's height (growable row):
       // let the editor flex-fill it there. Classic keeps the onResize sizing below —
       // filling the host there would feed back into the content-measuring resize.
+      // Classic: grow/shrink the editor to fill the node. Runs on corner drags and
+      // also on load / leaving Nodes 2.0, where the node arrives at its saved size
+      // without an onResize and the editor would otherwise stay at its CSS height.
+      const fitEditor = (node: any) => {
+        if ((window as any).LiteGraph?.vueNodesMode || !node.size) return;
+        const editorEl = container.querySelector<HTMLElement>(".nkd-pvar-editor");
+        if (!editorEl) return;
+        const overhead = node.computeSize()[1] - EDITOR_MIN_H;
+        const available = Math.max(EDITOR_MIN_H, node.size[1] - overhead);
+        if (Math.abs(available - editorEl.offsetHeight) > 2) {
+          editorEl.style.height = available + "px";
+        }
+      };
+
       const syncFill = () => {
         const on = !!(window as any).LiteGraph?.vueNodesMode;
         const root = container.firstElementChild as HTMLElement | null;
-        if (!root || root.classList.contains("fill") === on) return;
+        if (!root) return;
+        // The mode flag reads classic for a moment while a workflow loads, and
+        // fitEditor may pin a px height then — clear it on every pass, not only on toggle.
+        if (on) container.querySelector<HTMLElement>(".nkd-pvar-editor")?.style.removeProperty("height");
+        if (root.classList.contains("fill") === on) return;
         root.classList.toggle("fill", on);
         container.style.display = on ? "flex" : "";
         container.style.flexDirection = on ? "column" : "";
-        if (on) container.querySelector<HTMLElement>(".nkd-pvar-editor")?.style.removeProperty("height");
+        if (!on) requestAnimationFrame(() => fitEditor(this));
       };
       syncFill();
 
@@ -366,16 +398,7 @@ comfyApp.registerExtension({
       this.onResize = function (size: [number, number]) {
         origResize?.apply(this, arguments);
         if (size[0] < MIN_W) size[0] = MIN_W;
-        if ((window as any).LiteGraph?.vueNodesMode) return;
-        // Grow/shrink the editor to fill the node when user drags a corner.
-        const editorEl = container.querySelector<HTMLElement>(".nkd-pvar-editor");
-        if (!editorEl) return;
-        const computed = this.computeSize();
-        const overhead = computed[1] - EDITOR_MIN_H;
-        const available = Math.max(EDITOR_MIN_H, size[1] - overhead);
-        if (Math.abs(available - editorEl.offsetHeight) > 2) {
-          editorEl.style.height = available + "px";
-        }
+        fitEditor(this);
       };
 
       // First render once widget values exist + keep chips/sockets in sync.
@@ -395,6 +418,7 @@ comfyApp.registerExtension({
       // Vue Nodes (2.0) never calls onDrawBackground — poll instead.
       const varsTimer = window.setInterval(() => {
         syncFill(); // also catches a runtime switch between classic and Nodes 2.0
+        measureOverhead();
         syncLabels(this);
         instance?.setVariables(readVariables(this));
       }, 800);
@@ -408,6 +432,7 @@ comfyApp.registerExtension({
           syncLabels(this);
           instance?.deserialise(textWidget.value ?? "");
           instance?.setVariables(readVariables(this));
+          fitEditor(this);
         });
         return r;
       };
