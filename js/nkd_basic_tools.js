@@ -65,16 +65,31 @@ const RULES = {
       if (found) refreshNode(node);
     },
   },
-  // Custom Width/Height only mean something under 'Custom'.
+  // Custom Width/Height only mean something under 'Custom', Multiple under Model 'Custom'.
   NKDResolutionSelector: {
-    watch: ["aspect_ratio"],
+    watch: ["aspect_ratio", "model"],
     apply(node) {
-      const custom = node.widgets?.find((w) => w.name === "aspect_ratio")?.value === "Custom";
+      const w = (n) => node.widgets?.find((x) => x.name === n);
+      const custom = w("aspect_ratio")?.value === "Custom";
       for (const name of ["custom_width", "custom_height"]) {
-        const w = node.widgets?.find((x) => x.name === name);
-        if (!w) continue;
-        if (custom) showWidget(w);
-        else hideWidget(w);
+        if (!w(name)) continue;
+        if (custom) showWidget(w(name));
+        else hideWidget(w(name));
+      }
+      const model = w("model");
+      const multiple = w("multiple");
+      if (model && multiple) {
+        // Workflows saved before Model existed put their Multiple in its slot.
+        if (typeof model.value === "number") {
+          multiple.value = model.value;
+          model.value = model.options.values.find((v) => v.endsWith(`(${multiple.value})`)) ?? "Custom";
+        }
+        // Switching to Custom starts from the multiple the previous model was using.
+        const prev = node._nkdModel?.match(/\((\d+)\)$/);
+        if (model.value === "Custom" && prev) multiple.value = Number(prev[1]);
+        node._nkdModel = model.value;
+        if (model.value === "Custom") showWidget(multiple);
+        else hideWidget(multiple);
       }
       refreshNode(node);
     },

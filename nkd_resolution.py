@@ -36,6 +36,14 @@ _ASPECT_RATIOS = {
     "32:9 Horizontal": (32, 9),
 }
 
+# Rounding each model family needs: VAE downscale × patch size. None = the Multiple widget.
+_MODELS = {
+    "SD 1.5 / SDXL (8)":                      8,
+    "Flux / Klein / Qwen / Wan / Z-Image (16)": 16,
+    "LTX Video / MiniMax H3 / Wan 2.2 5B (32)": 32,
+    "Custom":                                 None,
+}
+
 
 def _fit(w_parts: float, h_parts: float, megapixels: float, multiple: int) -> tuple[int, int]:
     scale = math.sqrt(megapixels * 1024 * 1024 / (w_parts * h_parts))
@@ -61,7 +69,7 @@ class NKDResolutionSelector(io.ComfyNode):
                                tooltip="The shape of the output. 'As Reference' copies "
                                        "the shape of the connected image. 'Custom' uses "
                                        "Custom Width and Custom Height."),
-                io.Float.Input("megapixels", default=1.0, min=0.1, max=1_000_000.0, step=0.1,  # no real cap: the frontend needs a number
+                io.Float.Input("megapixels", default=1.0, min=0.01, max=1_000_000.0, step=0.01,  # no real cap: the frontend needs a number
                                display_name="Megapixels",
                                tooltip="Target size in megapixels. 1.0 MP ≈ 1024×1024 "
                                        "for a square. Ignored by 'Custom'."),
@@ -73,10 +81,15 @@ class NKDResolutionSelector(io.ComfyNode):
                 io.Int.Input("custom_height", default=1024, min=64, max=1_000_000, step=8,
                              display_name="Custom Height",
                              tooltip="Height in pixels. Only used when Aspect Ratio is Custom."),
-                io.Int.Input("multiple", default=16, min=8, max=128, step=4, advanced=True,
+                io.Combo.Input("model", options=list(_MODELS),
+                               default="Flux / Klein / Qwen / Wan / Z-Image (16)",
+                               display_name="Model",
+                               tooltip="The model you generate with; picks the rounding it "
+                                       "needs. 'Custom' uses Multiple."),
+                io.Int.Input("multiple", default=16, min=8, max=128, step=4,
                              display_name="Multiple",
-                             tooltip="Round the result to a multiple of this. 16 is safe "
-                                     "for every current model, 8 for SD-era ones."),
+                             tooltip="Round the result to a multiple of this. Only used "
+                                     "when Model is Custom."),
                 io.Image.Input("image", optional=True,
                                tooltip="Shape source for 'As Reference'."),
             ],
@@ -88,7 +101,9 @@ class NKDResolutionSelector(io.ComfyNode):
 
     @classmethod
     def execute(cls, aspect_ratio: str, megapixels: float, custom_width: int,
-                custom_height: int, multiple: int, image=None, preview=None) -> io.NodeOutput:
+                custom_height: int, model: str, multiple: int, image=None,
+                preview=None) -> io.NodeOutput:
+        multiple = _MODELS[model] or multiple
         parts = _ASPECT_RATIOS[aspect_ratio]
         if aspect_ratio == "As Reference" and image is not None:
             parts = (image.shape[2], image.shape[1])

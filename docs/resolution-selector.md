@@ -8,7 +8,10 @@ Resolution Selector but with the ratio list of 😺NKD Klein Presampling.
 - 24 named ratios, vertical and horizontal, with a live preview of the result.
 - **As Reference** copies the shape of a connected image and scales it to the budget.
 - **Custom** takes your own width and height, rounded to the multiple.
-- **Multiple** (advanced) rounds the result. 16 is safe for every current model.
+- **Model** picks the rounding your model needs: 8 for SD 1.5 / SDXL, 16 for
+  Flux, Klein, Qwen, Wan and Z-Image, 32 for LTX Video, MiniMax H3 and Wan 2.2 5B.
+  **Custom** shows **Multiple** to set it yourself.
+- **Megapixels** goes in steps of 0.01, so 0.95 MP is fine.
 
 <br clear="left">
 
