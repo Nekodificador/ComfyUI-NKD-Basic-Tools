@@ -76,6 +76,11 @@ const RULES = {
         if (custom) showWidget(w(name));
         else hideWidget(w(name));
       }
+      // Custom sizes come from width and height, so the megapixel budget is ignored.
+      if (w("megapixels")) {
+        if (custom) hideWidget(w("megapixels"));
+        else showWidget(w("megapixels"));
+      }
       const model = w("model");
       const multiple = w("multiple");
       if (model && multiple) {
@@ -84,10 +89,10 @@ const RULES = {
           multiple.value = model.value;
           model.value = model.options.values.find((v) => v.endsWith(`(${multiple.value})`)) ?? "Custom";
         }
-        // Switching to Custom starts from the multiple the previous model was using.
-        const prev = node._nkdModel?.match(/\((\d+)\)$/);
-        if (model.value === "Custom" && prev) multiple.value = Number(prev[1]);
-        node._nkdModel = model.value;
+        // Multiple always holds the model's rounding: the preview reads it, and
+        // switching to Custom starts from the value the model was using.
+        const fromModel = model.value.match(/\((\d+)\)$/);
+        if (fromModel) multiple.value = Number(fromModel[1]);
         if (model.value === "Custom") showWidget(multiple);
         else hideWidget(multiple);
       }
