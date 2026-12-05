@@ -6873,7 +6873,7 @@ function saveLibrary() {
   }, 400);
 }
 const STYLE_ID = "nkd-modal-styles";
-const CSS$1 = `
+const CSS$2 = `
 .nkd-modal-overlay {
   position: fixed; inset: 0; z-index: 100000;
   display: flex; align-items: center; justify-content: center;
@@ -7055,7 +7055,7 @@ function ensureNkdModalStyles() {
   if (document.getElementById(STYLE_ID)) return;
   const el = document.createElement("style");
   el.id = STYLE_ID;
-  el.textContent = CSS$1;
+  el.textContent = CSS$2;
   document.head.appendChild(el);
 }
 function div$1(cls) {
@@ -7357,15 +7357,227 @@ function nkdSelect(options, value, onChange, title) {
   }, { passive: false });
   return sel;
 }
-const _hoisted_1$7 = ["onMousedown"];
-const _hoisted_2$7 = { class: "nkd-pvar-bar" };
-const _hoisted_3$7 = ["title", "onClick"];
-const _hoisted_4$5 = { class: "nkd-pvar-lib-head" };
-const _hoisted_5$2 = ["value", "onChange"];
-const _hoisted_6$2 = ["onClick"];
-const _hoisted_7$2 = ["onClick"];
-const _hoisted_8 = ["value", "onInput"];
-const _hoisted_9 = {
+const PROFILES = [
+  { id: "none", label: "None", refs: [] },
+  {
+    id: "qwen-edit",
+    label: "Qwen Image Edit (2509 / 2511)",
+    refs: [{ template: "Picture {n}", kind: "picture", one: "Picture", noun: "pictures", base: 1, max: 3 }]
+  },
+  {
+    id: "qwen-21",
+    label: "Qwen Image 2.1",
+    refs: [{ template: "<image{n}>", kind: "picture", one: "Image", noun: "images", base: 1, max: 16 }]
+  },
+  {
+    // Picture has no max: Reference to Video takes 9, the image nodes up to 100.
+    id: "minimax-h3",
+    label: "MiniMax H3",
+    dialogue: true,
+    // The structured prompt of MiniMax's guide, in its order.
+    sections: [
+      "subject_definitions",
+      "summary",
+      "retention_analysis",
+      "detailed_description",
+      "overall_soundscape",
+      "non_diegetic_music"
+    ],
+    refs: [
+      { template: "<Picture {n}>", kind: "picture", one: "Picture", noun: "pictures", base: 1 },
+      { template: "<Video {n}>", kind: "video", one: "Video", noun: "videos", base: 1, max: 3 },
+      // 3 standalone clips + 3 video soundtracks share the <Audio n> count.
+      { template: "<Audio {n}>", kind: "audio", one: "Audio", noun: "audio clips", base: 1, max: 6 },
+      { template: "<Subject {n}>", kind: "subject", one: "Subject", noun: "subjects", base: 1 }
+    ]
+  },
+  {
+    // ComfyUI's partner nodes rewrite @Image1 to "Image 1" before sending.
+    id: "partner-at",
+    label: "API nodes: MiniMax H3 / Ideogram (@Image1)",
+    ignoreCase: true,
+    refs: [
+      { template: "@Image{n}", kind: "picture", one: "Image", noun: "images", base: 1, max: 9 },
+      { template: "@Video{n}", kind: "video", one: "Video", noun: "videos", base: 1, max: 3 },
+      { template: "@Audio{n}", kind: "audio", one: "Audio", noun: "audio clips", base: 1, max: 3 }
+    ]
+  },
+  {
+    id: "flux2",
+    label: "FLUX.2 / Klein",
+    ignoreCase: true,
+    refs: [{ template: "image {n}", kind: "picture", one: "Reference image", noun: "reference images", base: 1, max: 10 }]
+  },
+  {
+    id: "flux3",
+    label: "FLUX 3 layout",
+    refs: [
+      { template: "<ref_image_{n}>", kind: "picture", one: "Reference image", noun: "reference images", base: 0, max: 10 },
+      { template: "<obj_{n}>", kind: "object", one: "Box", noun: "boxes", base: 1 }
+    ]
+  }
+];
+const OFFICIAL_TAGS = /* @__PURE__ */ new Set(["scenetrans", "cutoff", "|cutoff|"]);
+const SINGLE_TAGS = /* @__PURE__ */ new Set([
+  "pause",
+  "long pause",
+  "breath",
+  "inhale",
+  "exhale",
+  "catches breath",
+  "deep breath",
+  "laughs",
+  "chuckle",
+  "sighs",
+  "uh",
+  "stutter",
+  "gasp",
+  "coughs",
+  "clears throat",
+  "sniff",
+  "pant",
+  "pants",
+  "softer",
+  "mhm",
+  "phew"
+]);
+const PAIRED_TAGS = /* @__PURE__ */ new Set(["i", "whisper", "humming", "smacks lips"]);
+const OPTIONAL_CLOSE = /* @__PURE__ */ new Set(["smacks lips"]);
+function profileById(id) {
+  return PROFILES.find((p2) => p2.id === id) ?? PROFILES[0];
+}
+function refRegex(def2, ignoreCase) {
+  const [pre, post] = def2.template.split("{n}").map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const lead = /^\w/.test(def2.template) ? "(?<![\\w@])" : def2.template.startsWith("@") ? "(?<!\\w)" : "";
+  const tail = post ? "" : "(?!\\w)";
+  return new RegExp(`${lead}${pre}(\\d+)${post}${tail}`, ignoreCase ? "gi" : "g");
+}
+function rangeNote(def2, n, label) {
+  if (n < def2.base) return `${label} counts ${def2.noun} from ${def2.base}`;
+  if (def2.max !== void 0 && n > def2.max - 1 + def2.base) return `${label} takes up to ${def2.max} ${def2.noun}`;
+  return null;
+}
+function findDialogue(text, out) {
+  const open2 = /<d>/g;
+  for (let m = open2.exec(text); m; m = open2.exec(text)) {
+    const close = text.indexOf("</d>", m.index + 3);
+    const reopen = text.indexOf("<d>", m.index + 3);
+    if (close === -1 || reopen !== -1 && reopen < close) {
+      out.push({ start: m.index, end: m.index + 3, kind: "bad", note: "Dialogue is missing its </d>" });
+      continue;
+    }
+    out.push({ start: m.index, end: m.index + 3, kind: "dialogue", note: "Dialogue" });
+    const lang = /^\[[^\]\n]{1,24}\]/.exec(text.slice(m.index + 3, close));
+    if (lang) out.push({ start: m.index + 3, end: m.index + 3 + lang[0].length, kind: "dialogue", note: "Spoken language" });
+    const inner = text.slice(0, close);
+    const tag = /<(\/?)(\|cutoff\||[a-z]+(?: [a-z]+)?)>/g;
+    tag.lastIndex = m.index + 3;
+    for (let t = tag.exec(inner); t; t = tag.exec(inner)) {
+      const [whole, slash, name] = t;
+      const at2 = { start: t.index, end: t.index + whole.length };
+      if (!slash && OFFICIAL_TAGS.has(name)) {
+        out.push({ ...at2, kind: "tag", note: "MiniMax dialogue tag" });
+      } else if (!slash && SINGLE_TAGS.has(name)) {
+        out.push({ ...at2, kind: "tag", note: "Community tag" });
+      } else if (PAIRED_TAGS.has(name)) {
+        const closed = slash || inner.includes(`</${name}>`, at2.end) || OPTIONAL_CLOSE.has(name);
+        out.push({ ...at2, kind: closed ? "tag" : "warn", note: closed ? "Community tag" : `Closing </${name}> missing` });
+      }
+    }
+    out.push({ start: close, end: close + 4, kind: "dialogue", note: "Dialogue" });
+    open2.lastIndex = close + 4;
+  }
+}
+function findRefs(text, profile) {
+  const out = [];
+  for (const def2 of profile.refs) {
+    for (const m of text.matchAll(refRegex(def2, !!profile.ignoreCase))) {
+      const bad = rangeNote(def2, Number(m[1]), profile.label);
+      out.push({
+        start: m.index,
+        end: m.index + m[0].length,
+        kind: bad ? "bad" : def2.kind,
+        note: bad ?? `${def2.one} ${m[1]}`
+      });
+    }
+  }
+  if (profile.dialogue) findDialogue(text, out);
+  if (profile.sections) {
+    const re = new RegExp(`^[ 	]*(${profile.sections.join("|")})[ 	]*:`, "gm");
+    for (const m of text.matchAll(re)) {
+      const start = m.index + m[0].indexOf(m[1]);
+      out.push({ start, end: m.index + m[0].length, kind: "section", note: "Structured prompt section" });
+    }
+  }
+  return out.sort((a, b) => a.start - b.start);
+}
+const letters = (s) => s.toLowerCase().replace(/[^a-z]/g, "");
+function inDialogue(text, pos) {
+  const before = text.slice(0, pos);
+  return before.lastIndexOf("<d>") > before.lastIndexOf("</d>");
+}
+function completions(profile, query, dialogue = false) {
+  const m = /^([A-Za-z_ |]*?)\s*(\d*)$/.exec(query);
+  if (!m) return [];
+  const word = letters(m[1]);
+  const num2 = m[2] === "" ? null : Number(m[2]);
+  const out = [];
+  if (profile.dialogue && num2 === null) {
+    if (dialogue) {
+      const tag = (name, paired) => {
+        const open2 = `<${name}>`;
+        return { label: paired ? `${open2}…</${name}>` : open2, text: paired ? `${open2}</${name}>` : open2, caret: open2.length, kind: "tag" };
+      };
+      for (const t of [...PAIRED_TAGS]) if (letters(t).startsWith(word)) out.push(tag(t, true));
+      for (const t of [...OFFICIAL_TAGS, ...SINGLE_TAGS]) {
+        if (t !== "|cutoff|" && letters(t).startsWith(word)) out.push(tag(t, false));
+      }
+    } else if ("dialogue".startsWith(word) || "d".startsWith(word)) {
+      out.push({ label: "<d>[English] …</d>  dialogue", text: "<d>[English] </d>", caret: 4, select: 11, kind: "dialogue" });
+    }
+  }
+  for (const def2 of profile.refs) {
+    if (!letters(def2.template.replace("{n}", "")).startsWith(word)) continue;
+    const last = def2.base + Math.min(def2.max ?? 9, 9) - 1;
+    const nums = num2 === null ? Array.from({ length: last - def2.base + 1 }, (_, i) => def2.base + i) : [num2];
+    for (const n of nums) {
+      if (n < def2.base || def2.max !== void 0 && n > def2.max - 1 + def2.base) continue;
+      const text = def2.template.replace("{n}", String(n));
+      out.push({ label: text, text, caret: text.length, kind: def2.kind });
+    }
+  }
+  return out;
+}
+const LANGUAGES = [
+  "English",
+  "Chinese",
+  "Spanish",
+  "Japanese",
+  "Korean",
+  "French",
+  "German",
+  "Portuguese",
+  "Italian",
+  "Russian",
+  "Arabic",
+  "Hindi"
+];
+function languageCompletions(query) {
+  const q = query.toLowerCase();
+  return LANGUAGES.filter((l) => l.toLowerCase().startsWith(q)).map((l) => ({ label: l, text: `${l}] `, caret: l.length + 2, kind: "dialogue" }));
+}
+const _hoisted_1$7 = ["data-placeholder"];
+const _hoisted_2$7 = ["onMousedown"];
+const _hoisted_3$7 = { class: "nkd-pvar-bar" };
+const _hoisted_4$5 = ["title", "onClick"];
+const _hoisted_5$2 = ["value"];
+const _hoisted_6$2 = ["value"];
+const _hoisted_7$2 = { class: "nkd-pvar-lib-head" };
+const _hoisted_8 = ["value", "onChange"];
+const _hoisted_9 = ["onClick"];
+const _hoisted_10 = ["onClick"];
+const _hoisted_11 = ["value", "onInput"];
+const _hoisted_12 = {
   key: 0,
   class: "nkd-pvar-lib-empty"
 };
@@ -7373,7 +7585,8 @@ const _sfc_main$7 = /* @__PURE__ */ defineComponent({
   __name: "PromptVariablesWidget",
   props: {
     onChange: { type: Function },
-    onSavedChange: { type: Function }
+    onSavedChange: { type: Function },
+    onSyntaxChange: { type: Function }
   },
   setup(__props, { expose: __expose }) {
     const props = __props;
@@ -7510,6 +7723,7 @@ const _sfc_main$7 = /* @__PURE__ */ defineComponent({
       }
       if (last < text.length) el.appendChild(document.createTextNode(text.slice(last)));
       if (text.endsWith("\n")) addTail();
+      refreshHighlights();
     }
     function isTail(node) {
       return node instanceof HTMLBRElement && node.classList.contains("nkd-pvar-tail");
@@ -7568,6 +7782,7 @@ const _sfc_main$7 = /* @__PURE__ */ defineComponent({
       props.onSavedChange(Object.keys(used).length ? JSON.stringify(used) : "");
     }
     function emitChange() {
+      refreshHighlights();
       window.clearTimeout(debounceTimer);
       debounceTimer = window.setTimeout(applyChange, 120);
     }
@@ -7614,6 +7829,10 @@ const _sfc_main$7 = /* @__PURE__ */ defineComponent({
           return;
         }
       }
+      if (e.key === "Tab") {
+        e.preventDefault();
+        return;
+      }
       if (e.key === "Enter") {
         e.preventDefault();
         saveSelection2();
@@ -7633,37 +7852,76 @@ const _sfc_main$7 = /* @__PURE__ */ defineComponent({
       const offset = range.startOffset;
       return { text: ((_a = node.textContent) == null ? void 0 : _a.slice(0, offset)) ?? "", node, offset };
     }
+    function refItems(query, info) {
+      const el = editor.value;
+      let dialogue = false;
+      if (el) {
+        const upTo = document.createRange();
+        upTo.setStart(el, 0);
+        upTo.setEnd(info.node, info.offset);
+        dialogue = inDialogue(upTo.toString(), upTo.toString().length);
+      }
+      return completions(profileById(syntax.value), query, dialogue).map((c) => ({ ...c, name: c.text, connected: true }));
+    }
+    function openLanguages(node, start, caret) {
+      var _a;
+      const text = node.textContent ?? "";
+      const rest = ((_a = /^[^\]\n]*\] ?/.exec(text.slice(caret))) == null ? void 0 : _a[0]) ?? "";
+      const anchor = document.createRange();
+      anchor.setStart(node, start);
+      anchor.setEnd(node, caret + rest.length);
+      openMenu(languageCompletions(text.slice(start, caret)).map((c) => ({ ...c, name: c.label, connected: true })), anchor);
+    }
+    function openMenu(items, anchor) {
+      if (items.length === 0) {
+        acClose();
+        return;
+      }
+      acMenu.items = items;
+      acMenu.idx = 0;
+      acMenu.anchorRange = anchor;
+      acMenu.open = true;
+      nextTick(positionAcMenu);
+    }
     function checkAutocomplete() {
       const info = getTextBeforeCursor();
       if (!info) {
         acClose();
         return;
       }
+      const lang = profileById(syntax.value).dialogue ? /<d>\[([A-Za-z]*)$/.exec(info.text) : null;
+      if (lang) {
+        openLanguages(info.node, info.offset - lang[1].length, info.offset);
+        return;
+      }
       const atIdx = info.text.lastIndexOf("@");
-      if (atIdx === -1) {
+      const ltIdx = syntax.value === "none" ? -1 : info.text.lastIndexOf("<");
+      const idx = Math.max(atIdx, ltIdx);
+      if (idx === -1) {
         acClose();
         return;
       }
-      if (atIdx > 0 && !/\s/.test(info.text[atIdx - 1])) {
-        acClose();
-        return;
-      }
-      const query = info.text.slice(atIdx + 1).toLowerCase();
-      const filtered = [...vars.value, ...savedVars()].filter(
-        (v) => v.label.toLowerCase().includes(query) || v.name.toLowerCase().includes(query)
-      );
-      if (filtered.length === 0) {
-        acClose();
-        return;
+      const query = info.text.slice(idx + 1);
+      let filtered;
+      if (idx === ltIdx) {
+        filtered = query.length > 24 ? [] : refItems(query, info);
+      } else {
+        if (idx > 0 && !/\s/.test(info.text[idx - 1])) {
+          acClose();
+          return;
+        }
+        const q = query.toLowerCase();
+        filtered = [...vars.value, ...savedVars()].filter(
+          (v) => v.label.toLowerCase().includes(q) || v.name.toLowerCase().includes(q)
+        );
+        if (profileById(syntax.value).refs.some((r) => r.template.startsWith("@"))) {
+          filtered.push(...refItems(query, info));
+        }
       }
       const anchor = document.createRange();
-      anchor.setStart(info.node, atIdx);
+      anchor.setStart(info.node, idx);
       anchor.setEnd(info.node, info.offset);
-      acMenu.items = filtered;
-      acMenu.idx = 0;
-      acMenu.anchorRange = anchor;
-      acMenu.open = true;
-      nextTick(positionAcMenu);
+      openMenu(filtered, anchor);
     }
     function positionAcMenu() {
       const menu = acMenuEl.value;
@@ -7682,18 +7940,29 @@ const _sfc_main$7 = /* @__PURE__ */ defineComponent({
         sel == null ? void 0 : sel.removeAllRanges();
         sel == null ? void 0 : sel.addRange(acMenu.anchorRange);
         acMenu.anchorRange.deleteContents();
-        adoptSaved(item.name);
-        const chip = chipEl(item.name);
-        acMenu.anchorRange.insertNode(chip);
-        const space = document.createTextNode(" ");
-        chip.after(space);
         const r = document.createRange();
-        r.setStartAfter(space);
-        r.collapse(true);
+        let node = null;
+        if (item.text !== void 0) {
+          node = document.createTextNode(item.text);
+          acMenu.anchorRange.insertNode(node);
+          r.setStart(node, item.caret ?? item.text.length);
+          r.setEnd(node, item.select ?? item.caret ?? item.text.length);
+        } else {
+          adoptSaved(item.name);
+          const chip = chipEl(item.name);
+          acMenu.anchorRange.insertNode(chip);
+          const space = document.createTextNode(" ");
+          chip.after(space);
+          r.setStartAfter(space);
+          r.collapse(true);
+        }
         sel == null ? void 0 : sel.removeAllRanges();
         sel == null ? void 0 : sel.addRange(r);
         savedRange = r.cloneRange();
         emitChange();
+        acClose();
+        if (node && item.select !== void 0) openLanguages(node, item.caret, item.caret);
+        return;
       }
       acClose();
     }
@@ -7860,25 +8129,96 @@ Shift+click: normal → random 🎲 → cycle 🔁 · drag to move`;
     function blurTarget(e) {
       e.target.blur();
     }
+    const syntax = /* @__PURE__ */ ref("none");
+    let ownRanges = [];
+    function sharedHighlight(kind) {
+      const reg = CSS.highlights;
+      if (!reg) return null;
+      const name = `nkd-pv-${kind}`;
+      let h = reg.get(name);
+      if (!h) {
+        h = new Highlight();
+        reg.set(name, h);
+      }
+      return h;
+    }
+    function clearHighlights() {
+      var _a;
+      for (const { range, match } of ownRanges) (_a = sharedHighlight(match.kind)) == null ? void 0 : _a.delete(range);
+      ownRanges = [];
+    }
+    function refreshHighlights() {
+      var _a;
+      clearHighlights();
+      const el = editor.value;
+      const profile = profileById(syntax.value);
+      if (!el || profile.id === "none") return;
+      let text = "";
+      const segs = [];
+      const walk = (node) => {
+        for (const child of Array.from(node.childNodes)) {
+          if (child.nodeType === Node.TEXT_NODE) {
+            segs.push({ node: child, start: text.length });
+            text += child.textContent ?? "";
+          } else if (child instanceof HTMLElement && child.dataset.var) {
+            text += "￼";
+          } else if (child instanceof HTMLBRElement) {
+            text += "\n";
+          } else if (child instanceof HTMLElement) {
+            text += "\n";
+            walk(child);
+          }
+        }
+      };
+      walk(el);
+      const at2 = (off, end) => {
+        const seg = segs.find((s) => off >= s.start && (end ? off <= s.start + s.node.length : off < s.start + s.node.length));
+        return seg ? [seg.node, off - seg.start] : null;
+      };
+      for (const match of findRefs(text, profile)) {
+        const a = at2(match.start, false), b = at2(match.end, true);
+        if (!a || !b) continue;
+        const range = document.createRange();
+        range.setStart(...a);
+        range.setEnd(...b);
+        (_a = sharedHighlight(match.kind)) == null ? void 0 : _a.add(range);
+        ownRanges.push({ range, match });
+      }
+    }
+    function setSyntax(id, fromUser = false) {
+      syntax.value = profileById(id).id;
+      if (fromUser) props.onSyntaxChange(syntax.value);
+      refreshHighlights();
+    }
+    function onEditorHover(e) {
+      const el = editor.value;
+      if (!el) return;
+      let note = "";
+      const { clientX: x, clientY: y } = e;
+      const hit = ownRanges.find(({ range }) => Array.from(range.getClientRects()).some((b) => x >= b.left && x <= b.right && y >= b.top && y <= b.bottom));
+      if (hit) note = hit.match.note;
+      if (el.title !== note) el.title = note;
+    }
     function cleanup() {
       var _a;
+      clearHighlights();
       window.clearTimeout(debounceTimer);
       (_a = modal.value) == null ? void 0 : _a.close();
     }
     onMounted(() => {
       loadLibrary().then(refreshSavedChips);
     });
-    __expose({ serialise: serialise2, deserialise: deserialise2, setVariables, setSaved, cleanup });
+    __expose({ serialise: serialise2, deserialise: deserialise2, setVariables, setSaved, setSyntax, cleanup });
     return (_ctx, _cache) => {
       return openBlock(), createElementBlock("div", {
         ref_key: "root",
         ref: root,
         class: "nkd-pvar",
-        onMousedown: _cache[7] || (_cache[7] = withModifiers(() => {
+        onMousedown: _cache[10] || (_cache[10] = withModifiers(() => {
         }, ["stop"])),
-        onMouseup: _cache[8] || (_cache[8] = withModifiers(() => {
+        onMouseup: _cache[11] || (_cache[11] = withModifiers(() => {
         }, ["stop"])),
-        onMousemove: _cache[9] || (_cache[9] = withModifiers(() => {
+        onMousemove: _cache[12] || (_cache[12] = withModifiers(() => {
         }, ["stop"]))
       }, [
         createBaseVNode("div", {
@@ -7887,7 +8227,7 @@ Shift+click: normal → random 🎲 → cycle 🔁 · drag to move`;
           class: "nkd-pvar-editor",
           contenteditable: "true",
           spellcheck: "false",
-          "data-placeholder": "Write your prompt… (type @ to insert a variable)",
+          "data-placeholder": syntax.value === "none" ? "Write your prompt… (type @ to insert a variable)" : "Write your prompt… (@ for a variable, < for a model reference)",
           onInput,
           onKeydown,
           onPaste: withModifiers(onPaste, ["prevent", "stop"]),
@@ -7902,8 +8242,9 @@ Shift+click: normal → random 🎲 → cycle 🔁 · drag to move`;
           onDrop: withModifiers(onDrop, ["prevent"]),
           onClick: onEditorClick,
           onContextmenu: _cache[2] || (_cache[2] = withModifiers(() => {
-          }, ["stop"]))
-        }, null, 544),
+          }, ["stop"])),
+          onMousemove: onEditorHover
+        }, null, 40, _hoisted_1$7),
         acMenu.open ? (openBlock(), createElementBlock("div", {
           key: 0,
           ref_key: "acMenuEl",
@@ -7918,22 +8259,43 @@ Shift+click: normal → random 🎲 → cycle 🔁 · drag to move`;
               class: normalizeClass(["nkd-pvar-ac-item", { active: i === acMenu.idx }]),
               onMousedown: withModifiers(($event) => acPick(item), ["prevent"])
             }, [
-              createBaseVNode("i", {
+              item.text !== void 0 ? (openBlock(), createElementBlock("i", {
+                key: 0,
+                class: normalizeClass(["nkd-pvar-ac-kind", "nkd-pvar-k-" + item.kind])
+              }, null, 2)) : (openBlock(), createElementBlock("i", {
+                key: 1,
                 class: normalizeClass(["nkd-pvar-dot", { "nkd-pvar-dot-off": !item.connected }])
-              }, null, 2),
+              }, null, 2)),
               createTextVNode(" " + toDisplayString(item.label), 1)
-            ], 42, _hoisted_1$7);
+            ], 42, _hoisted_2$7);
           }), 128))
         ], 544)) : createCommentVNode("", true),
-        createBaseVNode("div", _hoisted_2$7, [
+        createBaseVNode("div", _hoisted_3$7, [
           (openBlock(true), createElementBlock(Fragment, null, renderList(vars.value, (v) => {
             return openBlock(), createElementBlock("button", {
               key: v.name,
               class: normalizeClass(["nkd-pvar-add", { connected: v.connected }]),
               title: v.connected ? "Insert chip (wired)" : "Insert chip (not wired yet)",
               onClick: withModifiers(($event) => insertChip(v.name), ["stop", "prevent"])
-            }, "+ " + toDisplayString(v.label), 11, _hoisted_3$7);
+            }, "+ " + toDisplayString(v.label), 11, _hoisted_4$5);
           }), 128)),
+          createBaseVNode("select", {
+            class: "nkd-pvar-syntax",
+            value: syntax.value,
+            title: "Highlight the reference syntax of the model this prompt is for",
+            onChange: _cache[4] || (_cache[4] = ($event) => setSyntax($event.target.value, true)),
+            onMousedown: _cache[5] || (_cache[5] = withModifiers(() => {
+            }, ["stop"])),
+            onKeydown: _cache[6] || (_cache[6] = withModifiers(() => {
+            }, ["stop"]))
+          }, [
+            (openBlock(true), createElementBlock(Fragment, null, renderList(unref(PROFILES), (p2) => {
+              return openBlock(), createElementBlock("option", {
+                key: p2.id,
+                value: p2.id
+              }, toDisplayString(p2.id === "none" ? "Syntax: none" : p2.label), 9, _hoisted_6$2);
+            }), 128))
+          ], 40, _hoisted_5$2),
           createBaseVNode("button", {
             class: normalizeClass(["nkd-pvar-add nkd-pvar-lib-toggle", { active: modal.value }]),
             title: "Your saved variables, shared by every workflow",
@@ -7947,11 +8309,11 @@ Shift+click: normal → random 🎲 → cycle 🔁 · drag to move`;
           createBaseVNode("div", {
             class: "nkd-pvar-lib nkd-ui",
             onKeydown: onPanelKeydown,
-            onPaste: _cache[4] || (_cache[4] = withModifiers(() => {
+            onPaste: _cache[7] || (_cache[7] = withModifiers(() => {
             }, ["stop"])),
-            onCopy: _cache[5] || (_cache[5] = withModifiers(() => {
+            onCopy: _cache[8] || (_cache[8] = withModifiers(() => {
             }, ["stop"])),
-            onCut: _cache[6] || (_cache[6] = withModifiers(() => {
+            onCut: _cache[9] || (_cache[9] = withModifiers(() => {
             }, ["stop"]))
           }, [
             (openBlock(true), createElementBlock(Fragment, null, renderList(unref(library).items, (item) => {
@@ -7959,8 +8321,8 @@ Shift+click: normal → random 🎲 → cycle 🔁 · drag to move`;
                 key: item.name,
                 class: "nkd-pvar-lib-row"
               }, [
-                createBaseVNode("div", _hoisted_4$5, [
-                  _cache[11] || (_cache[11] = createBaseVNode("span", { class: "nkd-pvar-lib-at" }, "@", -1)),
+                createBaseVNode("div", _hoisted_7$2, [
+                  _cache[14] || (_cache[14] = createBaseVNode("span", { class: "nkd-pvar-lib-at" }, "@", -1)),
                   createBaseVNode("input", {
                     class: "nkd-pvar-lib-name",
                     value: item.name,
@@ -7968,19 +8330,19 @@ Shift+click: normal → random 🎲 → cycle 🔁 · drag to move`;
                     title: "Letters, numbers, - and _ (spaces become _)",
                     onChange: ($event) => renameSaved(item, $event),
                     onKeydown: withKeys(blurTarget, ["enter"])
-                  }, null, 40, _hoisted_5$2),
+                  }, null, 40, _hoisted_8),
                   createBaseVNode("button", {
                     class: "nkd-ui-btn round",
                     title: "Insert into the prompt",
                     onClick: withModifiers(($event) => insertSaved(item), ["stop", "prevent"])
-                  }, "Insert", 8, _hoisted_6$2),
+                  }, "Insert", 8, _hoisted_9),
                   createBaseVNode("button", {
                     class: "nkd-ui-btn icon",
                     title: "Delete from your library",
                     onClick: withModifiers(($event) => deleteSaved(item), ["stop", "prevent"])
-                  }, [..._cache[10] || (_cache[10] = [
+                  }, [..._cache[13] || (_cache[13] = [
                     createBaseVNode("i", { class: "pi pi-times" }, null, -1)
-                  ])], 8, _hoisted_7$2)
+                  ])], 8, _hoisted_10)
                 ]),
                 createBaseVNode("textarea", {
                   class: "nkd-pvar-lib-value",
@@ -7989,10 +8351,10 @@ Shift+click: normal → random 🎲 → cycle 🔁 · drag to move`;
                   placeholder: "Value (one item per line)",
                   value: item.value,
                   onInput: ($event) => editSaved(item, $event)
-                }, null, 40, _hoisted_8)
+                }, null, 40, _hoisted_11)
               ]);
             }), 128)),
-            !unref(library).items.length ? (openBlock(), createElementBlock("div", _hoisted_9, " No saved variables yet. Select text in the prompt and press + New to save it. ")) : createCommentVNode("", true)
+            !unref(library).items.length ? (openBlock(), createElementBlock("div", _hoisted_12, " No saved variables yet. Select text in the prompt and press + New to save it. ")) : createCommentVNode("", true)
           ], 32)
         ], 8, ["to"])) : createCommentVNode("", true),
         modal.value ? (openBlock(), createBlock(Teleport, {
@@ -8016,7 +8378,7 @@ const _export_sfc = (sfc, props) => {
   }
   return target;
 };
-const PromptVariablesWidget = /* @__PURE__ */ _export_sfc(_sfc_main$7, [["__scopeId", "data-v-bfbfbb6e"]]);
+const PromptVariablesWidget = /* @__PURE__ */ _export_sfc(_sfc_main$7, [["__scopeId", "data-v-22c05f75"]]);
 const MODES = ["smooth", "bezier", "steps"];
 function midWarp(f, mid) {
   const m = Math.min(0.95, Math.max(0.05, mid ?? 0.5));
@@ -22078,7 +22440,7 @@ No: only the block shape is saved, and you set the strength on the loader.`
     commit();
   });
 }
-const CSS = `
+const CSS$1 = `
 .nkd-lorablocks {
   display: flex; flex-direction: column; width: 100%;
   background: var(--comfy-menu-bg, #111318);
@@ -22191,7 +22553,7 @@ const CSS = `
 `;
 function registerLoraControl() {
   const style = document.createElement("style");
-  style.textContent = CSS;
+  style.textContent = CSS$1;
   document.head.appendChild(style);
   app.registerExtension({
     name: EXT_NAME$3,
@@ -24289,6 +24651,11 @@ app.registerExtension({
         },
         onSavedChange: (json) => {
           if (savedWidget) savedWidget.value = json;
+        },
+        // Editor-only: nothing in Python reads it, so it rides on the node's properties.
+        onSyntaxChange: (id) => {
+          this.properties ?? (this.properties = {});
+          this.properties.nkdSyntax = id;
         }
       });
       instance = vueApp.mount(container);
@@ -24383,8 +24750,10 @@ app.registerExtension({
       }, 800);
       const origConfigure = this.onConfigure;
       this.onConfigure = function() {
+        var _a2;
         const r = origConfigure == null ? void 0 : origConfigure.apply(this, arguments);
         instance == null ? void 0 : instance.setSaved((savedWidget == null ? void 0 : savedWidget.value) ?? "");
+        instance == null ? void 0 : instance.setSyntax((_a2 = this.properties) == null ? void 0 : _a2.nkdSyntax);
         requestAnimationFrame(() => {
           syncLabels(this);
           instance == null ? void 0 : instance.deserialise(textWidget.value ?? "");
@@ -25680,7 +26049,7 @@ console.log("[NKD Basic Tools] spline editors + color warp loaded (window.NKD_DE
   try {
     if (typeof document != "undefined") {
       var elementStyle = document.createElement("style");
-      elementStyle.appendChild(document.createTextNode('.nkd-pvar[data-v-bfbfbb6e] {\n  position: relative;\n  display: flex;\n  flex-direction: column;\n  gap: 6px;\n  box-sizing: border-box;\n  padding: 2px;\n}\n.nkd-pvar-editor[data-v-bfbfbb6e] {\n  height: 150px;\n  min-height: 90px;\n  overflow-y: auto;\n  background: #111318;\n  border: 1px solid #3a3d46;\n  border-radius: 4px;\n  padding: 6px 8px;\n  color: #c8d0e0;\n  font-size: 11.5px;\n  line-height: 1.55;\n  white-space: pre-wrap;\n  word-break: break-word;\n  outline: none;\n}\n.nkd-pvar.fill[data-v-bfbfbb6e] {\n  flex: 1 1 auto;\n  min-height: 0;\n}\n.nkd-pvar.fill .nkd-pvar-editor[data-v-bfbfbb6e] {\n  flex: 1 1 0;\n  height: auto;\n}\n.nkd-pvar-editor[data-v-bfbfbb6e]:focus {\n  border-color: #4ab4ff;\n}\n.nkd-pvar-editor[data-v-bfbfbb6e]:empty::before {\n  content: attr(data-placeholder);\n  color: rgba(255, 255, 255, 0.22);\n  pointer-events: none;\n}\n.nkd-pvar-bar[data-v-bfbfbb6e] {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 4px;\n  flex: 0 0 auto;\n}\n.nkd-pvar-add[data-v-bfbfbb6e] {\n  background: #252830;\n  border: 1px solid #3a3d46;\n  border-radius: 4px;\n  color: #c8d0e0;\n  font-size: 11px;\n  padding: 2px 8px;\n  cursor: pointer;\n}\n.nkd-pvar-add[data-v-bfbfbb6e]:hover {\n  border-color: #4ab4ff;\n  color: #4ab4ff;\n}\n.nkd-pvar-add.connected[data-v-bfbfbb6e] {\n  color: #4ab4ff;\n}\n.nkd-pvar-lib-toggle[data-v-bfbfbb6e] {\n  margin-left: auto;\n}\n.nkd-pvar-lib-toggle.active[data-v-bfbfbb6e],\n.nkd-pvar-lib-toggle[data-v-bfbfbb6e]:hover {\n  border-color: #b48cff;\n  color: #d6c2ff;\n}\n/* The library is a list of cards from the shared editor kit (.nkd-ui-*, nkd_modal.ts): one\n   per saved variable, its name and actions in the head, its value underneath. */\n.nkd-pvar-lib[data-v-bfbfbb6e] {\n  display: flex;\n  flex-direction: column;\n  gap: 8px;\n  flex: 1 1 auto;\n  min-width: 0;\n  overflow-y: auto;\n  padding: 8px;\n  box-sizing: border-box;\n  background: #1a1c22;\n}\n.nkd-pvar-lib-row[data-v-bfbfbb6e] {\n  display: flex;\n  flex-direction: column;\n  gap: 8px;\n  flex: 0 0 auto;\n  padding: 10px 12px 12px;\n  background: #202229;\n  border-radius: 12px;\n}\n.nkd-pvar-lib-head[data-v-bfbfbb6e] {\n  display: flex;\n  align-items: center;\n  gap: 4px;\n}\n.nkd-pvar-lib-at[data-v-bfbfbb6e] {\n  color: #b48cff;\n  font-size: 13px;\n  font-weight: 600;\n}\n.nkd-pvar-lib-name[data-v-bfbfbb6e],\n.nkd-pvar-lib-value[data-v-bfbfbb6e] {\n  background: #17181d;\n  border: 1px solid transparent;\n  border-radius: 6px;\n  color: #dcdce0;\n  font-family: inherit;\n  outline: none;\n}\n.nkd-pvar-lib-name[data-v-bfbfbb6e] {\n  flex: 1 1 auto;\n  min-width: 0;\n  height: 24px;\n  padding: 0 8px;\n  font-size: 13px;\n  font-weight: 600;\n  background: transparent;\n}\n.nkd-pvar-lib-name[data-v-bfbfbb6e]:hover { background: #17181d;\n}\n.nkd-pvar-lib-value[data-v-bfbfbb6e] {\n  resize: vertical;\n  min-height: 40px;\n  padding: 6px 8px;\n  font-size: 12px;\n  line-height: 1.45;\n}\n.nkd-pvar-lib-name[data-v-bfbfbb6e]:focus,\n.nkd-pvar-lib-value[data-v-bfbfbb6e]:focus {\n  border-color: #4ab4ff;\n  background: #17181d;\n}\n.nkd-pvar-lib-name.nkd-pvar-lib-bad[data-v-bfbfbb6e] {\n  border-color: #ff5c5c;\n}\n.nkd-pvar-lib-empty[data-v-bfbfbb6e] {\n  color: #6f7686;\n  font-size: 12px;\n  padding: 8px 4px;\n}\n.nkd-pvar-ac[data-v-bfbfbb6e] {\n  position: absolute;\n  z-index: 100;\n  background: #1e2028;\n  border: 1px solid #3a3d46;\n  border-radius: 5px;\n  padding: 3px;\n  min-width: 120px;\n  max-height: 160px;\n  overflow-y: auto;\n  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);\n}\n.nkd-pvar-ac-item[data-v-bfbfbb6e] {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n  padding: 4px 8px;\n  border-radius: 3px;\n  font-size: 11px;\n  color: #c8d0e0;\n  cursor: pointer;\n  white-space: nowrap;\n}\n.nkd-pvar-ac-item[data-v-bfbfbb6e]:hover,\n.nkd-pvar-ac-item.active[data-v-bfbfbb6e] {\n  background: rgba(74, 180, 255, 0.18);\n  color: #fff;\n}\n.nkd-pvar-dot-off[data-v-bfbfbb6e] {\n  background: transparent !important;\n  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.35);\n}\n\n.nkd-pvar-chip {\n  display: inline-flex;\n  align-items: center;\n  gap: 5px;\n  background: rgba(74, 180, 255, 0.14);\n  border: 1px solid rgba(74, 180, 255, 0.75);\n  color: #bfe3ff;\n  border-radius: 999px;\n  padding: 0 9px 0 7px;\n  margin: 0 2px;\n  font-size: 10px;\n  font-weight: 600;\n  letter-spacing: 0.2px;\n  line-height: 15px;\n  vertical-align: text-bottom;\n  user-select: none;\n  cursor: grab;\n  white-space: nowrap;\n  transform: translateY(-1px);\n}\n.nkd-pvar-chip:active {\n  cursor: grabbing;\n}\n.nkd-pvar-chip::selection,\n.nkd-pvar-chip *::selection {\n  background: transparent;\n}\n.nkd-pvar-dot {\n  width: 6px;\n  height: 6px;\n  border-radius: 50%;\n  background: #4ab4ff;\n  flex: 0 0 auto;\n}\n.nkd-pvar-chip-saved {\n  border-color: rgba(180, 140, 255, 0.8);\n  color: #e0d2ff;\n  background: rgba(180, 140, 255, 0.14);\n}\n.nkd-pvar-chip-saved .nkd-pvar-dot {\n  background: #b48cff;\n}\n.nkd-pvar-chip-off {\n  border-style: dashed;\n  border-color: rgba(255, 255, 255, 0.32);\n  color: rgba(255, 255, 255, 0.5);\n  background: rgba(255, 255, 255, 0.05);\n}\n.nkd-pvar-chip-off .nkd-pvar-dot {\n  background: transparent;\n  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.35);\n}\n.nkd-pvar-chip-rand {\n  border-color: rgba(255, 209, 102, 0.85);\n  color: #ffe3a8;\n  background: rgba(255, 209, 102, 0.12);\n}\n.nkd-pvar-chip-rand::after {\n  content: "🎲";\n  font-size: 10px;\n  line-height: 1;\n}\n.nkd-pvar-chip-rand .nkd-pvar-dot {\n  background: #ffd166;\n}\n.nkd-pvar-chip-rand.nkd-pvar-chip-off .nkd-pvar-dot {\n  background: transparent;\n  box-shadow: inset 0 0 0 1.5px rgba(255, 209, 102, 0.5);\n}\n.nkd-pvar-chip-cycle {\n  border-color: rgba(102, 224, 170, 0.85);\n  color: #b6f2d8;\n  background: rgba(102, 224, 170, 0.12);\n}\n.nkd-pvar-chip-cycle::after {\n  content: "🔁";\n  font-size: 10px;\n  line-height: 1;\n}\n.nkd-pvar-chip-cycle .nkd-pvar-dot {\n  background: #66e0aa;\n}\n.nkd-pvar-chip-cycle.nkd-pvar-chip-off .nkd-pvar-dot {\n  background: transparent;\n  box-shadow: inset 0 0 0 1.5px rgba(102, 224, 170, 0.5);\n}\n\n.nkd-root[data-v-3d741d05] {\n  display: flex;\n  flex-direction: column;\n  width: 100%;\n  box-sizing: border-box;\n  background: var(--comfy-menu-bg, #1a1c22);\n  border: 1px solid var(--border-color, #2a2d36);\n  border-radius: 6px;\n  overflow: hidden;\n  font: 11px Inter, sans-serif;\n}\n.nkd-root[data-v-3d741d05], .nkd-root[data-v-3d741d05] *, .nkd-root[data-v-3d741d05] *::before, .nkd-root[data-v-3d741d05] *::after {\n  box-sizing: border-box;\n}\n.nkd-canvas[data-v-3d741d05] {\n  width: 100%;\n  aspect-ratio: 380 / 64;\n  height: auto;\n  display: block;\n  cursor: crosshair;\n  flex: 0 0 auto;\n}\n.nkd-color-input[data-v-3d741d05] {\n  position: absolute;\n  width: 1px;\n  height: 1px;\n  opacity: 0;\n  pointer-events: none;\n}\n.nkd-bar[data-v-3d741d05] {\n  flex: 0 0 auto;\n  background: var(--comfy-menu-bg, #1a1c22);\n  border-top: 1px solid var(--border-color, #2a2d36);\n}\n.nkd-row[data-v-3d741d05] {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n}\n.nkd-row--controls[data-v-3d741d05] { padding: 5px 8px 3px;\n}\n.nkd-row--presets[data-v-3d741d05]  { padding: 3px 8px 5px; border-top: 1px solid var(--border-color, rgba(255,255,255,0.06));\n}\n.nkd-spacer[data-v-3d741d05] { flex: 1 1 auto;\n}\n.nkd-hint[data-v-3d741d05] {\n  font-size: 9.5px;\n  color: rgba(255,255,255,0.32);\n  opacity: 0.7;\n  white-space: nowrap;\n  overflow: hidden;\n  text-overflow: ellipsis;\n}\n.nkd-label[data-v-3d741d05] {\n  font-size: 10px;\n  color: var(--descrip-text, rgba(255,255,255,0.45));\n  white-space: nowrap;\n}\n.nkd-select--preset[data-v-3d741d05] { flex: 1 1 auto; min-width: 0; max-width: 240px;\n}\n.nkd-select--interp[data-v-3d741d05] { flex: 0 0 auto; padding: 2px 4px; font-size: 10px;\n}\n.nkd-btn[data-v-3d741d05], .nkd-select[data-v-3d741d05] {\n  background: var(--comfy-input-bg, #252830);\n  border: 1px solid var(--border-color, #3a3d46);\n  color: var(--input-text, rgba(255,255,255,0.65));\n  border-radius: 5px;\n  padding: 2px 8px;\n  font-size: 11px;\n  transition: border-color 0.12s, color 0.12s, background 0.12s;\n  cursor: pointer;\n}\n.nkd-btn[data-v-3d741d05]:hover, .nkd-select[data-v-3d741d05]:hover, .nkd-select[data-v-3d741d05]:focus {\n  border-color: #4ab4ff;\n  color: rgba(255,255,255,0.95);\n}\n.nkd-btn[data-v-3d741d05]:disabled {\n  opacity: 0.35;\n  cursor: not-allowed;\n}\n\n.nkd-root[data-v-f11c2d3f] {\r\n  display: flex;\r\n  flex-direction: column;\r\n  width: 100%;\r\n  box-sizing: border-box;\r\n  background: var(--comfy-menu-bg, #1a1c22);\r\n  border: 1px solid var(--border-color, #2a2d36);\r\n  border-radius: 6px;\r\n  overflow: hidden;\r\n  font: 11px Inter, sans-serif;\n}\n.nkd-root[data-v-f11c2d3f], .nkd-root[data-v-f11c2d3f] *, .nkd-root[data-v-f11c2d3f] *::before, .nkd-root[data-v-f11c2d3f] *::after {\r\n  box-sizing: border-box;\n}\n.nkd-canvas[data-v-f11c2d3f] {\r\n  width: 100%;\r\n  aspect-ratio: 320 / 210;\r\n  height: auto;\r\n  display: block;\r\n  cursor: default;\r\n  flex: 0 0 auto;\n}\n.nkd-bar[data-v-f11c2d3f] {\r\n  flex: 0 0 auto;\r\n  background: var(--comfy-menu-bg, #1a1c22);\r\n  border-top: 1px solid var(--border-color, #2a2d36);\n}\n.nkd-row[data-v-f11c2d3f] {\r\n  display: flex;\r\n  align-items: center;\r\n  gap: 6px;\n}\n.nkd-row--controls[data-v-f11c2d3f] { padding: 5px 8px;\n}\n.nkd-spacer[data-v-f11c2d3f] { flex: 1 1 auto;\n}\n.nkd-hint[data-v-f11c2d3f] {\r\n  font-size: 9.5px;\r\n  color: rgba(255,255,255,0.32);\r\n  opacity: 0.7;\r\n  white-space: nowrap;\n}\n.nkd-btn[data-v-f11c2d3f] {\r\n  background: var(--comfy-input-bg, #252830);\r\n  border: 1px solid var(--border-color, #3a3d46);\r\n  color: var(--input-text, rgba(255,255,255,0.65));\r\n  border-radius: 5px;\r\n  padding: 2px 8px;\r\n  font-size: 11px;\r\n  cursor: pointer;\r\n  transition: border-color 0.12s, color 0.12s, background 0.12s;\n}\n.nkd-btn[data-v-f11c2d3f]:hover {\r\n  border-color: #4ab4ff;\r\n  color: rgba(255,255,255,0.95);\n}\r\n\n.nkd-root[data-v-be72e354] {\r\n  display: flex;\r\n  flex-direction: column;\r\n  width: 100%;\r\n  box-sizing: border-box;\r\n  background: var(--comfy-menu-bg, #1a1c22);\r\n  border: 1px solid var(--border-color, #2a2d36);\r\n  border-radius: 6px;\r\n  overflow: hidden;\r\n  font: 11px Inter, sans-serif;\n}\n.nkd-root[data-v-be72e354], .nkd-root[data-v-be72e354] *, .nkd-root[data-v-be72e354] *::before, .nkd-root[data-v-be72e354] *::after {\r\n  box-sizing: border-box;\n}\n.nkd-canvas[data-v-be72e354] {\r\n  width: 100%;\r\n  height: auto;\r\n  display: block;\r\n  flex: 0 0 auto;\n}\n.nkd-bar[data-v-be72e354] {\r\n  flex: 0 0 auto;\r\n  background: var(--comfy-menu-bg, #1a1c22);\r\n  border-top: 1px solid var(--border-color, #2a2d36);\n}\n.nkd-row[data-v-be72e354] {\r\n  display: flex;\r\n  align-items: center;\r\n  gap: 6px;\n}\n.nkd-row--controls[data-v-be72e354] { padding: 5px 8px;\n}\n.nkd-hint[data-v-be72e354] {\r\n  font-size: 9.5px;\r\n  color: rgba(255,255,255,0.32);\r\n  opacity: 0.7;\r\n  white-space: nowrap;\n}\n.nkd-hint--warn[data-v-be72e354] { color: #ffb43c; opacity: 1;\n}\r\n\n.nkd-root[data-v-773b27a5] {\n  display: flex;\n  flex-direction: column;\n  width: 100%;\n  box-sizing: border-box;\n  background: var(--comfy-menu-bg, #1a1c22);\n  border: 1px solid var(--border-color, #2a2d36);\n  border-radius: 6px;\n  overflow: hidden;\n  font: 11px Inter, sans-serif;\n}\n.nkd-root[data-v-773b27a5], .nkd-root[data-v-773b27a5] *, .nkd-root[data-v-773b27a5] *::before, .nkd-root[data-v-773b27a5] *::after { box-sizing: border-box;\n}\n.nkd-canvas[data-v-773b27a5] { width: 100%; height: auto; display: block; flex: 0 0 auto;\n}\n.nkd-bar[data-v-773b27a5] {\n  flex: 0 0 auto;\n  background: var(--comfy-menu-bg, #1a1c22);\n  border-top: 1px solid var(--border-color, #2a2d36);\n}\n.nkd-row[data-v-773b27a5] { display: flex; align-items: center; gap: 6px;\n}\n.nkd-row--controls[data-v-773b27a5] { padding: 5px 8px;\n}\n.nkd-hint[data-v-773b27a5] { font-size: 9.5px; color: rgba(255,255,255,0.32); opacity: 0.7; white-space: nowrap;\n}\n\n.nkd-root[data-v-cf839f24] {\r\n  display: flex;\r\n  flex-direction: column;\r\n  width: 100%;\r\n  box-sizing: border-box;\r\n  background: var(--comfy-menu-bg, #1a1c22);\r\n  border: 1px solid var(--border-color, #2a2d36);\r\n  border-radius: 6px;\r\n  overflow: hidden;\r\n  font: 11px Inter, sans-serif;\n}\n.nkd-root[data-v-cf839f24], .nkd-root[data-v-cf839f24] *, .nkd-root[data-v-cf839f24] *::before, .nkd-root[data-v-cf839f24] *::after { box-sizing: border-box;\n}\n.nkd-canvas[data-v-cf839f24] { width: 100%; height: auto; display: block; flex: 0 0 auto;\n}\n.nkd-canvas--pan[data-v-cf839f24] { cursor: grab;\n}\n.nkd-canvas--pan[data-v-cf839f24]:active { cursor: grabbing;\n}\n.nkd-spacer[data-v-cf839f24] { flex: 1 1 auto;\n}\n.nkd-btn[data-v-cf839f24] {\r\n  background: var(--comfy-input-bg, #252830);\r\n  border: 1px solid var(--border-color, #3a3d46);\r\n  color: var(--input-text, rgba(255,255,255,0.65));\r\n  border-radius: 5px;\r\n  padding: 1px 7px;\r\n  font-size: 10px;\r\n  cursor: pointer;\r\n  transition: border-color 0.12s, color 0.12s;\n}\n.nkd-btn[data-v-cf839f24]:hover { border-color: #4ab4ff; color: rgba(255,255,255,0.95);\n}\n.nkd-bar[data-v-cf839f24] { flex: 0 0 auto; background: var(--comfy-menu-bg, #1a1c22); border-top: 1px solid var(--border-color, #2a2d36);\n}\n.nkd-row[data-v-cf839f24] { display: flex; align-items: center; gap: 6px;\n}\n.nkd-row--controls[data-v-cf839f24] { padding: 5px 8px;\n}\n.nkd-hint[data-v-cf839f24] { font-size: 9.5px; color: rgba(255,255,255,0.32); opacity: 0.7; white-space: nowrap;\n}\n.nkd-label[data-v-cf839f24] { font-size: 9.5px; color: rgba(255,255,255,0.45); white-space: nowrap;\n}\n.nkd-slider[data-v-cf839f24] {\r\n  flex: 1 1 auto;\r\n  min-width: 40px;\r\n  height: 3px;\r\n  accent-color: #4ab4ff;\r\n  cursor: ew-resize;\n}\r\n\n.nkd-root[data-v-516464c4] {\r\n  display: flex;\r\n  flex-direction: column;\r\n  width: 100%;\r\n  box-sizing: border-box;\r\n  background: var(--comfy-menu-bg, #1a1c22);\r\n  border: 1px solid var(--border-color, #2a2d36);\r\n  border-radius: 6px;\r\n  overflow: hidden;\r\n  font: 11px Inter, sans-serif;\n}\n.nkd-root[data-v-516464c4], .nkd-root[data-v-516464c4] *, .nkd-root[data-v-516464c4] *::before, .nkd-root[data-v-516464c4] *::after {\r\n  box-sizing: border-box;\n}\n.nkd-preview[data-v-516464c4] {\r\n  width: 100%;\r\n  height: auto;\r\n  display: block;\r\n  flex: 0 0 auto;\r\n  border-bottom: 1px solid var(--border-color, #2a2d36);\n}\n.nkd-canvas[data-v-516464c4] {\r\n  width: 100%;\r\n  aspect-ratio: 320 / 240;\r\n  height: auto;\r\n  display: block;\r\n  flex: 0 0 auto;\r\n  touch-action: none;\n}\n.nkd-bar[data-v-516464c4] {\r\n  flex: 0 0 auto;\r\n  background: var(--comfy-menu-bg, #1a1c22);\r\n  border-top: 1px solid var(--border-color, #2a2d36);\n}\n.nkd-row[data-v-516464c4] {\r\n  display: flex;\r\n  align-items: center;\r\n  gap: 6px;\n}\n.nkd-row--controls[data-v-516464c4] { padding: 5px 8px 3px;\n}\n.nkd-row--hint[data-v-516464c4] { padding: 3px 8px 5px; border-top: 1px solid var(--border-color, rgba(255,255,255,0.06));\n}\n.nkd-spacer[data-v-516464c4] { flex: 1 1 auto;\n}\n.nkd-hint[data-v-516464c4] {\r\n  font-size: 9.5px;\r\n  color: rgba(255,255,255,0.32);\r\n  opacity: 0.7;\r\n  white-space: nowrap;\r\n  overflow: hidden;\r\n  text-overflow: ellipsis;\n}\n.nkd-hint--warn[data-v-516464c4] { color: #ffb43c; opacity: 1;\n}\n.nkd-info[data-v-516464c4] {\r\n  font: 10px monospace;\r\n  font-variant-numeric: tabular-nums;\r\n  color: rgba(180,210,255,0.65);\r\n  white-space: nowrap;\n}\n.nkd-btn[data-v-516464c4] {\r\n  background: var(--comfy-input-bg, #252830);\r\n  border: 1px solid var(--border-color, #3a3d46);\r\n  color: var(--input-text, rgba(255,255,255,0.65));\r\n  border-radius: 5px;\r\n  padding: 2px 8px;\r\n  font-size: 11px;\r\n  transition: border-color 0.12s, color 0.12s, background 0.12s;\r\n  cursor: pointer;\n}\n.nkd-btn[data-v-516464c4]:hover {\r\n  border-color: #4ab4ff;\r\n  color: rgba(255,255,255,0.95);\n}\n.nkd-btn--ch[data-v-516464c4] { padding: 2px 6px; font-size: 10px; min-width: 30px;\n}\r\n\n.nkd-root[data-v-753186ea] {\n  display: flex;\n  flex-direction: column;\n  width: 100%;\n  box-sizing: border-box;\n  background: var(--comfy-menu-bg, #1a1c22);\n  border: 1px solid var(--border-color, #2a2d36);\n  border-radius: 6px;\n  overflow: hidden;\n  font: 11px Inter, sans-serif;\n}\n.nkd-root[data-v-753186ea], .nkd-root[data-v-753186ea] *, .nkd-root[data-v-753186ea] *::before, .nkd-root[data-v-753186ea] *::after { box-sizing: border-box;\n}\n.nkd-canvas[data-v-753186ea] {\n  width: 100%;\n  aspect-ratio: 400 / 160;\n  height: auto;\n  display: block;\n  flex: 0 0 auto;\n  touch-action: none;\n}\n.nkd-bar[data-v-753186ea] {\n  flex: 0 0 auto;\n  background: var(--comfy-menu-bg, #1a1c22);\n  border-top: 1px solid var(--border-color, #2a2d36);\n}\n.nkd-row[data-v-753186ea] { display: flex; align-items: center; gap: 6px; padding: 4px 8px; min-height: 26px;\n}\n.nkd-spacer[data-v-753186ea] { flex: 1 1 auto;\n}\n.nkd-hint[data-v-753186ea] {\n  font-size: 9.5px;\n  color: rgba(255,255,255,0.32);\n  opacity: 0.7;\n  white-space: nowrap;\n  overflow: hidden;\n  text-overflow: ellipsis;\n}\n.nkd-info[data-v-753186ea] {\n  font: 10px monospace;\n  font-variant-numeric: tabular-nums;\n  color: rgba(180,210,255,0.65);\n  white-space: nowrap;\n}\n.nkd-btn[data-v-753186ea] {\n  background: var(--comfy-input-bg, #252830);\n  border: 1px solid var(--border-color, #3a3d46);\n  color: var(--input-text, rgba(255,255,255,0.65));\n  border-radius: 5px;\n  padding: 2px 8px;\n  font-size: 11px;\n  transition: border-color 0.12s, color 0.12s, background 0.12s;\n  cursor: pointer;\n}\n.nkd-btn[data-v-753186ea]:hover { border-color: #4ab4ff; color: rgba(255,255,255,0.95);\n}\n.nkd-btn.on[data-v-753186ea] { border-color: #4ab4ff; color: #4ab4ff;\n}'));
+      elementStyle.appendChild(document.createTextNode('.nkd-pvar[data-v-22c05f75] {\n  position: relative;\n  display: flex;\n  flex-direction: column;\n  gap: 6px;\n  box-sizing: border-box;\n  padding: 2px;\n}\n.nkd-pvar-editor[data-v-22c05f75] {\n  height: 150px;\n  min-height: 90px;\n  overflow-y: auto;\n  background: #111318;\n  border: 1px solid #3a3d46;\n  border-radius: 4px;\n  padding: 6px 8px;\n  color: #c8d0e0;\n  font-size: 11.5px;\n  line-height: 1.55;\n  white-space: pre-wrap;\n  word-break: break-word;\n  outline: none;\n}\n.nkd-pvar.fill[data-v-22c05f75] {\n  flex: 1 1 auto;\n  min-height: 0;\n}\n.nkd-pvar.fill .nkd-pvar-editor[data-v-22c05f75] {\n  flex: 1 1 0;\n  height: auto;\n}\n.nkd-pvar-editor[data-v-22c05f75]:focus {\n  border-color: #4ab4ff;\n}\n.nkd-pvar-editor[data-v-22c05f75]:empty::before {\n  content: attr(data-placeholder);\n  color: rgba(255, 255, 255, 0.22);\n  pointer-events: none;\n}\n.nkd-pvar-bar[data-v-22c05f75] {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 4px;\n  flex: 0 0 auto;\n}\n.nkd-pvar-add[data-v-22c05f75] {\n  background: #252830;\n  border: 1px solid #3a3d46;\n  border-radius: 4px;\n  color: #c8d0e0;\n  font-size: 11px;\n  padding: 2px 8px;\n  cursor: pointer;\n}\n.nkd-pvar-add[data-v-22c05f75]:hover {\n  border-color: #4ab4ff;\n  color: #4ab4ff;\n}\n.nkd-pvar-add.connected[data-v-22c05f75] {\n  color: #4ab4ff;\n}\n.nkd-pvar-syntax[data-v-22c05f75] {\n  margin-left: auto;\n  max-width: 150px;\n  background: #252830;\n  border: 1px solid #3a3d46;\n  border-radius: 4px;\n  color: #c8d0e0;\n  font-size: 11px;\n  padding: 1px 4px;\n  cursor: pointer;\n  outline: none;\n}\n.nkd-pvar-syntax[data-v-22c05f75]:hover,\n.nkd-pvar-syntax[data-v-22c05f75]:focus {\n  border-color: #4ab4ff;\n}\n.nkd-pvar-lib-toggle.active[data-v-22c05f75],\n.nkd-pvar-lib-toggle[data-v-22c05f75]:hover {\n  border-color: #b48cff;\n  color: #d6c2ff;\n}\n/* The library is a list of cards from the shared editor kit (.nkd-ui-*, nkd_modal.ts): one\n   per saved variable, its name and actions in the head, its value underneath. */\n.nkd-pvar-lib[data-v-22c05f75] {\n  display: flex;\n  flex-direction: column;\n  gap: 8px;\n  flex: 1 1 auto;\n  min-width: 0;\n  overflow-y: auto;\n  padding: 8px;\n  box-sizing: border-box;\n  background: #1a1c22;\n}\n.nkd-pvar-lib-row[data-v-22c05f75] {\n  display: flex;\n  flex-direction: column;\n  gap: 8px;\n  flex: 0 0 auto;\n  padding: 10px 12px 12px;\n  background: #202229;\n  border-radius: 12px;\n}\n.nkd-pvar-lib-head[data-v-22c05f75] {\n  display: flex;\n  align-items: center;\n  gap: 4px;\n}\n.nkd-pvar-lib-at[data-v-22c05f75] {\n  color: #b48cff;\n  font-size: 13px;\n  font-weight: 600;\n}\n.nkd-pvar-lib-name[data-v-22c05f75],\n.nkd-pvar-lib-value[data-v-22c05f75] {\n  background: #17181d;\n  border: 1px solid transparent;\n  border-radius: 6px;\n  color: #dcdce0;\n  font-family: inherit;\n  outline: none;\n}\n.nkd-pvar-lib-name[data-v-22c05f75] {\n  flex: 1 1 auto;\n  min-width: 0;\n  height: 24px;\n  padding: 0 8px;\n  font-size: 13px;\n  font-weight: 600;\n  background: transparent;\n}\n.nkd-pvar-lib-name[data-v-22c05f75]:hover { background: #17181d;\n}\n.nkd-pvar-lib-value[data-v-22c05f75] {\n  resize: vertical;\n  min-height: 40px;\n  padding: 6px 8px;\n  font-size: 12px;\n  line-height: 1.45;\n}\n.nkd-pvar-lib-name[data-v-22c05f75]:focus,\n.nkd-pvar-lib-value[data-v-22c05f75]:focus {\n  border-color: #4ab4ff;\n  background: #17181d;\n}\n.nkd-pvar-lib-name.nkd-pvar-lib-bad[data-v-22c05f75] {\n  border-color: #ff5c5c;\n}\n.nkd-pvar-lib-empty[data-v-22c05f75] {\n  color: #6f7686;\n  font-size: 12px;\n  padding: 8px 4px;\n}\n.nkd-pvar-ac[data-v-22c05f75] {\n  position: absolute;\n  z-index: 100;\n  background: #1e2028;\n  border: 1px solid #3a3d46;\n  border-radius: 5px;\n  padding: 3px;\n  min-width: 120px;\n  max-height: 160px;\n  overflow-y: auto;\n  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);\n}\n.nkd-pvar-ac-item[data-v-22c05f75] {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n  padding: 4px 8px;\n  border-radius: 3px;\n  font-size: 11px;\n  color: #c8d0e0;\n  cursor: pointer;\n  white-space: nowrap;\n}\n.nkd-pvar-ac-item[data-v-22c05f75]:hover,\n.nkd-pvar-ac-item.active[data-v-22c05f75] {\n  background: rgba(74, 180, 255, 0.18);\n  color: #fff;\n}\n.nkd-pvar-ac-kind[data-v-22c05f75] {\n  width: 7px;\n  height: 7px;\n  border-radius: 2px;\n  flex: 0 0 auto;\n  background: #8fbcd8;\n}\n.nkd-pvar-k-video[data-v-22c05f75] { background: #b7a3d4;\n}\n.nkd-pvar-k-audio[data-v-22c05f75] { background: #9cc6a6;\n}\n.nkd-pvar-k-subject[data-v-22c05f75] { background: #d4ad85;\n}\n.nkd-pvar-k-object[data-v-22c05f75] { background: #d2c38e;\n}\n.nkd-pvar-k-dialogue[data-v-22c05f75],\n.nkd-pvar-k-tag[data-v-22c05f75] { background: #cf9db6;\n}\n.nkd-pvar-dot-off[data-v-22c05f75] {\n  background: transparent !important;\n  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.35);\n}\n\n::highlight(nkd-pv-picture) { color: #8fbcd8; background-color: rgba(143, 188, 216, 0.18);\n}\n::highlight(nkd-pv-video) { color: #b7a3d4; background-color: rgba(183, 163, 212, 0.18);\n}\n::highlight(nkd-pv-audio) { color: #9cc6a6; background-color: rgba(156, 198, 166, 0.18);\n}\n::highlight(nkd-pv-subject) { color: #d4ad85; background-color: rgba(212, 173, 133, 0.18);\n}\n::highlight(nkd-pv-object) { color: #d2c38e; background-color: rgba(210, 195, 142, 0.18);\n}\n::highlight(nkd-pv-dialogue) { color: #cf9db6; background-color: rgba(207, 157, 182, 0.18);\n}\n::highlight(nkd-pv-tag) { color: #cf9db6; background-color: rgba(207, 157, 182, 0.18);\n}\n::highlight(nkd-pv-section) { color: #d9dee8; background-color: rgba(200, 208, 224, 0.14);\n}\n::highlight(nkd-pv-warn) { color: #d2c38e; background-color: rgba(210, 195, 142, 0.18); text-decoration: underline wavy #d2c38e;\n}\n::highlight(nkd-pv-bad) { color: #d68b8b; background-color: rgba(214, 139, 139, 0.18); text-decoration: underline wavy #d68b8b;\n}\n.nkd-pvar-chip {\n  display: inline-flex;\n  align-items: baseline;\n  gap: 5px;\n  background: rgba(74, 180, 255, 0.14);\n  border: 1px solid rgba(74, 180, 255, 0.75);\n  color: #bfe3ff;\n  border-radius: 999px;\n  padding: 0 9px 0 7px;\n  margin: 0 2px;\n  font-size: 10px;\n  font-weight: 600;\n  letter-spacing: 0.2px;\n  line-height: 15px;\n  vertical-align: baseline;\n  user-select: none;\n  cursor: grab;\n  white-space: nowrap;\n}\n.nkd-pvar-chip:active {\n  cursor: grabbing;\n}\n.nkd-pvar-chip::selection,\n.nkd-pvar-chip *::selection {\n  background: transparent;\n}\n.nkd-pvar-dot {\n  align-self: center;\n  width: 6px;\n  height: 6px;\n  border-radius: 50%;\n  background: #4ab4ff;\n  flex: 0 0 auto;\n}\n.nkd-pvar-chip-saved {\n  border-color: rgba(180, 140, 255, 0.8);\n  color: #e0d2ff;\n  background: rgba(180, 140, 255, 0.14);\n}\n.nkd-pvar-chip-saved .nkd-pvar-dot {\n  background: #b48cff;\n}\n.nkd-pvar-chip-off {\n  border-style: dashed;\n  border-color: rgba(255, 255, 255, 0.32);\n  color: rgba(255, 255, 255, 0.5);\n  background: rgba(255, 255, 255, 0.05);\n}\n.nkd-pvar-chip-off .nkd-pvar-dot {\n  background: transparent;\n  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.35);\n}\n.nkd-pvar-chip-rand {\n  border-color: rgba(255, 209, 102, 0.85);\n  color: #ffe3a8;\n  background: rgba(255, 209, 102, 0.12);\n}\n.nkd-pvar-chip-rand::after {\n  content: "🎲";\n  font-size: 10px;\n  line-height: 1;\n}\n.nkd-pvar-chip-rand .nkd-pvar-dot {\n  background: #ffd166;\n}\n.nkd-pvar-chip-rand.nkd-pvar-chip-off .nkd-pvar-dot {\n  background: transparent;\n  box-shadow: inset 0 0 0 1.5px rgba(255, 209, 102, 0.5);\n}\n.nkd-pvar-chip-cycle {\n  border-color: rgba(102, 224, 170, 0.85);\n  color: #b6f2d8;\n  background: rgba(102, 224, 170, 0.12);\n}\n.nkd-pvar-chip-cycle::after {\n  content: "🔁";\n  font-size: 10px;\n  line-height: 1;\n}\n.nkd-pvar-chip-cycle .nkd-pvar-dot {\n  background: #66e0aa;\n}\n.nkd-pvar-chip-cycle.nkd-pvar-chip-off .nkd-pvar-dot {\n  background: transparent;\n  box-shadow: inset 0 0 0 1.5px rgba(102, 224, 170, 0.5);\n}\n\n.nkd-root[data-v-3d741d05] {\n  display: flex;\n  flex-direction: column;\n  width: 100%;\n  box-sizing: border-box;\n  background: var(--comfy-menu-bg, #1a1c22);\n  border: 1px solid var(--border-color, #2a2d36);\n  border-radius: 6px;\n  overflow: hidden;\n  font: 11px Inter, sans-serif;\n}\n.nkd-root[data-v-3d741d05], .nkd-root[data-v-3d741d05] *, .nkd-root[data-v-3d741d05] *::before, .nkd-root[data-v-3d741d05] *::after {\n  box-sizing: border-box;\n}\n.nkd-canvas[data-v-3d741d05] {\n  width: 100%;\n  aspect-ratio: 380 / 64;\n  height: auto;\n  display: block;\n  cursor: crosshair;\n  flex: 0 0 auto;\n}\n.nkd-color-input[data-v-3d741d05] {\n  position: absolute;\n  width: 1px;\n  height: 1px;\n  opacity: 0;\n  pointer-events: none;\n}\n.nkd-bar[data-v-3d741d05] {\n  flex: 0 0 auto;\n  background: var(--comfy-menu-bg, #1a1c22);\n  border-top: 1px solid var(--border-color, #2a2d36);\n}\n.nkd-row[data-v-3d741d05] {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n}\n.nkd-row--controls[data-v-3d741d05] { padding: 5px 8px 3px;\n}\n.nkd-row--presets[data-v-3d741d05]  { padding: 3px 8px 5px; border-top: 1px solid var(--border-color, rgba(255,255,255,0.06));\n}\n.nkd-spacer[data-v-3d741d05] { flex: 1 1 auto;\n}\n.nkd-hint[data-v-3d741d05] {\n  font-size: 9.5px;\n  color: rgba(255,255,255,0.32);\n  opacity: 0.7;\n  white-space: nowrap;\n  overflow: hidden;\n  text-overflow: ellipsis;\n}\n.nkd-label[data-v-3d741d05] {\n  font-size: 10px;\n  color: var(--descrip-text, rgba(255,255,255,0.45));\n  white-space: nowrap;\n}\n.nkd-select--preset[data-v-3d741d05] { flex: 1 1 auto; min-width: 0; max-width: 240px;\n}\n.nkd-select--interp[data-v-3d741d05] { flex: 0 0 auto; padding: 2px 4px; font-size: 10px;\n}\n.nkd-btn[data-v-3d741d05], .nkd-select[data-v-3d741d05] {\n  background: var(--comfy-input-bg, #252830);\n  border: 1px solid var(--border-color, #3a3d46);\n  color: var(--input-text, rgba(255,255,255,0.65));\n  border-radius: 5px;\n  padding: 2px 8px;\n  font-size: 11px;\n  transition: border-color 0.12s, color 0.12s, background 0.12s;\n  cursor: pointer;\n}\n.nkd-btn[data-v-3d741d05]:hover, .nkd-select[data-v-3d741d05]:hover, .nkd-select[data-v-3d741d05]:focus {\n  border-color: #4ab4ff;\n  color: rgba(255,255,255,0.95);\n}\n.nkd-btn[data-v-3d741d05]:disabled {\n  opacity: 0.35;\n  cursor: not-allowed;\n}\n\n.nkd-root[data-v-f11c2d3f] {\r\n  display: flex;\r\n  flex-direction: column;\r\n  width: 100%;\r\n  box-sizing: border-box;\r\n  background: var(--comfy-menu-bg, #1a1c22);\r\n  border: 1px solid var(--border-color, #2a2d36);\r\n  border-radius: 6px;\r\n  overflow: hidden;\r\n  font: 11px Inter, sans-serif;\n}\n.nkd-root[data-v-f11c2d3f], .nkd-root[data-v-f11c2d3f] *, .nkd-root[data-v-f11c2d3f] *::before, .nkd-root[data-v-f11c2d3f] *::after {\r\n  box-sizing: border-box;\n}\n.nkd-canvas[data-v-f11c2d3f] {\r\n  width: 100%;\r\n  aspect-ratio: 320 / 210;\r\n  height: auto;\r\n  display: block;\r\n  cursor: default;\r\n  flex: 0 0 auto;\n}\n.nkd-bar[data-v-f11c2d3f] {\r\n  flex: 0 0 auto;\r\n  background: var(--comfy-menu-bg, #1a1c22);\r\n  border-top: 1px solid var(--border-color, #2a2d36);\n}\n.nkd-row[data-v-f11c2d3f] {\r\n  display: flex;\r\n  align-items: center;\r\n  gap: 6px;\n}\n.nkd-row--controls[data-v-f11c2d3f] { padding: 5px 8px;\n}\n.nkd-spacer[data-v-f11c2d3f] { flex: 1 1 auto;\n}\n.nkd-hint[data-v-f11c2d3f] {\r\n  font-size: 9.5px;\r\n  color: rgba(255,255,255,0.32);\r\n  opacity: 0.7;\r\n  white-space: nowrap;\n}\n.nkd-btn[data-v-f11c2d3f] {\r\n  background: var(--comfy-input-bg, #252830);\r\n  border: 1px solid var(--border-color, #3a3d46);\r\n  color: var(--input-text, rgba(255,255,255,0.65));\r\n  border-radius: 5px;\r\n  padding: 2px 8px;\r\n  font-size: 11px;\r\n  cursor: pointer;\r\n  transition: border-color 0.12s, color 0.12s, background 0.12s;\n}\n.nkd-btn[data-v-f11c2d3f]:hover {\r\n  border-color: #4ab4ff;\r\n  color: rgba(255,255,255,0.95);\n}\r\n\n.nkd-root[data-v-be72e354] {\r\n  display: flex;\r\n  flex-direction: column;\r\n  width: 100%;\r\n  box-sizing: border-box;\r\n  background: var(--comfy-menu-bg, #1a1c22);\r\n  border: 1px solid var(--border-color, #2a2d36);\r\n  border-radius: 6px;\r\n  overflow: hidden;\r\n  font: 11px Inter, sans-serif;\n}\n.nkd-root[data-v-be72e354], .nkd-root[data-v-be72e354] *, .nkd-root[data-v-be72e354] *::before, .nkd-root[data-v-be72e354] *::after {\r\n  box-sizing: border-box;\n}\n.nkd-canvas[data-v-be72e354] {\r\n  width: 100%;\r\n  height: auto;\r\n  display: block;\r\n  flex: 0 0 auto;\n}\n.nkd-bar[data-v-be72e354] {\r\n  flex: 0 0 auto;\r\n  background: var(--comfy-menu-bg, #1a1c22);\r\n  border-top: 1px solid var(--border-color, #2a2d36);\n}\n.nkd-row[data-v-be72e354] {\r\n  display: flex;\r\n  align-items: center;\r\n  gap: 6px;\n}\n.nkd-row--controls[data-v-be72e354] { padding: 5px 8px;\n}\n.nkd-hint[data-v-be72e354] {\r\n  font-size: 9.5px;\r\n  color: rgba(255,255,255,0.32);\r\n  opacity: 0.7;\r\n  white-space: nowrap;\n}\n.nkd-hint--warn[data-v-be72e354] { color: #ffb43c; opacity: 1;\n}\r\n\n.nkd-root[data-v-773b27a5] {\n  display: flex;\n  flex-direction: column;\n  width: 100%;\n  box-sizing: border-box;\n  background: var(--comfy-menu-bg, #1a1c22);\n  border: 1px solid var(--border-color, #2a2d36);\n  border-radius: 6px;\n  overflow: hidden;\n  font: 11px Inter, sans-serif;\n}\n.nkd-root[data-v-773b27a5], .nkd-root[data-v-773b27a5] *, .nkd-root[data-v-773b27a5] *::before, .nkd-root[data-v-773b27a5] *::after { box-sizing: border-box;\n}\n.nkd-canvas[data-v-773b27a5] { width: 100%; height: auto; display: block; flex: 0 0 auto;\n}\n.nkd-bar[data-v-773b27a5] {\n  flex: 0 0 auto;\n  background: var(--comfy-menu-bg, #1a1c22);\n  border-top: 1px solid var(--border-color, #2a2d36);\n}\n.nkd-row[data-v-773b27a5] { display: flex; align-items: center; gap: 6px;\n}\n.nkd-row--controls[data-v-773b27a5] { padding: 5px 8px;\n}\n.nkd-hint[data-v-773b27a5] { font-size: 9.5px; color: rgba(255,255,255,0.32); opacity: 0.7; white-space: nowrap;\n}\n\n.nkd-root[data-v-cf839f24] {\r\n  display: flex;\r\n  flex-direction: column;\r\n  width: 100%;\r\n  box-sizing: border-box;\r\n  background: var(--comfy-menu-bg, #1a1c22);\r\n  border: 1px solid var(--border-color, #2a2d36);\r\n  border-radius: 6px;\r\n  overflow: hidden;\r\n  font: 11px Inter, sans-serif;\n}\n.nkd-root[data-v-cf839f24], .nkd-root[data-v-cf839f24] *, .nkd-root[data-v-cf839f24] *::before, .nkd-root[data-v-cf839f24] *::after { box-sizing: border-box;\n}\n.nkd-canvas[data-v-cf839f24] { width: 100%; height: auto; display: block; flex: 0 0 auto;\n}\n.nkd-canvas--pan[data-v-cf839f24] { cursor: grab;\n}\n.nkd-canvas--pan[data-v-cf839f24]:active { cursor: grabbing;\n}\n.nkd-spacer[data-v-cf839f24] { flex: 1 1 auto;\n}\n.nkd-btn[data-v-cf839f24] {\r\n  background: var(--comfy-input-bg, #252830);\r\n  border: 1px solid var(--border-color, #3a3d46);\r\n  color: var(--input-text, rgba(255,255,255,0.65));\r\n  border-radius: 5px;\r\n  padding: 1px 7px;\r\n  font-size: 10px;\r\n  cursor: pointer;\r\n  transition: border-color 0.12s, color 0.12s;\n}\n.nkd-btn[data-v-cf839f24]:hover { border-color: #4ab4ff; color: rgba(255,255,255,0.95);\n}\n.nkd-bar[data-v-cf839f24] { flex: 0 0 auto; background: var(--comfy-menu-bg, #1a1c22); border-top: 1px solid var(--border-color, #2a2d36);\n}\n.nkd-row[data-v-cf839f24] { display: flex; align-items: center; gap: 6px;\n}\n.nkd-row--controls[data-v-cf839f24] { padding: 5px 8px;\n}\n.nkd-hint[data-v-cf839f24] { font-size: 9.5px; color: rgba(255,255,255,0.32); opacity: 0.7; white-space: nowrap;\n}\n.nkd-label[data-v-cf839f24] { font-size: 9.5px; color: rgba(255,255,255,0.45); white-space: nowrap;\n}\n.nkd-slider[data-v-cf839f24] {\r\n  flex: 1 1 auto;\r\n  min-width: 40px;\r\n  height: 3px;\r\n  accent-color: #4ab4ff;\r\n  cursor: ew-resize;\n}\r\n\n.nkd-root[data-v-516464c4] {\r\n  display: flex;\r\n  flex-direction: column;\r\n  width: 100%;\r\n  box-sizing: border-box;\r\n  background: var(--comfy-menu-bg, #1a1c22);\r\n  border: 1px solid var(--border-color, #2a2d36);\r\n  border-radius: 6px;\r\n  overflow: hidden;\r\n  font: 11px Inter, sans-serif;\n}\n.nkd-root[data-v-516464c4], .nkd-root[data-v-516464c4] *, .nkd-root[data-v-516464c4] *::before, .nkd-root[data-v-516464c4] *::after {\r\n  box-sizing: border-box;\n}\n.nkd-preview[data-v-516464c4] {\r\n  width: 100%;\r\n  height: auto;\r\n  display: block;\r\n  flex: 0 0 auto;\r\n  border-bottom: 1px solid var(--border-color, #2a2d36);\n}\n.nkd-canvas[data-v-516464c4] {\r\n  width: 100%;\r\n  aspect-ratio: 320 / 240;\r\n  height: auto;\r\n  display: block;\r\n  flex: 0 0 auto;\r\n  touch-action: none;\n}\n.nkd-bar[data-v-516464c4] {\r\n  flex: 0 0 auto;\r\n  background: var(--comfy-menu-bg, #1a1c22);\r\n  border-top: 1px solid var(--border-color, #2a2d36);\n}\n.nkd-row[data-v-516464c4] {\r\n  display: flex;\r\n  align-items: center;\r\n  gap: 6px;\n}\n.nkd-row--controls[data-v-516464c4] { padding: 5px 8px 3px;\n}\n.nkd-row--hint[data-v-516464c4] { padding: 3px 8px 5px; border-top: 1px solid var(--border-color, rgba(255,255,255,0.06));\n}\n.nkd-spacer[data-v-516464c4] { flex: 1 1 auto;\n}\n.nkd-hint[data-v-516464c4] {\r\n  font-size: 9.5px;\r\n  color: rgba(255,255,255,0.32);\r\n  opacity: 0.7;\r\n  white-space: nowrap;\r\n  overflow: hidden;\r\n  text-overflow: ellipsis;\n}\n.nkd-hint--warn[data-v-516464c4] { color: #ffb43c; opacity: 1;\n}\n.nkd-info[data-v-516464c4] {\r\n  font: 10px monospace;\r\n  font-variant-numeric: tabular-nums;\r\n  color: rgba(180,210,255,0.65);\r\n  white-space: nowrap;\n}\n.nkd-btn[data-v-516464c4] {\r\n  background: var(--comfy-input-bg, #252830);\r\n  border: 1px solid var(--border-color, #3a3d46);\r\n  color: var(--input-text, rgba(255,255,255,0.65));\r\n  border-radius: 5px;\r\n  padding: 2px 8px;\r\n  font-size: 11px;\r\n  transition: border-color 0.12s, color 0.12s, background 0.12s;\r\n  cursor: pointer;\n}\n.nkd-btn[data-v-516464c4]:hover {\r\n  border-color: #4ab4ff;\r\n  color: rgba(255,255,255,0.95);\n}\n.nkd-btn--ch[data-v-516464c4] { padding: 2px 6px; font-size: 10px; min-width: 30px;\n}\r\n\n.nkd-root[data-v-753186ea] {\n  display: flex;\n  flex-direction: column;\n  width: 100%;\n  box-sizing: border-box;\n  background: var(--comfy-menu-bg, #1a1c22);\n  border: 1px solid var(--border-color, #2a2d36);\n  border-radius: 6px;\n  overflow: hidden;\n  font: 11px Inter, sans-serif;\n}\n.nkd-root[data-v-753186ea], .nkd-root[data-v-753186ea] *, .nkd-root[data-v-753186ea] *::before, .nkd-root[data-v-753186ea] *::after { box-sizing: border-box;\n}\n.nkd-canvas[data-v-753186ea] {\n  width: 100%;\n  aspect-ratio: 400 / 160;\n  height: auto;\n  display: block;\n  flex: 0 0 auto;\n  touch-action: none;\n}\n.nkd-bar[data-v-753186ea] {\n  flex: 0 0 auto;\n  background: var(--comfy-menu-bg, #1a1c22);\n  border-top: 1px solid var(--border-color, #2a2d36);\n}\n.nkd-row[data-v-753186ea] { display: flex; align-items: center; gap: 6px; padding: 4px 8px; min-height: 26px;\n}\n.nkd-spacer[data-v-753186ea] { flex: 1 1 auto;\n}\n.nkd-hint[data-v-753186ea] {\n  font-size: 9.5px;\n  color: rgba(255,255,255,0.32);\n  opacity: 0.7;\n  white-space: nowrap;\n  overflow: hidden;\n  text-overflow: ellipsis;\n}\n.nkd-info[data-v-753186ea] {\n  font: 10px monospace;\n  font-variant-numeric: tabular-nums;\n  color: rgba(180,210,255,0.65);\n  white-space: nowrap;\n}\n.nkd-btn[data-v-753186ea] {\n  background: var(--comfy-input-bg, #252830);\n  border: 1px solid var(--border-color, #3a3d46);\n  color: var(--input-text, rgba(255,255,255,0.65));\n  border-radius: 5px;\n  padding: 2px 8px;\n  font-size: 11px;\n  transition: border-color 0.12s, color 0.12s, background 0.12s;\n  cursor: pointer;\n}\n.nkd-btn[data-v-753186ea]:hover { border-color: #4ab4ff; color: rgba(255,255,255,0.95);\n}\n.nkd-btn.on[data-v-753186ea] { border-color: #4ab4ff; color: #4ab4ff;\n}'));
       document.head.appendChild(elementStyle);
     }
   } catch (e) {

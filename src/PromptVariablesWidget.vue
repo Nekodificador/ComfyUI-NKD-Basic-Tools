@@ -5,7 +5,7 @@
       class="nkd-pvar-editor"
       contenteditable="true"
       spellcheck="false"
-      data-placeholder="Write your prompt… (type @ to insert a variable)"
+:data-placeholder="syntax === 'none' ? 'Write your prompt… (type @ to insert a variable)' : 'Write your prompt… (@ for a variable, < for a model reference)'"
       @input="onInput"
       @keydown="onKeydown"
       @paste.prevent.stop="onPaste"
@@ -18,6 +18,7 @@
       @drop.prevent="onDrop"
       @click="onEditorClick"
       @contextmenu.stop
+      @mousemove="onEditorHover"
     ></div>
     <div
       v-if="acMenu.open"
@@ -32,7 +33,8 @@
         :class="{ active: i === acMenu.idx }"
         @mousedown.prevent="acPick(item)"
       >
-        <i class="nkd-pvar-dot" :class="{ 'nkd-pvar-dot-off': !item.connected }"></i>
+        <i v-if="item.text !== undefined" class="nkd-pvar-ac-kind" :class="'nkd-pvar-k-' + item.kind"></i>
+        <i v-else class="nkd-pvar-dot" :class="{ 'nkd-pvar-dot-off': !item.connected }"></i>
         {{ item.label }}
       </div>
     </div>
@@ -45,6 +47,16 @@
         :title="v.connected ? 'Insert chip (wired)' : 'Insert chip (not wired yet)'"
         @click.stop.prevent="insertChip(v.name)"
       >+ {{ v.label }}</button>
+      <select
+        class="nkd-pvar-syntax"
+        :value="syntax"
+        title="Highlight the reference syntax of the model this prompt is for"
+        @change="setSyntax(($event.target as HTMLSelectElement).value, true)"
+        @mousedown.stop
+        @keydown.stop
+      >
+        <option v-for="p in PROFILES" :key="p.id" :value="p.id">{{ p.id === "none" ? "Syntax: none" : p.label }}</option>
+      </select>
       <button
         class="nkd-pvar-add nkd-pvar-lib-toggle"
         :class="{ active: modal }"
@@ -92,16 +104,20 @@
 import { onMounted, reactive, ref, shallowRef, nextTick } from "vue";
 import { cleanName, library, loadLibrary, saveLibrary, type SavedVar } from "./promptLibrary";
 import { openNkdModal, type NkdModal } from "./nkd_modal";
+import { PROFILES, completions, findRefs, inDialogue, languageCompletions, profileById, type Completion, type Kind, type Match } from "./promptSyntax";
 
 export interface VarInfo {
   name: string;      // socket id, e.g. "variable_0"
   label: string;     // "Variable 1"
   connected: boolean;
 }
+// A menu row: a variable chip, or a model reference inserted as plain text.
+type AcItem = VarInfo & Partial<Completion>;
 
 const props = defineProps<{
   onChange: (text: string) => void;
   onSavedChange: (json: string) => void;
+  onSyntaxChange: (id: string) => void;
 }>();
 
 const root = ref<HTMLDivElement | null>(null);
@@ -136,7 +152,7 @@ let debounceTimer: number | undefined;
 
 const acMenu = reactive({
   open: false,
-  items: [] as VarInfo[],
+  items: [] as AcItem[],
   idx: 0,
   anchorRange: null as Range | null,
 });
@@ -249,6 +265,7 @@ function renderText(text: string) {
   }
   if (last < text.length) el.appendChild(document.createTextNode(text.slice(last)));
   if (text.endsWith("\n")) addTail();
+  refreshHighlights();
 }
 
 // A newline that ends a pre-wrap editor opens no visible line, so the browser snaps the
@@ -321,6 +338,7 @@ function applyChange() {
 }
 
 function emitChange() {
+  refreshHighlights();
   window.clearTimeout(debounceTimer);
   debounceTimer = window.setTimeout(applyChange, 120);
 }
@@ -376,6 +394,12 @@ function onKeydown(e: KeyboardEvent) {
     }
   }
 
+  // Tab stays in the editor instead of jumping to the buttons below it.
+  if (e.key === "Tab") {
+    e.preventDefault();
+    return;
+  }
+
   if (e.key === "Enter") {
     e.preventDefault();
     saveSelection(); // the live caret, not wherever the last keyup/mouseup left it
@@ -398,30 +422,71 @@ function getTextBeforeCursor(): { text: string; node: Text; offset: number } | n
   return { text: node.textContent?.slice(0, offset) ?? "", node, offset };
 }
 
-function checkAutocomplete() {
-  const info = getTextBeforeCursor();
-  if (!info) { acClose(); return; }
-  const atIdx = info.text.lastIndexOf("@");
-  if (atIdx === -1) { acClose(); return; }
-  // Only trigger if @ is at start or preceded by whitespace
-  if (atIdx > 0 && !/\s/.test(info.text[atIdx - 1])) { acClose(); return; }
-  const query = info.text.slice(atIdx + 1).toLowerCase();
-  const filtered = [...vars.value, ...savedVars()].filter((v) =>
-    v.label.toLowerCase().includes(query) || v.name.toLowerCase().includes(query)
-  );
-  if (filtered.length === 0) { acClose(); return; }
+// Model references for what follows the trigger, as menu rows.
+function refItems(query: string, info: { node: Text; offset: number }): AcItem[] {
+  const el = editor.value;
+  let dialogue = false;
+  if (el) {
+    const upTo = document.createRange();
+    upTo.setStart(el, 0);
+    upTo.setEnd(info.node, info.offset);
+    dialogue = inDialogue(upTo.toString(), upTo.toString().length);
+  }
+  return completions(profileById(syntax.value), query, dialogue)
+    .map((c) => ({ ...c, name: c.text, connected: true }));
+}
 
-  // Save anchor range at the @ position for later replacement
+// The language of a MiniMax dialogue, between `<d>[` and `]`. The anchor runs to
+// the end of `] ` so a pick replaces the old name and lands the caret on the line.
+function openLanguages(node: Text, start: number, caret: number) {
+  const text = node.textContent ?? "";
+  const rest = /^[^\]\n]*\] ?/.exec(text.slice(caret))?.[0] ?? "";
   const anchor = document.createRange();
-  anchor.setStart(info.node, atIdx);
-  anchor.setEnd(info.node, info.offset);
+  anchor.setStart(node, start);
+  anchor.setEnd(node, caret + rest.length);
+  openMenu(languageCompletions(text.slice(start, caret)).map((c) => ({ ...c, name: c.label, connected: true })), anchor);
+}
 
-  acMenu.items = filtered;
+function openMenu(items: AcItem[], anchor: Range) {
+  if (items.length === 0) { acClose(); return; }
+  acMenu.items = items;
   acMenu.idx = 0;
   acMenu.anchorRange = anchor;
   acMenu.open = true;
-
   nextTick(positionAcMenu);
+}
+
+function checkAutocomplete() {
+  const info = getTextBeforeCursor();
+  if (!info) { acClose(); return; }
+  const lang = profileById(syntax.value).dialogue ? /<d>\[([A-Za-z]*)$/.exec(info.text) : null;
+  if (lang) { openLanguages(info.node, info.offset - lang[1].length, info.offset); return; }
+  // `@` opens variables (plus @Image… tokens in the API-nodes syntax); `<` opens the
+  // selected model's references. Whichever is nearer the caret wins.
+  const atIdx = info.text.lastIndexOf("@");
+  const ltIdx = syntax.value === "none" ? -1 : info.text.lastIndexOf("<");
+  const idx = Math.max(atIdx, ltIdx);
+  if (idx === -1) { acClose(); return; }
+  const query = info.text.slice(idx + 1);
+  let filtered: AcItem[];
+  if (idx === ltIdx) {
+    filtered = query.length > 24 ? [] : refItems(query, info);
+  } else {
+    // Only trigger if @ is at start or preceded by whitespace
+    if (idx > 0 && !/\s/.test(info.text[idx - 1])) { acClose(); return; }
+    const q = query.toLowerCase();
+    filtered = [...vars.value, ...savedVars()].filter((v) =>
+      v.label.toLowerCase().includes(q) || v.name.toLowerCase().includes(q)
+    );
+    if (profileById(syntax.value).refs.some((r) => r.template.startsWith("@"))) {
+      filtered.push(...refItems(query, info));
+    }
+  }
+  // Anchor at the trigger position for later replacement
+  const anchor = document.createRange();
+  anchor.setStart(info.node, idx);
+  anchor.setEnd(info.node, info.offset);
+  openMenu(filtered, anchor);
 }
 
 function positionAcMenu() {
@@ -436,24 +501,37 @@ function positionAcMenu() {
   menu.style.top = `${rect.bottom - editorRect.top + 4}px`;
 }
 
-function acPick(item: VarInfo) {
+function acPick(item: AcItem) {
   if (acMenu.anchorRange) {
     const sel = window.getSelection();
     sel?.removeAllRanges();
     sel?.addRange(acMenu.anchorRange);
     acMenu.anchorRange.deleteContents();
-    adoptSaved(item.name);
-    const chip = chipEl(item.name);
-    acMenu.anchorRange.insertNode(chip);
-    const space = document.createTextNode(" ");
-    chip.after(space);
     const r = document.createRange();
-    r.setStartAfter(space);
-    r.collapse(true);
+    let node: Text | null = null;
+    if (item.text !== undefined) {
+      // Model reference: plain text, so its number stays editable.
+      node = document.createTextNode(item.text);
+      acMenu.anchorRange.insertNode(node);
+      r.setStart(node, item.caret ?? item.text.length);
+      r.setEnd(node, item.select ?? item.caret ?? item.text.length);
+    } else {
+      adoptSaved(item.name);
+      const chip = chipEl(item.name);
+      acMenu.anchorRange.insertNode(chip);
+      const space = document.createTextNode(" ");
+      chip.after(space);
+      r.setStartAfter(space);
+      r.collapse(true);
+    }
     sel?.removeAllRanges();
     sel?.addRange(r);
     savedRange = r.cloneRange();
     emitChange();
+    acClose();
+    // A new dialogue comes with its language selected and the languages listed.
+    if (node && item.select !== undefined) openLanguages(node, item.caret!, item.caret!);
+    return;
   }
   acClose();
 }
@@ -642,7 +720,89 @@ function blurTarget(e: Event) {
   (e.target as HTMLElement).blur();
 }
 
+// --- model syntax highlight -------------------------------------------------
+// CSS Custom Highlight API: colours ranges of the existing text nodes, so the DOM,
+// serialise() and the caret stay untouched. The registry is per document — every
+// editor adds its own ranges to one shared Highlight per kind.
+
+const syntax = ref("none");
+let ownRanges: { range: Range; match: Match }[] = [];
+
+// Highlight is set-like; this TS lib types it without the Set methods.
+function sharedHighlight(kind: Kind): Set<Range> | null {
+  const reg = (CSS as any).highlights;
+  if (!reg) return null;
+  const name = `nkd-pv-${kind}`;
+  let h = reg.get(name);
+  if (!h) { h = new Highlight(); reg.set(name, h); }
+  return h;
+}
+
+function clearHighlights() {
+  for (const { range, match } of ownRanges) sharedHighlight(match.kind)?.delete(range);
+  ownRanges = [];
+}
+
+function refreshHighlights() {
+  clearHighlights();
+  const el = editor.value;
+  const profile = profileById(syntax.value);
+  if (!el || profile.id === "none") return;
+  // The editor's text with each chip as one opaque character, so no token spans
+  // a chip; adjacent text nodes are joined because a token can straddle them.
+  let text = "";
+  const segs: { node: Text; start: number }[] = [];
+  const walk = (node: Node) => {
+    for (const child of Array.from(node.childNodes)) {
+      if (child.nodeType === Node.TEXT_NODE) {
+        segs.push({ node: child as Text, start: text.length });
+        text += child.textContent ?? "";
+      } else if (child instanceof HTMLElement && child.dataset.var) {
+        text += "\uFFFC";
+      } else if (child instanceof HTMLBRElement) {
+        text += "\n";
+      } else if (child instanceof HTMLElement) {
+        text += "\n";
+        walk(child);
+      }
+    }
+  };
+  walk(el);
+  const at = (off: number, end: boolean): [Text, number] | null => {
+    const seg = segs.find((s) => off >= s.start && (end ? off <= s.start + s.node.length : off < s.start + s.node.length));
+    return seg ? [seg.node, off - seg.start] : null;
+  };
+  for (const match of findRefs(text, profile)) {
+    const a = at(match.start, false), b = at(match.end, true);
+    if (!a || !b) continue;
+    const range = document.createRange();
+    range.setStart(...a);
+    range.setEnd(...b);
+    sharedHighlight(match.kind)?.add(range);
+    ownRanges.push({ range, match });
+  }
+}
+
+function setSyntax(id: string | undefined, fromUser = false) {
+  syntax.value = profileById(id).id;
+  if (fromUser) props.onSyntaxChange(syntax.value);
+  refreshHighlights();
+}
+
+// Highlights carry no title, so the tooltip follows the token under the mouse.
+function onEditorHover(e: MouseEvent) {
+  const el = editor.value;
+  if (!el) return;
+  let note = "";
+  const { clientX: x, clientY: y } = e;
+  const hit = ownRanges.find(({ range }) => Array.from(range.getClientRects()).some((b) =>
+    x >= b.left && x <= b.right && y >= b.top && y <= b.bottom));
+  if (hit) note = hit.match.note;
+  if (el.title !== note) el.title = note;
+}
+
 function cleanup() {
+  clearHighlights();
   window.clearTimeout(debounceTimer);
   modal.value?.close();
 }
@@ -652,7 +812,7 @@ onMounted(() => {
   loadLibrary().then(refreshSavedChips);
 });
 
-defineExpose({ serialise, deserialise, setVariables, setSaved, cleanup });
+defineExpose({ serialise, deserialise, setVariables, setSaved, setSyntax, cleanup });
 </script>
 
 <style scoped>
@@ -717,8 +877,21 @@ defineExpose({ serialise, deserialise, setVariables, setSaved, cleanup });
 .nkd-pvar-add.connected {
   color: #4ab4ff;
 }
-.nkd-pvar-lib-toggle {
+.nkd-pvar-syntax {
   margin-left: auto;
+  max-width: 150px;
+  background: #252830;
+  border: 1px solid #3a3d46;
+  border-radius: 4px;
+  color: #c8d0e0;
+  font-size: 11px;
+  padding: 1px 4px;
+  cursor: pointer;
+  outline: none;
+}
+.nkd-pvar-syntax:hover,
+.nkd-pvar-syntax:focus {
+  border-color: #4ab4ff;
 }
 .nkd-pvar-lib-toggle.active,
 .nkd-pvar-lib-toggle:hover {
@@ -824,6 +997,19 @@ defineExpose({ serialise, deserialise, setVariables, setSaved, cleanup });
   background: rgba(74, 180, 255, 0.18);
   color: #fff;
 }
+.nkd-pvar-ac-kind {
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  flex: 0 0 auto;
+  background: #8fbcd8;
+}
+.nkd-pvar-k-video { background: #b7a3d4; }
+.nkd-pvar-k-audio { background: #9cc6a6; }
+.nkd-pvar-k-subject { background: #d4ad85; }
+.nkd-pvar-k-object { background: #d2c38e; }
+.nkd-pvar-k-dialogue,
+.nkd-pvar-k-tag { background: #cf9db6; }
 .nkd-pvar-dot-off {
   background: transparent !important;
   box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.35);
@@ -833,9 +1019,19 @@ defineExpose({ serialise, deserialise, setVariables, setSaved, cleanup });
 <!-- Chips are created with document.createElement, outside Vue's render tree,
      so their styles must be UNSCOPED (scoped rules only match hashed nodes). -->
 <style>
+::highlight(nkd-pv-picture) { color: #8fbcd8; background-color: rgba(143, 188, 216, 0.18); }
+::highlight(nkd-pv-video) { color: #b7a3d4; background-color: rgba(183, 163, 212, 0.18); }
+::highlight(nkd-pv-audio) { color: #9cc6a6; background-color: rgba(156, 198, 166, 0.18); }
+::highlight(nkd-pv-subject) { color: #d4ad85; background-color: rgba(212, 173, 133, 0.18); }
+::highlight(nkd-pv-object) { color: #d2c38e; background-color: rgba(210, 195, 142, 0.18); }
+::highlight(nkd-pv-dialogue) { color: #cf9db6; background-color: rgba(207, 157, 182, 0.18); }
+::highlight(nkd-pv-tag) { color: #cf9db6; background-color: rgba(207, 157, 182, 0.18); }
+::highlight(nkd-pv-section) { color: #d9dee8; background-color: rgba(200, 208, 224, 0.14); }
+::highlight(nkd-pv-warn) { color: #d2c38e; background-color: rgba(210, 195, 142, 0.18); text-decoration: underline wavy #d2c38e; }
+::highlight(nkd-pv-bad) { color: #d68b8b; background-color: rgba(214, 139, 139, 0.18); text-decoration: underline wavy #d68b8b; }
 .nkd-pvar-chip {
   display: inline-flex;
-  align-items: center;
+  align-items: baseline;
   gap: 5px;
   background: rgba(74, 180, 255, 0.14);
   border: 1px solid rgba(74, 180, 255, 0.75);
@@ -847,11 +1043,10 @@ defineExpose({ serialise, deserialise, setVariables, setSaved, cleanup });
   font-weight: 600;
   letter-spacing: 0.2px;
   line-height: 15px;
-  vertical-align: text-bottom;
+  vertical-align: baseline;
   user-select: none;
   cursor: grab;
   white-space: nowrap;
-  transform: translateY(-1px);
 }
 .nkd-pvar-chip:active {
   cursor: grabbing;
@@ -861,6 +1056,7 @@ defineExpose({ serialise, deserialise, setVariables, setSaved, cleanup });
   background: transparent;
 }
 .nkd-pvar-dot {
+  align-self: center;
   width: 6px;
   height: 6px;
   border-radius: 50%;

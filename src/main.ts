@@ -311,6 +311,11 @@ comfyApp.registerExtension({
         onSavedChange: (json: string) => {
           if (savedWidget) savedWidget.value = json;
         },
+        // Editor-only: nothing in Python reads it, so it rides on the node's properties.
+        onSyntaxChange: (id: string) => {
+          this.properties ??= {};
+          this.properties.nkdSyntax = id;
+        },
       });
       instance = vueApp.mount(container) as any;
 
@@ -428,6 +433,7 @@ comfyApp.registerExtension({
         const r = origConfigure?.apply(this, arguments);
         // Widget values are restored after creation — re-render the chips.
         instance?.setSaved(savedWidget?.value ?? "");
+        instance?.setSyntax(this.properties?.nkdSyntax);
         requestAnimationFrame(() => {
           syncLabels(this);
           instance?.deserialise(textWidget.value ?? "");

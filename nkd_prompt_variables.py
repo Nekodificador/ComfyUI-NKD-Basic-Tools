@@ -48,7 +48,7 @@ class NKDPromptVariables(io.ComfyNode):
                                          "per item. Shift-click a chip in the text to "
                                          "randomize just that variable."),
                 io.Int.Input("seed", default=0, min=0, max=0xffffffffffffffff,
-                             control_after_generate=True,
+                             control_after_generate=io.ControlAfterGenerate.fixed,
                              display_name="Seed",
                              tooltip="Drives the random picks — same seed, same "
                                      "choices."),
