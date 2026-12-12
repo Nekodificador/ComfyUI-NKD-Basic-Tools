@@ -7,7 +7,7 @@
  * VFX Tools — do not fork it).
  */
 import { api } from "../../scripts/api.js";
-import { openNkdModal, nkdButton, nkdToggle, nkdSlider, nkdFloat, nkdIcon, nkdSep, nkdHelp,
+import { openNkdModal, nkdButton, nkdToggle, nkdSlider, nkdFloat, nkdIcon, nkdLucide, nkdSep, nkdHelp,
          type NkdModal, type NkdShortcuts } from "./nkd_modal";
 import { SplineEditor, type EditorMode, type ViewMode } from "./splineEditor";
 
@@ -90,9 +90,9 @@ const SHORTCUTS: Record<EditorMode, NkdShortcuts> = {
   ],
 };
 const SHORT_HINT: Record<EditorMode, string> = {
-  shape: "click to add points · close on the first point · ? for the shortcuts",
-  path: "click to draw a stroke in the direction of movement · ? for the shortcuts",
-  pin: "click to drop a pin · drag the ring to set its blur · ? for the shortcuts",
+  shape: "Click to add points, close on the first one. Press ? for shortcuts.",
+  path: "Draw a stroke in the direction of movement. Press ? for shortcuts.",
+  pin: "Click to drop a pin, drag its ring to set the blur. Press ? for shortcuts.",
 };
 
 export function openSplineOverlay(opts: SplineOverlayOpts): SplineOverlayHandle {
@@ -175,7 +175,7 @@ export function openSplineOverlay(opts: SplineOverlayOpts): SplineOverlayHandle 
         if (err) { note = `preview failed: ${err}`; return; }
         if (!res.ok) {
           note = res.status === 404
-            ? "preview route missing — restart ComfyUI"
+            ? "preview route missing, restart ComfyUI"
             : `preview failed (HTTP ${res.status})`;
           return;
         }
@@ -221,7 +221,7 @@ export function openSplineOverlay(opts: SplineOverlayOpts): SplineOverlayHandle 
   // its own click and `.on` handling; only the look changes.
   const asIcon = <T extends HTMLElement>(b: T, icon: string): T => {
     b.classList.remove("nkd-modal-btn");
-    b.innerHTML = `<i class="pi pi-${icon}"></i>`;
+    b.innerHTML = nkdLucide(icon);
     return b;
   };
   editor.deserialise(opts.json);
@@ -251,7 +251,7 @@ export function openSplineOverlay(opts: SplineOverlayOpts): SplineOverlayHandle 
     const bezier = nkdButton("Bezier", () => setType("bezier"),
       "Points sit on the curve, with pen handles. Best for tracing an exact outline.");
     const bspline = nkdButton("B-spline", () => setType("bspline"),
-      "Smooth with far fewer points and no handles to wrangle — the roto standard. " +
+      "Smooth with far fewer points and no handles to wrangle: the roto standard. " +
       "The points steer the curve rather than sitting on it, so it can never " +
       "overshoot, however close together you put them. Double-click a point for a " +
       "hard corner.");
@@ -265,7 +265,7 @@ export function openSplineOverlay(opts: SplineOverlayOpts): SplineOverlayHandle 
       };
       const add = nkdButton("Add", () => setOp("add"), "This shape adds to the mask.");
       const sub = nkdButton("Subtract", () => setOp("sub"),
-        "This shape cuts out of the shapes before it — the way to make a hole.");
+        "This shape cuts out of the shapes before it. Use it to make a hole.");
       barTools.push(nkdSep(), asText(add), asText(sub));
 
       const feather = nkdSlider("Feather",
@@ -273,7 +273,7 @@ export function openSplineOverlay(opts: SplineOverlayOpts): SplineOverlayHandle 
           format: (v) => `${v.toFixed(2)} px` },
         (v) => editor.setActiveProp("feather", v),
         "Soften this shape's edge evenly, before it is combined with the others. " +
-        "Hold Shift while dragging for fine control — the radius is continuous, " +
+        "Hold Shift while dragging for fine control. The radius is continuous, " +
         "so a fraction of a pixel is a real difference and not a rounding.");
       barTools.push(nkdSep(), feather);
 
@@ -308,7 +308,7 @@ export function openSplineOverlay(opts: SplineOverlayOpts): SplineOverlayHandle 
           format: (v) => `x${v.toFixed(2)} = ${Math.round(v * editor.strength)} px` },
         (v) => editor.setActiveProp("speed", v),
         "This stroke only: how fast it moves compared with the others. It multiplies " +
-        "Strength — x1 smears by the full Strength, x0.5 by half, x0 not at all. " +
+        "Strength: x1 smears by the full Strength, x0.5 by half, x0 not at all. " +
         "The number after the = is the distance that works out to.");
       barTools.push(nkdSep(), speed);
 
@@ -333,7 +333,7 @@ export function openSplineOverlay(opts: SplineOverlayOpts): SplineOverlayHandle 
         (v) => setNumber("strength", v),
         "Every stroke: how far a pixel travels where a stroke at speed x1 passes. It is the " +
         "overall amount; each stroke's own speed scales it. Very high values break the smear " +
-        "into visible steps — raise Quality.");
+        "into visible steps; raise Quality.");
       const spreadS = nkdSlider("Spread",
         { min: 0.02, max: 1, step: 0.01, value: spread, width: 140, def: 0.15, kit: "bar",
           format: (v) => v.toFixed(2) },
@@ -363,7 +363,7 @@ export function openSplineOverlay(opts: SplineOverlayOpts): SplineOverlayHandle 
 
     leftTools.push(
       nkdIcon("check", "Finish: stop adding to this one; the next click starts a new one. (Enter)", () => editor.finishShape()),
-      nkdIcon("times", "Delete the selected shape. (Del)", () => editor.deleteActive()));
+      nkdIcon("x", "Delete the selected shape. (Del)", () => editor.deleteActive()));
   } else {
     // Max Blur and Falloff live on the node, but they are what pin values MEAN,
     // so tuning pins without them is guesswork — you would close, change the
@@ -396,7 +396,7 @@ export function openSplineOverlay(opts: SplineOverlayOpts): SplineOverlayHandle 
       falloff.sync(editor.falloff);
       const n = editor.pins.length;
       setStatus(n
-        ? `${n} pin${n === 1 ? "" : "s"} · up to ${Math.round(editor.maxBlur)} px`
+        ? `${n} pin${n === 1 ? "" : "s"}, up to ${Math.round(editor.maxBlur)} px`
         : "click to drop a pin");
     };
   }
@@ -422,8 +422,8 @@ export function openSplineOverlay(opts: SplineOverlayOpts): SplineOverlayHandle 
     ? "Cycle the backdrop: the image with everything outside the mask dimmed, "
       + "the mask on its own, or the untouched image. (V)"
     : opts.mode === "pin"
-      ? "Cycle the backdrop: the blurred result, the blur field as a grey map — "
-        + "which is what shows you where the transition actually falls — or the "
+      ? "Cycle the backdrop: the blurred result, the blur field as a grey map "
+        + "(it shows where the transition actually falls), or the "
         + "untouched image. (V)"
       : "Show the rendered result or the untouched image. (V)");
 
@@ -431,12 +431,12 @@ export function openSplineOverlay(opts: SplineOverlayOpts): SplineOverlayHandle 
     editor.showCurves = on;
     editor.draw();
   }, "Show or hide the vectors. Hidden, you get the backdrop with nothing drawn "
-   + "over it — the only way to judge an edge that has a control point sitting on "
+   + "over it. It is the only way to judge an edge that has a control point sitting on "
    + "it. Editing still works while they are hidden. (H)");
   // Curves first, then whatever the mode added (Fill), then the backdrop and the view.
   rightTools.unshift(asIcon(curvesBtn, "eye"));
   rightTools.push(asIcon(viewBtn, "images"),
-    nkdIcon("home", "Fit: reset the view. (F)", () => editor.fitView()));
+    nkdIcon("scan", "Fit: reset the view. (F)", () => editor.fitView()));
   leftTools.push(nkdIcon("trash", "Clear: remove everything.", () => editor.clearAll()));
 
   nkdFloat(stage, "left:70px;right:70px;bottom:14px;margin:0 auto;width:fit-content;flex-wrap:wrap;justify-content:center;border-radius:20px",
@@ -455,16 +455,16 @@ export function openSplineOverlay(opts: SplineOverlayOpts): SplineOverlayHandle 
   function setStatus(text: string): void {
     // The button is an icon now, so the status line says which backdrop is showing.
     viewBtn.classList.toggle("on", editor.view !== "source");
-    text = `${text} · ${VIEW_LABEL[editor.view]}`;
+    text = `${text}. ${VIEW_LABEL[editor.view]}`;
     const picked = editor.selectionSize
-      ? ` · ${editor.selectionSize} point${editor.selectionSize === 1 ? "" : "s"} selected`
+      ? `. ${editor.selectionSize} point${editor.selectionSize === 1 ? "" : "s"} selected`
       : "";
     const mismatch = savedAspect != null && Math.abs(savedAspect - editor.aspect) > 0.01;
     const warn = mismatch
-      ? ` — drawn at a different aspect ratio (${savedAspect!.toFixed(2)} vs ` +
+      ? `. Drawn at a different aspect ratio (${savedAspect!.toFixed(2)} vs ` +
         `${editor.aspect.toFixed(2)}); shapes are stretched`
       : "";
-    status.textContent = text + picked + warn + (note ? ` — ${note}` : "");
+    status.textContent = text + picked + warn + (note ? `. ${note}` : "");
     status.classList.toggle("bad", mismatch || note.startsWith("preview failed"));
   }
 

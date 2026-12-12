@@ -54,10 +54,10 @@ const isReservedProp = /* @__PURE__ */ makeMap(
   ",key,ref,ref_for,ref_key,onVnodeBeforeMount,onVnodeMounted,onVnodeBeforeUpdate,onVnodeUpdated,onVnodeBeforeUnmount,onVnodeUnmounted"
 );
 const cacheStringFunction = (fn) => {
-  const cache = /* @__PURE__ */ Object.create(null);
+  const cache2 = /* @__PURE__ */ Object.create(null);
   return ((str) => {
-    const hit = cache[str];
-    return hit || (cache[str] = fn(str));
+    const hit = cache2[str];
+    return hit || (cache2[str] = fn(str));
   });
 };
 const camelizeRE = /-\w/g;
@@ -2905,9 +2905,9 @@ function onErrorCaptured(hook, target = currentInstance) {
   injectHook("ec", hook, target);
 }
 const NULL_DYNAMIC_COMPONENT = /* @__PURE__ */ Symbol.for("v-ndc");
-function renderList(source, renderItem, cache, index) {
+function renderList(source, renderItem, cache2, index) {
   let ret;
-  const cached = cache;
+  const cached = cache2;
   const sourceIsArray = isArray(source);
   if (sourceIsArray || isString(source)) {
     const sourceIsReactiveArray = sourceIsArray && /* @__PURE__ */ isReactive(source);
@@ -3290,10 +3290,10 @@ function resolveMergedOptions(instance) {
   const { mixins, extends: extendsOptions } = base;
   const {
     mixins: globalMixins,
-    optionsCache: cache,
+    optionsCache: cache2,
     config: { optionMergeStrategies }
   } = instance.appContext;
-  const cached = cache.get(base);
+  const cached = cache2.get(base);
   let resolved;
   if (cached) {
     resolved = cached;
@@ -3311,7 +3311,7 @@ function resolveMergedOptions(instance) {
     mergeOptions(resolved, base, optionMergeStrategies);
   }
   if (isObject(base)) {
-    cache.set(base, resolved);
+    cache2.set(base, resolved);
   }
   return resolved;
 }
@@ -3600,8 +3600,8 @@ function emit$1(instance, event, ...rawArgs) {
 }
 const mixinEmitsCache = /* @__PURE__ */ new WeakMap();
 function normalizeEmitsOptions(comp, appContext, asMixin = false) {
-  const cache = asMixin ? mixinEmitsCache : appContext.emitsCache;
-  const cached = cache.get(comp);
+  const cache2 = asMixin ? mixinEmitsCache : appContext.emitsCache;
+  const cached = cache2.get(comp);
   if (cached !== void 0) {
     return cached;
   }
@@ -3628,7 +3628,7 @@ function normalizeEmitsOptions(comp, appContext, asMixin = false) {
   }
   if (!raw && !hasExtends) {
     if (isObject(comp)) {
-      cache.set(comp, null);
+      cache2.set(comp, null);
     }
     return null;
   }
@@ -3638,7 +3638,7 @@ function normalizeEmitsOptions(comp, appContext, asMixin = false) {
     extend(normalized, raw);
   }
   if (isObject(comp)) {
-    cache.set(comp, normalized);
+    cache2.set(comp, normalized);
   }
   return normalized;
 }
@@ -4052,8 +4052,8 @@ function resolvePropValue(options, props, key, value, instance, isAbsent) {
 }
 const mixinPropsCache = /* @__PURE__ */ new WeakMap();
 function normalizePropsOptions(comp, appContext, asMixin = false) {
-  const cache = asMixin ? mixinPropsCache : appContext.propsCache;
-  const cached = cache.get(comp);
+  const cache2 = asMixin ? mixinPropsCache : appContext.propsCache;
+  const cached = cache2.get(comp);
   if (cached) {
     return cached;
   }
@@ -4080,7 +4080,7 @@ function normalizePropsOptions(comp, appContext, asMixin = false) {
   }
   if (!raw && !hasExtends) {
     if (isObject(comp)) {
-      cache.set(comp, EMPTY_ARR);
+      cache2.set(comp, EMPTY_ARR);
     }
     return EMPTY_ARR;
   }
@@ -4130,7 +4130,7 @@ function normalizePropsOptions(comp, appContext, asMixin = false) {
   }
   const res = [normalized, needCastKeys];
   if (isObject(comp)) {
-    cache.set(comp, res);
+    cache2.set(comp, res);
   }
   return res;
 }
@@ -6767,9 +6767,9 @@ const modifierGuards = {
 };
 const withModifiers = (fn, modifiers) => {
   if (!fn) return fn;
-  const cache = fn._withMods || (fn._withMods = {});
+  const cache2 = fn._withMods || (fn._withMods = {});
   const cacheKey = modifiers.join(".");
-  return cache[cacheKey] || (cache[cacheKey] = ((event, ...args) => {
+  return cache2[cacheKey] || (cache2[cacheKey] = ((event, ...args) => {
     for (let i = 0; i < modifiers.length; i++) {
       const guard = modifierGuards[modifiers[i]];
       if (guard && guard(event, modifiers)) return;
@@ -6787,9 +6787,9 @@ const keyNames = {
   delete: "backspace"
 };
 const withKeys = (fn, modifiers) => {
-  const cache = fn._withKeys || (fn._withKeys = {});
+  const cache2 = fn._withKeys || (fn._withKeys = {});
   const cacheKey = modifiers.join(".");
-  return cache[cacheKey] || (cache[cacheKey] = ((event) => {
+  return cache2[cacheKey] || (cache2[cacheKey] = ((event) => {
     if (!("key" in event)) {
       return;
     }
@@ -6877,66 +6877,66 @@ const CSS$2 = `
 .nkd-modal-overlay {
   position: fixed; inset: 0; z-index: 100000;
   display: flex; align-items: center; justify-content: center;
-  background: rgba(0,0,0,0.8); backdrop-filter: blur(3px);
-  font: 12px system-ui, sans-serif; color: #c8d0e0;
+  background: rgba(0,0,0,0.6); backdrop-filter: blur(3px);
+  font: 12px system-ui, sans-serif; color: var(--foreground, #c8d0e0);
 }
 /* Framed panel, never edge-to-edge: the graph staying visible around the border
    is what keeps the editor feeling like part of the workflow. */
 .nkd-modal-panel {
   display: flex; flex-direction: column;
-  background: #111318; color: #c8d0e0;
-  border: 1px solid #3a3d46; border-radius: 10px;
-  box-shadow: 0 12px 48px rgba(0,0,0,0.7);
+  background: var(--background, #111318); color: var(--foreground, #c8d0e0);
+  border: 1px solid var(--border, #3a3d46); border-radius: 10px;
+  box-shadow: var(--shadow-lg, 0 12px 48px rgba(0,0,0,0.7));
   overflow: hidden;
 }
 .nkd-modal-head {
   display: flex; align-items: center; gap: 10px;
-  padding: 10px 14px; background: #1a1c22;
-  border-bottom: 1px solid rgba(255,255,255,0.07); font-weight: 500;
+  padding: 10px 14px; background: var(--card, #1a1c22);
+  border-bottom: 1px solid var(--border, #2a2d36); font-weight: 500;
 }
-.nkd-modal-hint { color: rgba(255,255,255,0.40); font-size: 11px; font-weight: 400; }
+.nkd-modal-hint { color: var(--muted-foreground, #8a93a6); font-size: 11px; font-weight: 400; }
 .nkd-modal-spacer { flex: 1 1 auto; }
 .nkd-modal-x {
-  background: transparent; border: none; color: #c8d0e0;
-  font-size: 16px; cursor: pointer; padding: 2px 8px; border-radius: 4px;
+  background: transparent; border: none; color: var(--foreground, #c8d0e0);
+  cursor: pointer; padding: 4px; border-radius: 6px; display: inline-flex;
 }
-.nkd-modal-x:hover { background: rgba(255,77,77,0.25); color: #ff6b6b; }
-.nkd-modal-body { position: relative; flex: 1 1 auto; min-height: 0; background: #0b0d12; display: flex; }
+.nkd-modal-x:hover { background: color-mix(in srgb, var(--destructive, #ff6b6b) 20%, transparent); color: var(--destructive, #ff6b6b); }
+.nkd-modal-body { position: relative; flex: 1 1 auto; min-height: 0; background: var(--background, #0b0d12); display: flex; }
 .nkd-modal-body > canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 .nkd-modal-foot {
   display: flex; align-items: center; gap: 12px;
-  padding: 8px 14px; background: #1a1c22;
-  border-top: 1px solid rgba(255,255,255,0.07);
+  padding: 8px 14px; background: var(--card, #1a1c22);
+  border-top: 1px solid var(--border, #2a2d36);
 }
 .nkd-modal-foot-left, .nkd-modal-foot-right { display: flex; align-items: center; gap: 12px; }
 
 /* Shared controls. Vue templates use these class names directly instead of
    re-declaring the same rules in <style scoped>. */
 .nkd-modal-btn {
-  background: #252830; border: 1px solid #3a3d46; border-radius: 4px;
-  color: #c8d0e0; padding: 4px 10px; font-size: 12px; cursor: pointer;
+  background: var(--secondary, #252830); border: 0; border-radius: 6px;
+  color: var(--foreground, #c8d0e0); padding: 4px 10px; font-size: 12px; cursor: pointer;
 }
-.nkd-modal-btn:hover { border-color: #4ab4ff; }
+.nkd-modal-btn:hover { background: var(--accent, #3a3d48); }
 .nkd-modal-btn:disabled { opacity: 0.3; cursor: not-allowed; }
-.nkd-modal-btn.on { border-color: #4ab4ff; color: #4ab4ff; background: rgba(74,180,255,0.12); }
-.nkd-modal-btn.primary { border-color: #4ab4ff; color: #4ab4ff; font-weight: 500; padding: 5px 14px; }
-.nkd-modal-btn.primary:hover { background: rgba(74,180,255,0.15); }
+.nkd-modal-btn.on { background: color-mix(in srgb, var(--foreground, #c8d0e0) 18%, var(--secondary, #252830)); }
+.nkd-modal-btn.primary { background: var(--primary, #0b8ce9); color: #fff; font-weight: 500; padding: 5px 14px; }
+.nkd-modal-btn.primary:hover { background: color-mix(in srgb, var(--primary, #0b8ce9) 85%, #fff); }
 /* The footer button that queues the node: ComfyUI's own Run colour, from the frontend's
    variable. Same meaning as the run button of a float (.nkd-ui-float button.run). */
-.nkd-modal-btn.run { background: var(--color-brand-yellow, #f0ff41); border-color: transparent; color: #0c0d10; font-weight: 600; }
-.nkd-modal-btn.run:hover { background: color-mix(in srgb, var(--color-brand-yellow, #f0ff41) 82%, #fff); border-color: transparent; }
-.nkd-modal-lbl { color: rgba(255,255,255,0.55); display: flex; align-items: center; gap: 6px; }
-.nkd-modal-rng { width: 80px; accent-color: #4ab4ff; cursor: pointer; touch-action: none; }
+.nkd-modal-btn.run { background: var(--color-brand-yellow, #f0ff41); color: #0c0d10; font-weight: 600; }
+.nkd-modal-btn.run:hover { background: color-mix(in srgb, var(--color-brand-yellow, #f0ff41) 82%, #fff); }
+.nkd-modal-lbl { color: var(--muted-foreground, #8a93a6); display: flex; align-items: center; gap: 6px; }
+.nkd-modal-rng { width: 80px; accent-color: var(--foreground, #c8d0e0); cursor: pointer; touch-action: none; }
 .nkd-modal-num {
-  color: #c8d0e0; font-variant-numeric: tabular-nums;
+  color: var(--foreground, #c8d0e0); font-variant-numeric: tabular-nums;
   min-width: 52px; text-align: right;
 }
 .nkd-modal-sel {
-  background: #252830; border: 1px solid #3a3d46; border-radius: 4px;
-  color: #c8d0e0; padding: 3px 8px; font-size: 12px; cursor: pointer;
+  background: var(--secondary, #252830); border: 0; border-radius: 6px;
+  color: var(--foreground, #c8d0e0); padding: 3px 8px; font-size: 12px; cursor: pointer;
 }
-.nkd-modal-status { color: #4ab4ff; font-variant-numeric: tabular-nums; }
-.nkd-modal-status.bad { color: #ff6b6b; }
+.nkd-modal-status { color: var(--foreground, #c8d0e0); font-variant-numeric: tabular-nums; }
+.nkd-modal-status.bad { color: var(--destructive, #ff6b6b); }
 
 /* ── UI kit (nkd-ui-*): the editor look every NKD modal shares. Round borderless floats around
    the picture, a sidebar of cards on a 4/8px grid, a pill and a status line for the node.
@@ -6944,59 +6944,67 @@ const CSS$2 = `
    line live on the NODE, outside any modal, so a widget that uses them calls
    ensureNkdModalStyles() when it mounts. Shape language after nomadoor's Panorama Studio (MIT);
    reference implementation: Preview3DWidget.vue. ── */
-.nkd-ui { --nkd-row: 24px; --nkd-lab: 64px; --nkd-fill: #2c2e36; --nkd-fill-hi: #3a3d48;
-  --nkd-dim: #9aa1b2; --nkd-fg: #dcdce0; --nkd-note: #6f7686; --nkd-accent: #4ab4ff; --nkd-float: rgba(26,28,34,0.86); }
+.nkd-ui { --nkd-row: 24px; --nkd-lab: 64px;
+  --nkd-fill: var(--secondary, #2c2e36); --nkd-fill-hi: var(--accent, #3a3d48);
+  --nkd-dim: var(--muted-foreground, #9aa1b2); --nkd-fg: var(--foreground, #dcdce0);
+  --nkd-note: var(--muted-foreground, #6f7686);
+  --nkd-on: color-mix(in srgb, var(--foreground, #dcdce0) 18%, transparent);
+  --nkd-float: color-mix(in srgb, var(--card, #1a1c22) 88%, transparent); }
 .nkd-ui, .nkd-ui *, .nkd-ui *::before, .nkd-ui *::after { box-sizing: border-box; }
+.nkd-ui svg, .nkd-modal-x svg { flex: 0 0 auto; }
 
 /* On the node: the button that opens the editor, over the picture's bottom centre… */
 .nkd-ui-pill {
   position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 3;
   height: 30px; padding: 0 14px 0 11px; border: 0; border-radius: 999px;
-  background: rgba(26,28,34,0.86); color: #e6eaf2; cursor: pointer; white-space: nowrap;
+  background: color-mix(in srgb, var(--card, #1a1c22) 88%, transparent); color: var(--foreground, #e6eaf2);
+  cursor: pointer; white-space: nowrap;
   font: 600 12px/1 system-ui, sans-serif; display: inline-flex; align-items: center; gap: 7px;
   transition: background-color 120ms;
 }
-.nkd-ui-pill:hover { background: rgba(58,62,74,0.92); color: #fff; }
+.nkd-ui-pill:hover { background: var(--accent, #3a3e4a); }
 .nkd-ui-pill .pi { font-size: 12px; }
 /* …and one status line under it: what the editor holds on the left, the size on the right. */
 .nkd-ui-line {
   display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: 0 0 auto;
-  height: 26px; padding: 0 8px; background: #1a1c22; font: 11px/1 system-ui, sans-serif; color: #8a93a6;
+  height: 26px; padding: 0 8px; background: var(--card, #1a1c22); font: 11px/1 system-ui, sans-serif;
+  color: var(--muted-foreground, #8a93a6);
 }
 .nkd-ui-line > span { display: inline-flex; align-items: center; gap: 5px; min-width: 0;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nkd-ui-line .pi { font-size: 11px; }
-.nkd-ui-line > b { flex: none; color: #dcdce0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.nkd-ui-line > b { flex: none; color: var(--foreground, #dcdce0); font-weight: 600; font-variant-numeric: tabular-nums; }
 
 /* Floating groups: position them yourself (absolute, in the stage's margins — never on the picture). */
 .nkd-ui-float { position: absolute; z-index: 3; display: inline-flex; align-items: center; gap: 2px; padding: 5px;
-  background: var(--nkd-float, rgba(26,28,34,0.86)); border-radius: 999px; color: #c8d0e0; font: 11px/1 system-ui, sans-serif; }
+  background: var(--nkd-float); border-radius: 999px; color: var(--foreground, #c8d0e0); font: 11px/1 system-ui, sans-serif;
+  box-shadow: var(--shadow-sm, none); }
 .nkd-ui-float.col { flex-direction: column; border-radius: 20px; }
 .nkd-ui-float button {
   min-width: 30px; height: 30px; padding: 0; border: 0; border-radius: 999px; flex: 0 0 auto;
-  background: transparent; color: #c8d0e0; cursor: pointer; line-height: 1; font: inherit;
+  background: transparent; color: inherit; cursor: pointer; line-height: 1; font: inherit;
   display: flex; align-items: center; justify-content: center; gap: 6px; transition: background-color 120ms;
 }
 .nkd-ui-float button.txt { padding: 0 12px; font-weight: 600; }
 .nkd-ui-float button .pi { font-size: 13px; line-height: 1; color: inherit; }
-.nkd-ui-float button:hover { background: rgba(255,255,255,0.1); color: #fff; }
-.nkd-ui-float button.on { background: #4ab4ff; color: #0c0d10; }
+.nkd-ui-float button:hover { background: color-mix(in srgb, var(--foreground, #fff) 10%, transparent); }
+.nkd-ui-float button.on { background: var(--nkd-on); }
 /* The one that queues work on the server: ComfyUI's own Run colour, read from the frontend's
    variable so it follows the theme. Reserve it for that — one per editor at most. */
 .nkd-ui-float button.run { background: var(--color-brand-yellow, #f0ff41); color: #0c0d10; }
 .nkd-ui-float button.run:hover { background: color-mix(in srgb, var(--color-brand-yellow, #f0ff41) 82%, #fff); color: #0c0d10; }
-.nkd-ui-float button:disabled { opacity: 0.3; cursor: not-allowed; background: transparent; color: #c8d0e0; }
-.nkd-ui-sep { width: 1px; height: 16px; margin: 0 3px; background: rgba(255,255,255,0.14); flex: 0 0 auto; }
+.nkd-ui-float button:disabled { opacity: 0.3; cursor: not-allowed; background: transparent; }
+.nkd-ui-sep { width: 1px; height: 16px; margin: 0 3px; background: var(--border, rgba(255,255,255,0.14)); flex: 0 0 auto; }
 .nkd-ui-float.col .nkd-ui-sep { width: 16px; height: 1px; margin: 3px 0; }
 
 /* Sidebar of cards. 4px between rows and between controls in a row, 8px between blocks. */
-.nkd-ui-side { min-height: 0; overflow: hidden auto; background: #1a1c22; border-left: 1px solid #2a2d36;
+.nkd-ui-side { min-height: 0; overflow: hidden auto; background: var(--card, #1a1c22); border-left: 1px solid var(--border, #2a2d36);
   padding: 8px; display: flex; flex-direction: column; gap: 8px; font: 11px/1.2 system-ui, sans-serif; color: var(--nkd-dim); }
-.nkd-ui-card { background: #202229; border-radius: 12px; flex: 0 0 auto; }
-.nkd-ui-card.sel { box-shadow: inset 0 0 0 1px rgba(74,180,255,0.55); }
+.nkd-ui-card { background: color-mix(in srgb, var(--foreground, #fff) 4%, var(--card, #1a1c22)); border-radius: 12px; flex: 0 0 auto; }
+.nkd-ui-card.sel { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--foreground, #fff) 40%, transparent); }
 .nkd-ui-cardhead { display: flex; align-items: center; gap: 7px; padding: 11px 12px 0; min-height: 33px;
-  color: #fff; font: 600 13px/1 system-ui, sans-serif; }
-.nkd-ui-cardhead > .pi { color: #8a93a6; font-size: 12px; }
+  color: var(--foreground, #fff); font: 600 13px/1 system-ui, sans-serif; }
+.nkd-ui-cardhead > .pi, .nkd-ui-cardhead > svg { color: var(--muted-foreground, #8a93a6); font-size: 12px; }
 .nkd-ui-cardhead > .grow { flex: 1 1 auto; min-width: 0; }
 .nkd-ui-cardbody { padding: 10px 12px 12px; display: grid; grid-template-columns: minmax(0,1fr); gap: 4px; }
 .nkd-ui-cardbody.off { opacity: 0.4; }
@@ -7006,49 +7014,50 @@ const CSS$2 = `
 .nkd-ui-row > :first-child { color: var(--nkd-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nkd-ui-row > :last-child:not(:nth-child(2)) { color: var(--nkd-fg); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .nkd-ui-row.wide { grid-template-columns: var(--nkd-lab) minmax(0,1fr); min-height: var(--nkd-row); }
-.nkd-ui-sub { font-size: 10px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--nkd-note);
+.nkd-ui-sub { font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--nkd-note);
   margin-top: 8px; display: flex; align-items: center; gap: 6px; min-height: 16px; }
 .nkd-ui-sub:first-child { margin-top: 0; }
-.nkd-ui-note { font-size: 10px; color: var(--nkd-note); line-height: 1.3; }
+.nkd-ui-note { font-size: 11px; color: var(--nkd-note); line-height: 1.3; }
 /* Fields, buttons and selects: one height, one fill, no outline until edited. */
 .nkd-ui-btn, .nkd-ui-sel, .nkd-ui-field { height: var(--nkd-row); border: 1px solid transparent; border-radius: 6px;
   background: var(--nkd-fill); color: var(--nkd-fg); font: 11px/1 system-ui, sans-serif; padding: 0 8px; min-width: 0; }
 .nkd-ui-btn, .nkd-ui-sel { cursor: pointer; }
 .nkd-ui-btn:hover, .nkd-ui-sel:hover, .nkd-ui-field:hover { background: var(--nkd-fill-hi); }
-.nkd-ui-btn.on { background: #4ab4ff; color: #0c0d10; }
+.nkd-ui-btn.on { background: color-mix(in srgb, var(--foreground, #dcdce0) 22%, var(--nkd-fill)); }
 .nkd-ui-btn.round { border-radius: 999px; padding: 0 12px; height: 22px; }
-.nkd-ui-btn.icon { width: var(--nkd-row); padding: 0; flex: 0 0 auto; }
-.nkd-ui-btn .pi { font-size: 10px; }
+.nkd-ui-btn.icon { width: var(--nkd-row); padding: 0; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; }
+.nkd-ui-btn .pi { font-size: 11px; }
 .nkd-ui-btn:disabled { opacity: 0.3; cursor: not-allowed; }
-.nkd-ui-field:focus, .nkd-ui-sel:focus { outline: none; border-color: #4ab4ff; }
+.nkd-ui-field:focus, .nkd-ui-sel:focus { outline: none; border-color: var(--ring, #8a8a8a); }
 .nkd-ui-swatch { width: 28px; height: 20px; padding: 2px; border: 0; border-radius: 6px; background: var(--nkd-fill); cursor: pointer; flex: 0 0 auto; }
 .nkd-ui-check { display: inline-flex; align-items: center; gap: 8px; min-height: 20px; color: var(--nkd-fg); cursor: pointer; }
-.nkd-ui-check input, .nkd-ui input[type='checkbox'].nkd-ui-box { width: 14px; height: 14px; margin: 0; flex: 0 0 auto; accent-color: #4ab4ff; cursor: pointer; }
-/* Sliders: thin track, small light thumb. Set --nkd-pct (0–100%) for a filled track. */
+.nkd-ui-check input, .nkd-ui input[type='checkbox'].nkd-ui-box { width: 14px; height: 14px; margin: 0; flex: 0 0 auto; accent-color: var(--foreground, #c8d0e0); cursor: pointer; }
+/* Sliders: thin track, small thumb. Set --nkd-pct (0–100%) for a filled track. */
 .nkd-ui-range { -webkit-appearance: none; appearance: none; width: 100%; height: 16px; margin: 0; background: transparent; cursor: pointer; touch-action: none; }
 .nkd-ui-range::-webkit-slider-runnable-track { height: 4px; border-radius: 2px;
-  background: linear-gradient(90deg, #7f8aa3 var(--nkd-pct, 0%), #3a3d48 var(--nkd-pct, 0%)); }
-.nkd-ui-range::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; margin-top: -4px; border-radius: 50%; background: #c8d0e0; border: 0; }
-.nkd-ui-range:hover::-webkit-slider-thumb { background: #fff; }
-.nkd-ui-range::-moz-range-track { height: 4px; border-radius: 2px; background: #3a3d48; }
-.nkd-ui-range::-moz-range-progress { height: 4px; border-radius: 2px; background: #7f8aa3; }
-.nkd-ui-range::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: #c8d0e0; border: 0; }
+  background: linear-gradient(90deg, var(--muted-foreground, #7f8aa3) var(--nkd-pct, 0%), var(--border, #3a3d48) var(--nkd-pct, 0%)); }
+.nkd-ui-range::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; margin-top: -4px; border-radius: 50%; background: var(--foreground, #c8d0e0); border: 0; }
+.nkd-ui-range::-moz-range-track { height: 4px; border-radius: 2px; background: var(--border, #3a3d48); }
+.nkd-ui-range::-moz-range-progress { height: 4px; border-radius: 2px; background: var(--muted-foreground, #7f8aa3); }
+.nkd-ui-range::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: var(--foreground, #c8d0e0); border: 0; }
 .nkd-ui-range:disabled { opacity: 0.3; cursor: default; }
 /* A slider inside a floating bar: label, track, value in a line. */
-.nkd-ui-barfield { display: inline-flex; align-items: center; gap: 8px; padding: 0 6px; color: #9aa1b2; white-space: nowrap; }
-.nkd-ui-barfield > span:last-child:not(:first-child) { color: #dcdce0; font-variant-numeric: tabular-nums; min-width: 52px; text-align: right; }
+.nkd-ui-barfield { display: inline-flex; align-items: center; gap: 8px; padding: 0 6px; color: var(--muted-foreground, #9aa1b2); white-space: nowrap; }
+.nkd-ui-barfield > span:last-child:not(:first-child) { color: var(--foreground, #dcdce0); font-variant-numeric: tabular-nums; min-width: 52px; text-align: right; }
 .nkd-ui-barfield .nkd-ui-range { width: 140px; }
 
 /* Shortcuts sheet, over the stage. */
-.nkd-ui-help { position: absolute; z-index: 4; overflow: auto; background: rgba(27,28,30,0.97); border-radius: 12px;
-  padding: 16px 20px; color: #dcdce0; font: 12px/1.3 system-ui, sans-serif; }
-.nkd-ui-help-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; color: #8e8f93; }
-.nkd-ui-help-head b { color: #fff; font-size: 15px; font-weight: 600; }
+.nkd-ui-help { position: absolute; z-index: 4; overflow: auto; background: color-mix(in srgb, var(--card, #1b1c1e) 97%, transparent);
+  border-radius: 12px; padding: 16px 20px; color: var(--foreground, #dcdce0); font: 12px/1.3 system-ui, sans-serif;
+  box-shadow: var(--shadow-lg, none); }
+.nkd-ui-help-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; color: var(--muted-foreground, #8e8f93); }
+.nkd-ui-help-head b { color: var(--foreground, #fff); font-size: 15px; font-weight: 600; }
 .nkd-ui-help-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px 40px; }
-.nkd-ui-help h4 { margin: 0 0 4px; font-size: 13px; font-weight: 600; color: #fff; }
-.nkd-ui-help-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 6px 0; border-top: 1px solid #2a2b2d; }
-.nkd-ui-help-row > span:last-child { display: inline-flex; align-items: center; gap: 5px; color: #8e8f93; white-space: nowrap; }
-.nkd-ui-help kbd, .nkd-ui kbd { font: 600 11px/1 system-ui, sans-serif; color: #dcdce0; background: #2c2c2e;
+.nkd-ui-help h4 { margin: 0 0 4px; font-size: 13px; font-weight: 600; color: var(--foreground, #fff); }
+.nkd-ui-help-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 6px 0; border-top: 1px solid var(--border, #2a2b2d); }
+.nkd-ui-help-row > span:last-child { display: inline-flex; align-items: center; gap: 5px; color: var(--muted-foreground, #8e8f93); white-space: nowrap; }
+.nkd-ui-help kbd, .nkd-ui kbd { font: 600 11px/1 system-ui, sans-serif; color: var(--foreground, #dcdce0);
+  background: color-mix(in srgb, var(--foreground, #fff) 10%, transparent);
   border-radius: 5px; padding: 4px 7px; min-width: 22px; text-align: center; display: inline-block; }
 `;
 function ensureNkdModalStyles() {
@@ -7078,7 +7087,7 @@ function openNkdModal(opts) {
   hintEl.textContent = opts.hint ?? "";
   const xBtn = document.createElement("button");
   xBtn.className = "nkd-modal-x";
-  xBtn.textContent = "✕";
+  xBtn.innerHTML = nkdLucide("x", 16);
   xBtn.title = "Close (Esc)";
   head.append(titleEl, hintEl, div$1("nkd-modal-spacer"), xBtn);
   const body = div$1("nkd-modal-body");
@@ -7140,6 +7149,32 @@ function openNkdModal(opts) {
   };
   return api2;
 }
+const LUCIDE = {
+  pin: '<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>',
+  "rotate-ccw": '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+  box: '<path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/>',
+  "share-2": '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/>',
+  "chart-line": '<path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m19 9-5 5-4-4-3 3"/>',
+  tag: '<path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r=".5" fill="currentColor"/>',
+  eye: '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>',
+  "circle-help": '<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>',
+  image: '<rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>',
+  images: '<path d="M18 22H4a2 2 0 0 1-2-2V6"/><path d="m22 13-1.296-1.296a2.41 2.41 0 0 0-3.408 0L11 18"/><circle cx="12" cy="8" r="2"/><rect width="16" height="16" x="6" y="2" rx="2"/>',
+  "circle-fill": '<circle cx="12" cy="12" r="9" fill="currentColor"/>',
+  plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
+  zap: '<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>',
+  trash: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  save: '<path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/>',
+  "arrow-left-right": '<path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/>',
+  x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  scan: '<path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/>',
+  expand: '<path d="M15 3h6v6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/><path d="M9 21H3v-6"/>',
+  "refresh-cw": '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>'
+};
+function nkdLucide(name, size = 15) {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${LUCIDE[name]}</svg>`;
+}
 function nkdIcon(icon, title, onClick, text = false) {
   const b = document.createElement("button");
   b.type = "button";
@@ -7147,11 +7182,7 @@ function nkdIcon(icon, title, onClick, text = false) {
   if (text) {
     b.className = "txt";
     b.textContent = icon;
-  } else {
-    const i = document.createElement("i");
-    i.className = `pi pi-${icon}`;
-    b.appendChild(i);
-  }
+  } else b.innerHTML = nkdLucide(icon);
   b.addEventListener("click", onClick);
   return b;
 }
@@ -7200,7 +7231,7 @@ function nkdHelp(modal, stage, sections) {
   for (const ev of ["pointerdown", "mousedown", "wheel", "dblclick"]) sheet.addEventListener(ev, (e) => e.stopPropagation());
   stage.appendChild(sheet);
   let open2 = false;
-  const btn = nkdIcon("question", "Shortcuts — ?", () => set(!open2));
+  const btn = nkdIcon("circle-help", "Shortcuts (?)", () => set(!open2));
   const set = (v) => {
     open2 = v;
     sheet.style.display = v ? "" : "none";
@@ -7570,13 +7601,13 @@ const _hoisted_1$7 = ["data-placeholder"];
 const _hoisted_2$7 = ["onMousedown"];
 const _hoisted_3$7 = { class: "nkd-pvar-bar" };
 const _hoisted_4$5 = ["title", "onClick"];
-const _hoisted_5$2 = ["value"];
+const _hoisted_5$3 = ["value"];
 const _hoisted_6$2 = ["value"];
 const _hoisted_7$2 = { class: "nkd-pvar-lib-head" };
-const _hoisted_8 = ["value", "onChange"];
-const _hoisted_9 = ["onClick"];
-const _hoisted_10 = ["onClick"];
-const _hoisted_11 = ["value", "onInput"];
+const _hoisted_8$2 = ["value", "onChange"];
+const _hoisted_9$1 = ["onClick"];
+const _hoisted_10$1 = ["onClick", "innerHTML"];
+const _hoisted_11$1 = ["value", "onInput"];
 const _hoisted_12 = {
   key: 0,
   class: "nkd-pvar-lib-empty"
@@ -7589,6 +7620,7 @@ const _sfc_main$7 = /* @__PURE__ */ defineComponent({
     onSyntaxChange: { type: Function }
   },
   setup(__props, { expose: __expose }) {
+    const X_ICON = nkdLucide("x", 13);
     const props = __props;
     const root = /* @__PURE__ */ ref(null);
     const editor = /* @__PURE__ */ ref(null);
@@ -8295,7 +8327,7 @@ Shift+click: normal → random 🎲 → cycle 🔁 · drag to move`;
                 value: p2.id
               }, toDisplayString(p2.id === "none" ? "Syntax: none" : p2.label), 9, _hoisted_6$2);
             }), 128))
-          ], 40, _hoisted_5$2),
+          ], 40, _hoisted_5$3),
           createBaseVNode("button", {
             class: normalizeClass(["nkd-pvar-add nkd-pvar-lib-toggle", { active: modal.value }]),
             title: "Your saved variables, shared by every workflow",
@@ -8322,7 +8354,7 @@ Shift+click: normal → random 🎲 → cycle 🔁 · drag to move`;
                 class: "nkd-pvar-lib-row"
               }, [
                 createBaseVNode("div", _hoisted_7$2, [
-                  _cache[14] || (_cache[14] = createBaseVNode("span", { class: "nkd-pvar-lib-at" }, "@", -1)),
+                  _cache[13] || (_cache[13] = createBaseVNode("span", { class: "nkd-pvar-lib-at" }, "@", -1)),
                   createBaseVNode("input", {
                     class: "nkd-pvar-lib-name",
                     value: item.name,
@@ -8330,19 +8362,19 @@ Shift+click: normal → random 🎲 → cycle 🔁 · drag to move`;
                     title: "Letters, numbers, - and _ (spaces become _)",
                     onChange: ($event) => renameSaved(item, $event),
                     onKeydown: withKeys(blurTarget, ["enter"])
-                  }, null, 40, _hoisted_8),
+                  }, null, 40, _hoisted_8$2),
                   createBaseVNode("button", {
                     class: "nkd-ui-btn round",
                     title: "Insert into the prompt",
                     onClick: withModifiers(($event) => insertSaved(item), ["stop", "prevent"])
-                  }, "Insert", 8, _hoisted_9),
+                  }, "Insert", 8, _hoisted_9$1),
                   createBaseVNode("button", {
                     class: "nkd-ui-btn icon",
                     title: "Delete from your library",
-                    onClick: withModifiers(($event) => deleteSaved(item), ["stop", "prevent"])
-                  }, [..._cache[13] || (_cache[13] = [
-                    createBaseVNode("i", { class: "pi pi-times" }, null, -1)
-                  ])], 8, _hoisted_10)
+                    "aria-label": "Delete from your library",
+                    onClick: withModifiers(($event) => deleteSaved(item), ["stop", "prevent"]),
+                    innerHTML: unref(X_ICON)
+                  }, null, 8, _hoisted_10$1)
                 ]),
                 createBaseVNode("textarea", {
                   class: "nkd-pvar-lib-value",
@@ -8351,7 +8383,7 @@ Shift+click: normal → random 🎲 → cycle 🔁 · drag to move`;
                   placeholder: "Value (one item per line)",
                   value: item.value,
                   onInput: ($event) => editSaved(item, $event)
-                }, null, 40, _hoisted_11)
+                }, null, 40, _hoisted_11$1)
               ]);
             }), 128)),
             !unref(library).items.length ? (openBlock(), createElementBlock("div", _hoisted_12, " No saved variables yet. Select text in the prompt and press + New to save it. ")) : createCommentVNode("", true)
@@ -8378,7 +8410,7 @@ const _export_sfc = (sfc, props) => {
   }
   return target;
 };
-const PromptVariablesWidget = /* @__PURE__ */ _export_sfc(_sfc_main$7, [["__scopeId", "data-v-22c05f75"]]);
+const PromptVariablesWidget = /* @__PURE__ */ _export_sfc(_sfc_main$7, [["__scopeId", "data-v-ceaa9baa"]]);
 const MODES = ["smooth", "bezier", "steps"];
 function midWarp(f, mid) {
   const m = Math.min(0.95, Math.max(0.05, mid ?? 0.5));
@@ -8428,9 +8460,9 @@ function buildRampLut(stops, interp2) {
 }
 function lerpHex(c1, c2, t) {
   const [r1, g1, b1] = hexToRgb$1(c1), [r2, g2, b2] = hexToRgb$1(c2);
-  const mix = (a, b) => Math.round(a + (b - a) * t);
+  const mix2 = (a, b) => Math.round(a + (b - a) * t);
   const hex = (v) => v.toString(16).padStart(2, "0");
-  return `#${hex(mix(r1, r2))}${hex(mix(g1, g2))}${hex(mix(b1, b2))}`;
+  return `#${hex(mix2(r1, r2))}${hex(mix2(g1, g2))}${hex(mix2(b1, b2))}`;
 }
 function expandStops(stops, interp2, remap = (p2) => p2) {
   const out = [];
@@ -8457,13 +8489,57 @@ function expandStops(stops, interp2, remap = (p2) => p2) {
   }
   return out;
 }
+const probe = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+let cache = null;
+function toRgb(color) {
+  probe.clearRect(0, 0, 1, 1);
+  probe.fillStyle = "#000";
+  probe.fillStyle = color;
+  probe.fillRect(0, 0, 1, 1);
+  const d = probe.getImageData(0, 0, 1, 1).data;
+  return [d[0], d[1], d[2]];
+}
+function theme() {
+  if (!cache) {
+    const cs = getComputedStyle(document.documentElement);
+    const v = (name, fallback) => cs.getPropertyValue(name).trim() || fallback;
+    cache = { fg: toRgb(v("--foreground", "#efefef")), bg: toRgb(v("--input", "#111318")) };
+  }
+  return cache;
+}
+const themeFg = (a) => `rgba(${theme().fg},${a})`;
+const themeBg = (a) => `rgba(${theme().bg},${a})`;
+const listeners = /* @__PURE__ */ new Set();
+let observer = null;
+function onThemeChange(fn) {
+  listeners.add(fn);
+  if (!observer) {
+    observer = new MutationObserver(() => {
+      cache = null;
+      listeners.forEach((f) => f());
+    });
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "style", "data-theme"] });
+    observer.observe(document.head, { childList: true, subtree: true, characterData: true });
+  }
+  return () => {
+    listeners.delete(fn);
+  };
+}
 const _hoisted_1$6 = { class: "nkd-bar" };
-const _hoisted_2$6 = { class: "nkd-row nkd-row--controls" };
-const _hoisted_3$6 = ["value"];
-const _hoisted_4$4 = { class: "nkd-row nkd-row--presets" };
-const _hoisted_5$1 = ["value"];
-const _hoisted_6$1 = ["value"];
-const _hoisted_7$1 = ["disabled"];
+const _hoisted_2$6 = { class: "nkd-row" };
+const _hoisted_3$6 = {
+  class: "nkd-seg",
+  role: "group",
+  "aria-label": "How colors blend between stops"
+};
+const _hoisted_4$4 = ["onClick"];
+const _hoisted_5$2 = ["innerHTML"];
+const _hoisted_6$1 = ["innerHTML"];
+const _hoisted_7$1 = { class: "nkd-row" };
+const _hoisted_8$1 = ["value"];
+const _hoisted_9 = ["value"];
+const _hoisted_10 = ["innerHTML"];
+const _hoisted_11 = ["disabled", "innerHTML"];
 const CW$2 = 380, CH$2 = 64;
 const HIT_R$3 = 10;
 const MIN_RENDER_SCALE$6 = 2;
@@ -8480,14 +8556,28 @@ const _sfc_main$6 = /* @__PURE__ */ defineComponent({
     const BAR_H2 = CH$2 - PAD2.top - PAD2.bottom;
     const BAR_MID = BAR_Y + BAR_H2 / 2;
     const C2 = {
-      bg: "#111318",
-      gridBorder: "rgba(255,255,255,0.16)",
+      get bg() {
+        return themeBg(1);
+      },
+      get gridBorder() {
+        return themeFg(0.16);
+      },
       ptStroke: "rgba(0,0,0,0.65)",
-      active: "rgba(74,180,255,0.65)",
-      tooltipBg: "rgba(15,18,26,0.88)",
-      tooltipBorder: "rgba(74,180,255,0.5)",
-      tooltipText: "#e8eef8"
+      get active() {
+        return themeFg(0.65);
+      },
+      get tooltipBg() {
+        return themeBg(0.92);
+      },
+      get tooltipBorder() {
+        return themeFg(0.3);
+      },
+      get tooltipText() {
+        return themeFg(1);
+      }
     };
+    const ICON = { swap: nkdLucide("arrow-left-right", 14), reset: nkdLucide("rotate-ccw", 14), save: nkdLucide("save", 14), trash: nkdLucide("trash", 14) };
+    const INTERPS = [["smooth", "Smooth"], ["bezier", "Bezier"], ["steps", "Steps"]];
     const canvas = /* @__PURE__ */ ref(null);
     const colorInput = /* @__PURE__ */ ref(null);
     let ctx = null;
@@ -8606,7 +8696,7 @@ const _sfc_main$6 = /* @__PURE__ */ defineComponent({
       tx = Math.max(2, Math.min(CW$2 - w - 2, tx));
       const ty = BAR_MID - 5 - h - 6;
       ctx.fillStyle = C2.tooltipBg;
-      ctx.strokeStyle = dragging ? "rgba(255,107,107,0.6)" : C2.tooltipBorder;
+      ctx.strokeStyle = C2.tooltipBorder;
       ctx.lineWidth = 1;
       roundRectPath(tx, ty, w, h, 4);
       ctx.fill();
@@ -8679,9 +8769,9 @@ const _sfc_main$6 = /* @__PURE__ */ defineComponent({
     function lerpHex2(c1, c2, t) {
       const p2 = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
       const [r1, g1, b1] = p2(c1), [r2, g2, b2] = p2(c2);
-      const mix = (a, b) => Math.round(a + (b - a) * t);
+      const mix2 = (a, b) => Math.round(a + (b - a) * t);
       const hex = (v) => v.toString(16).padStart(2, "0");
-      return `#${hex(mix(r1, r2))}${hex(mix(g1, g2))}${hex(mix(b1, b2))}`;
+      return `#${hex(mix2(r1, r2))}${hex(mix2(g1, g2))}${hex(mix2(b1, b2))}`;
     }
     function onDown(e) {
       const { x, y } = eventToLogical(e);
@@ -8915,17 +9005,18 @@ const _sfc_main$6 = /* @__PURE__ */ defineComponent({
       loadPresets();
     });
     onBeforeUnmount(cleanup);
+    onBeforeUnmount(onThemeChange(() => redraw()));
     __expose({ serialise: serialise2, deserialise: deserialise2, forceResize, cleanup });
     return (_ctx, _cache) => {
       return openBlock(), createElementBlock("div", {
         class: "nkd-root",
-        onMousedown: _cache[2] || (_cache[2] = withModifiers(() => {
+        onMousedown: _cache[1] || (_cache[1] = withModifiers(() => {
         }, ["stop"])),
-        onMouseup: _cache[3] || (_cache[3] = withModifiers(() => {
+        onMouseup: _cache[2] || (_cache[2] = withModifiers(() => {
         }, ["stop"])),
-        onMousemove: _cache[4] || (_cache[4] = withModifiers(() => {
+        onMousemove: _cache[3] || (_cache[3] = withModifiers(() => {
         }, ["stop"])),
-        onContextmenu: _cache[5] || (_cache[5] = withModifiers(() => {
+        onContextmenu: _cache[4] || (_cache[4] = withModifiers(() => {
         }, ["prevent"]))
       }, [
         createBaseVNode("canvas", {
@@ -8939,53 +9030,68 @@ const _sfc_main$6 = /* @__PURE__ */ defineComponent({
         }, null, 544),
         createBaseVNode("div", _hoisted_1$6, [
           createBaseVNode("div", _hoisted_2$6, [
-            _cache[7] || (_cache[7] = createBaseVNode("span", { class: "nkd-hint" }, "Click bar: add stop · click stop: color · Shift+click: delete · drag ◆: tension", -1)),
-            _cache[8] || (_cache[8] = createBaseVNode("span", { class: "nkd-spacer" }, null, -1)),
-            createBaseVNode("select", {
-              class: "nkd-select nkd-select--interp",
-              value: interp2.value,
-              title: "How colors blend between stops",
-              onChange: _cache[0] || (_cache[0] = ($event) => onInterpChange($event.target.value))
-            }, [..._cache[6] || (_cache[6] = [
-              createBaseVNode("option", { value: "smooth" }, "Smooth", -1),
-              createBaseVNode("option", { value: "bezier" }, "Bezier", -1),
-              createBaseVNode("option", { value: "steps" }, "Steps", -1)
-            ])], 40, _hoisted_3$6),
+            createBaseVNode("div", _hoisted_3$6, [
+              (openBlock(), createElementBlock(Fragment, null, renderList(INTERPS, ([m, label]) => {
+                return createBaseVNode("button", {
+                  key: m,
+                  class: normalizeClass({ on: interp2.value === m }),
+                  onClick: withModifiers(($event) => onInterpChange(m), ["stop"])
+                }, toDisplayString(label), 11, _hoisted_4$4);
+              }), 64))
+            ]),
+            _cache[5] || (_cache[5] = createBaseVNode("span", { class: "nkd-spacer" }, null, -1)),
             createBaseVNode("button", {
-              class: "nkd-btn",
+              class: "nkd-ib",
               title: "Reverse the color order",
-              onClick: withModifiers(reverse, ["stop"])
-            }, "⇄"),
+              "aria-label": "Reverse the color order",
+              onClick: withModifiers(reverse, ["stop"]),
+              innerHTML: ICON.swap
+            }, null, 8, _hoisted_5$2),
             createBaseVNode("button", {
-              class: "nkd-btn",
-              onClick: withModifiers(reset, ["stop"])
-            }, "Reset")
+              class: "nkd-ib",
+              title: "Reset the ramp",
+              "aria-label": "Reset the ramp",
+              onClick: withModifiers(reset, ["stop"]),
+              innerHTML: ICON.reset
+            }, null, 8, _hoisted_6$1)
           ]),
-          createBaseVNode("div", _hoisted_4$4, [
-            _cache[10] || (_cache[10] = createBaseVNode("span", { class: "nkd-label" }, "Preset", -1)),
+          createBaseVNode("div", _hoisted_7$1, [
             createBaseVNode("select", {
               class: "nkd-select nkd-select--preset",
               value: selectedPreset.value,
-              onChange: _cache[1] || (_cache[1] = ($event) => onPresetSelect($event.target.value))
+              "aria-label": "Preset",
+              onChange: _cache[0] || (_cache[0] = ($event) => onPresetSelect($event.target.value))
             }, [
-              _cache[9] || (_cache[9] = createBaseVNode("option", { value: "" }, "— Select —", -1)),
+              _cache[6] || (_cache[6] = createBaseVNode("option", { value: "" }, "Presets", -1)),
               (openBlock(true), createElementBlock(Fragment, null, renderList(userPresets.value, (p2) => {
                 return openBlock(), createElementBlock("option", {
                   key: p2.name,
                   value: p2.name
-                }, toDisplayString(p2.name), 9, _hoisted_6$1);
+                }, toDisplayString(p2.name), 9, _hoisted_9);
               }), 128))
-            ], 40, _hoisted_5$1),
+            ], 40, _hoisted_8$1),
             createBaseVNode("button", {
-              class: "nkd-btn nkd-btn--preset",
-              onClick: withModifiers(saveCurrentAsPreset, ["stop"])
-            }, "Save"),
+              class: "nkd-ib",
+              title: "Save the ramp as a preset",
+              "aria-label": "Save the ramp as a preset",
+              onClick: withModifiers(saveCurrentAsPreset, ["stop"]),
+              innerHTML: ICON.save
+            }, null, 8, _hoisted_10),
             createBaseVNode("button", {
-              class: "nkd-btn nkd-btn--preset",
+              class: "nkd-ib",
               disabled: !selectedPreset.value,
-              onClick: withModifiers(deleteSelectedPreset, ["stop"])
-            }, "Delete", 8, _hoisted_7$1)
-          ])
+              title: "Delete the selected preset",
+              "aria-label": "Delete the selected preset",
+              onClick: withModifiers(deleteSelectedPreset, ["stop"]),
+              innerHTML: ICON.trash
+            }, null, 8, _hoisted_11)
+          ]),
+          _cache[7] || (_cache[7] = createBaseVNode("div", { class: "nkd-row" }, [
+            createBaseVNode("span", {
+              class: "nkd-hint",
+              title: "Click the bar to add a stop. Click a stop to pick its color. Shift+click deletes it. Drag a diamond to change the blend."
+            }, "Click the bar to add a stop, a stop to pick its color")
+          ], -1))
         ]),
         createBaseVNode("input", {
           ref_key: "colorInput",
@@ -8998,7 +9104,7 @@ const _sfc_main$6 = /* @__PURE__ */ defineComponent({
     };
   }
 });
-const ColorRampWidget = /* @__PURE__ */ _export_sfc(_sfc_main$6, [["__scopeId", "data-v-3d741d05"]]);
+const ColorRampWidget = /* @__PURE__ */ _export_sfc(_sfc_main$6, [["__scopeId", "data-v-0627425c"]]);
 const _hoisted_1$5 = { class: "nkd-bar" };
 const _hoisted_2$5 = { class: "nkd-row nkd-row--controls" };
 const _hoisted_3$5 = { class: "nkd-hint" };
@@ -9221,7 +9327,7 @@ const _sfc_main$5 = /* @__PURE__ */ defineComponent({
       if (!ctx) return;
       computeFitRect();
       ctx.clearRect(0, 0, BOX_W, BOX_H);
-      ctx.fillStyle = "#111318";
+      ctx.fillStyle = themeBg(1);
       ctx.fillRect(0, 0, BOX_W, BOX_H);
       const shape = props.getShape() || "Linear";
       const stops = parseRamp();
@@ -9305,7 +9411,7 @@ const _sfc_main$5 = /* @__PURE__ */ defineComponent({
       let ty = at2[1] - 12 - h;
       if (ty < 2) ty = at2[1] + 12;
       ctx.fillStyle = "rgba(15,18,26,0.88)";
-      ctx.strokeStyle = dragging ? "rgba(255,107,107,0.6)" : "rgba(74,180,255,0.5)";
+      ctx.strokeStyle = "rgba(232,238,248,0.3)";
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(tx + 4, ty);
@@ -9334,7 +9440,7 @@ const _sfc_main$5 = /* @__PURE__ */ defineComponent({
       ctx.shadowOffsetY = 1;
       ctx.beginPath();
       ctx.arc(pos[0], pos[1], r, 0, Math.PI * 2);
-      ctx.fillStyle = which === "p0" ? "#4ab4ff" : "#ffd166";
+      ctx.fillStyle = "#e8eef8";
       ctx.fill();
       ctx.restore();
       ctx.lineWidth = 1.5;
@@ -9477,6 +9583,7 @@ const _sfc_main$5 = /* @__PURE__ */ defineComponent({
       syncCanvasSize();
     });
     onBeforeUnmount(cleanup);
+    onBeforeUnmount(onThemeChange(() => redraw()));
     __expose({ serialise: serialise2, deserialise: deserialise2, refreshExternal, forceResize, cleanup, setSentImage });
     return (_ctx, _cache) => {
       return openBlock(), createElementBlock("div", {
@@ -9514,7 +9621,7 @@ const _sfc_main$5 = /* @__PURE__ */ defineComponent({
     };
   }
 });
-const GradientPreviewWidget = /* @__PURE__ */ _export_sfc(_sfc_main$5, [["__scopeId", "data-v-f11c2d3f"]]);
+const GradientPreviewWidget = /* @__PURE__ */ _export_sfc(_sfc_main$5, [["__scopeId", "data-v-50437f64"]]);
 const _hoisted_1$4 = { class: "nkd-root" };
 const _hoisted_2$4 = { class: "nkd-bar" };
 const _hoisted_3$4 = { class: "nkd-row nkd-row--controls" };
@@ -9664,11 +9771,11 @@ const _sfc_main$4 = /* @__PURE__ */ defineComponent({
     function redraw() {
       if (!ctx || logicalW < 1) return;
       ctx.clearRect(0, 0, logicalW, logicalH);
-      ctx.fillStyle = "#111318";
+      ctx.fillStyle = themeBg(1);
       ctx.fillRect(0, 0, logicalW, logicalH);
       if (!cacheRgb || !cacheLuma) {
         ctx.font = "11px Inter, sans-serif";
-        ctx.fillStyle = "rgba(255,255,255,0.32)";
+        ctx.fillStyle = themeFg(0.32);
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText("Connect an image", logicalW / 2, logicalH / 2);
@@ -9767,6 +9874,7 @@ const _sfc_main$4 = /* @__PURE__ */ defineComponent({
       syncCanvasSize();
     });
     onBeforeUnmount(cleanup);
+    onBeforeUnmount(onThemeChange(() => redraw()));
     __expose({ refreshExternal, forceResize, cleanup, setSentImage });
     return (_ctx, _cache) => {
       return openBlock(), createElementBlock("div", _hoisted_1$4, [
@@ -9787,7 +9895,7 @@ const _sfc_main$4 = /* @__PURE__ */ defineComponent({
     };
   }
 });
-const GradientMapPreviewWidget = /* @__PURE__ */ _export_sfc(_sfc_main$4, [["__scopeId", "data-v-be72e354"]]);
+const GradientMapPreviewWidget = /* @__PURE__ */ _export_sfc(_sfc_main$4, [["__scopeId", "data-v-04a33ae6"]]);
 const _hoisted_1$3 = { class: "nkd-root" };
 const _hoisted_2$3 = { class: "nkd-bar" };
 const _hoisted_3$3 = { class: "nkd-row nkd-row--controls" };
@@ -9961,7 +10069,7 @@ const _sfc_main$3 = /* @__PURE__ */ defineComponent({
     };
   }
 });
-const NoisePreviewWidget = /* @__PURE__ */ _export_sfc(_sfc_main$3, [["__scopeId", "data-v-773b27a5"]]);
+const NoisePreviewWidget = /* @__PURE__ */ _export_sfc(_sfc_main$3, [["__scopeId", "data-v-076ed8e6"]]);
 const EPS = 1e-6;
 const LUMA_R$1 = 0.2126, LUMA_G$1 = 0.7152, LUMA_B$1 = 0.0722;
 function srgbToLinear$1(v) {
@@ -10276,11 +10384,11 @@ const _sfc_main$2 = /* @__PURE__ */ defineComponent({
     function drawWipe() {
       if (!ctx || logicalW < 1) return;
       ctx.clearRect(0, 0, logicalW, logicalH);
-      ctx.fillStyle = "#111318";
+      ctx.fillStyle = themeBg(1);
       ctx.fillRect(0, 0, logicalW, logicalH);
       if (!sep) {
         ctx.font = "11px Inter, sans-serif";
-        ctx.fillStyle = "rgba(255,255,255,0.32)";
+        ctx.fillStyle = themeFg(0.32);
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText("Connect an image", logicalW / 2, logicalH / 2);
@@ -10398,6 +10506,7 @@ const _sfc_main$2 = /* @__PURE__ */ defineComponent({
       syncCanvasSize();
     });
     onBeforeUnmount(cleanup);
+    onBeforeUnmount(onThemeChange(() => drawWipe()));
     __expose({ refreshExternal, forceResize, cleanup, setSentImage });
     return (_ctx, _cache) => {
       return openBlock(), createElementBlock("div", {
@@ -10429,8 +10538,9 @@ const _sfc_main$2 = /* @__PURE__ */ defineComponent({
               max: "1",
               step: "0.01",
               "onUpdate:modelValue": _cache[0] || (_cache[0] = ($event) => blend.value = $event),
+              style: normalizeStyle({ "--nkd-fill": blend.value * 100 + "%" }),
               onInput: drawWipe
-            }, null, 544), [
+            }, null, 36), [
               [
                 vModelText,
                 blend.value,
@@ -10453,7 +10563,7 @@ const _sfc_main$2 = /* @__PURE__ */ defineComponent({
     };
   }
 });
-const FrequencyPreviewWidget = /* @__PURE__ */ _export_sfc(_sfc_main$2, [["__scopeId", "data-v-cf839f24"]]);
+const FrequencyPreviewWidget = /* @__PURE__ */ _export_sfc(_sfc_main$2, [["__scopeId", "data-v-0d841561"]]);
 const SPLINE_DEGREE = 3;
 const SPLINE_SAMPLES = 500;
 function bsplineTable(pts) {
@@ -10509,17 +10619,22 @@ function curveLut(pts, n) {
 }
 const _hoisted_1$1 = { class: "nkd-bar" };
 const _hoisted_2$1 = { class: "nkd-row nkd-row--controls" };
-const _hoisted_3$1 = ["onClick"];
-const _hoisted_4$1 = { class: "nkd-row nkd-row--hint" };
-const _hoisted_5 = {
+const _hoisted_3$1 = {
+  class: "nkd-seg",
+  role: "group",
+  "aria-label": "Channel"
+};
+const _hoisted_4$1 = ["onClick"];
+const _hoisted_5$1 = { class: "nkd-row nkd-row--hint" };
+const _hoisted_6 = {
   key: 0,
   class: "nkd-info"
 };
-const _hoisted_6 = {
+const _hoisted_7 = {
   key: 1,
   class: "nkd-hint nkd-hint--warn"
 };
-const _hoisted_7 = {
+const _hoisted_8 = {
   key: 2,
   class: "nkd-hint"
 };
@@ -10544,18 +10659,9 @@ const _sfc_main$1 = /* @__PURE__ */ defineComponent({
   setup(__props, { expose: __expose }) {
     const props = __props;
     const CHANNELS = ["rgb", "r", "g", "b"];
-    const CH_COLOR = { rgb: "#4ab4ff", r: "#ff5c5c", g: "#4cd97b", b: "#5a8cff" };
+    const CH_RGB = { r: [255, 92, 92], g: [76, 217, 123], b: [90, 140, 255] };
+    const chColor = (c, a = 1) => c === "rgb" ? themeFg(a) : `rgba(${CH_RGB[c]},${a})`;
     const IW = CW$1 - 2 * PAD$1, IH = CH$1 - 2 * PAD$1;
-    const C2 = {
-      bg: "#111318",
-      grid: "rgba(255,255,255,0.06)",
-      gridBorder: "rgba(255,255,255,0.16)",
-      diag: "rgba(255,255,255,0.12)",
-      hist: "rgba(255,255,255,0.09)",
-      ptHover: "#ffd166",
-      ptActive: "#ff6b6b",
-      ptStroke: "rgba(0,0,0,0.65)"
-    };
     const identity = () => [[0, 0], [1, 1]];
     let curves = { rgb: identity(), r: identity(), g: identity(), b: identity() };
     const channel = /* @__PURE__ */ ref("rgb");
@@ -10755,11 +10861,11 @@ const _sfc_main$1 = /* @__PURE__ */ defineComponent({
       if (!pctx || !c) return;
       const w = c.clientWidth, h = c.clientHeight;
       if (w < 1 || h < 1) return;
-      pctx.fillStyle = C2.bg;
+      pctx.fillStyle = themeBg(1);
       pctx.fillRect(0, 0, w, h);
       if (!cacheRgb) {
         pctx.font = "11px Inter, sans-serif";
-        pctx.fillStyle = "rgba(255,255,255,0.32)";
+        pctx.fillStyle = themeFg(0.32);
         pctx.textAlign = "center";
         pctx.textBaseline = "middle";
         pctx.fillText("Connect an image", w / 2, h / 2);
@@ -10822,7 +10928,7 @@ const _sfc_main$1 = /* @__PURE__ */ defineComponent({
     function redrawCurve() {
       if (!ctx) return;
       const ch = channel.value;
-      ctx.fillStyle = C2.bg;
+      ctx.fillStyle = themeBg(1);
       ctx.fillRect(0, 0, CW$1, CH$1);
       if (hist) {
         const hst = hist[ch];
@@ -10831,12 +10937,12 @@ const _sfc_main$1 = /* @__PURE__ */ defineComponent({
         for (let i = 0; i < 256; i++) ctx.lineTo(PAD$1 + i / 255 * IW, PAD$1 + IH - hst[i] * IH);
         ctx.lineTo(PAD$1 + IW, PAD$1 + IH);
         ctx.closePath();
-        ctx.fillStyle = ch === "rgb" ? C2.hist : CH_COLOR[ch] + "22";
+        ctx.fillStyle = chColor(ch, ch === "rgb" ? 0.09 : 0.13);
         ctx.fill();
       }
       ctx.setLineDash([2.5, 5]);
       ctx.lineWidth = 0.75;
-      ctx.strokeStyle = C2.grid;
+      ctx.strokeStyle = themeFg(0.06);
       for (let i = 1; i < 4; i++) {
         const gx = PAD$1 + i / 4 * IW, gy = PAD$1 + i / 4 * IH;
         ctx.beginPath();
@@ -10848,26 +10954,26 @@ const _sfc_main$1 = /* @__PURE__ */ defineComponent({
         ctx.lineTo(PAD$1 + IW, gy);
         ctx.stroke();
       }
-      ctx.strokeStyle = C2.diag;
+      ctx.strokeStyle = themeFg(0.12);
       ctx.beginPath();
       ctx.moveTo(toCX(0), toCY(0));
       ctx.lineTo(toCX(1), toCY(1));
       ctx.stroke();
       ctx.setLineDash([]);
-      ctx.strokeStyle = C2.gridBorder;
+      ctx.strokeStyle = themeFg(0.16);
       ctx.strokeRect(PAD$1, PAD$1, IW, IH);
       for (const c of CHANNELS) {
-        if (c !== ch && !isIdentity(curves[c])) strokeCurve(curves[c], CH_COLOR[c] + "66", 1);
+        if (c !== ch && !isIdentity(curves[c])) strokeCurve(curves[c], chColor(c, 0.4), 1);
       }
       const poly = activePts();
       ctx.setLineDash([3, 4]);
       ctx.lineWidth = 1;
-      ctx.strokeStyle = "rgba(255,255,255,0.12)";
+      ctx.strokeStyle = themeFg(0.12);
       ctx.beginPath();
       poly.forEach(([x, y], i) => i ? ctx.lineTo(toCX(x), toCY(y)) : ctx.moveTo(toCX(x), toCY(y)));
       ctx.stroke();
       ctx.setLineDash([]);
-      strokeCurve(poly, CH_COLOR[ch], 2);
+      strokeCurve(poly, chColor(ch), 2);
       const pts = curves[ch];
       pts.forEach(([x, y, corner], i) => {
         if (i === dragIdx && pendingDelete) return;
@@ -10876,10 +10982,10 @@ const _sfc_main$1 = /* @__PURE__ */ defineComponent({
         ctx.beginPath();
         if (corner) ctx.rect(toCX(x) - r * 0.85, toCY(y) - r * 0.85, r * 1.7, r * 1.7);
         else ctx.arc(toCX(x), toCY(y), r, 0, Math.PI * 2);
-        ctx.fillStyle = active2 ? C2.ptActive : hover ? C2.ptHover : CH_COLOR[ch];
+        ctx.fillStyle = active2 || hover ? themeFg(1) : chColor(ch);
         ctx.fill();
         ctx.lineWidth = 1.5;
-        ctx.strokeStyle = C2.ptStroke;
+        ctx.strokeStyle = themeBg(0.9);
         ctx.stroke();
       });
     }
@@ -11048,13 +11154,16 @@ const _sfc_main$1 = /* @__PURE__ */ defineComponent({
     function forceResize() {
       return syncCanvasSize();
     }
+    let offTheme = null;
     function cleanup() {
       ro == null ? void 0 : ro.disconnect();
+      offTheme == null ? void 0 : offTheme();
     }
     onMounted(() => {
       ro = new ResizeObserver(() => syncCanvasSize());
       if (canvas.value) ro.observe(canvas.value);
       if (preview.value) ro.observe(preview.value);
+      offTheme = onThemeChange(redrawAll);
       syncCanvasSize();
     });
     onBeforeUnmount(cleanup);
@@ -11093,14 +11202,16 @@ const _sfc_main$1 = /* @__PURE__ */ defineComponent({
         }, null, 36),
         createBaseVNode("div", _hoisted_1$1, [
           createBaseVNode("div", _hoisted_2$1, [
-            (openBlock(), createElementBlock(Fragment, null, renderList(CHANNELS, (c) => {
-              return createBaseVNode("button", {
-                key: c,
-                class: normalizeClass(["nkd-btn nkd-btn--ch", { "nkd-btn--on": channel.value === c }]),
-                style: normalizeStyle(channel.value === c ? { borderColor: CH_COLOR[c], color: CH_COLOR[c] } : {}),
-                onClick: withModifiers(($event) => setChannel(c), ["stop"])
-              }, toDisplayString(c.toUpperCase()), 15, _hoisted_3$1);
-            }), 64)),
+            createBaseVNode("div", _hoisted_3$1, [
+              (openBlock(), createElementBlock(Fragment, null, renderList(CHANNELS, (c) => {
+                return createBaseVNode("button", {
+                  key: c,
+                  class: normalizeClass({ on: channel.value === c }),
+                  style: normalizeStyle(channel.value === c && c !== "rgb" ? { color: chColor(c) } : {}),
+                  onClick: withModifiers(($event) => setChannel(c), ["stop"])
+                }, toDisplayString(c.toUpperCase()), 15, _hoisted_4$1);
+              }), 64))
+            ]),
             _cache[5] || (_cache[5] = createBaseVNode("span", { class: "nkd-spacer" }, null, -1)),
             createBaseVNode("button", {
               class: "nkd-btn",
@@ -11113,15 +11224,15 @@ const _sfc_main$1 = /* @__PURE__ */ defineComponent({
               onClick: withModifiers(resetAll, ["stop"])
             }, "All")
           ]),
-          createBaseVNode("div", _hoisted_4$1, [
-            readout.value ? (openBlock(), createElementBlock("span", _hoisted_5, toDisplayString(readout.value), 1)) : maskNote.value ? (openBlock(), createElementBlock("span", _hoisted_6, toDisplayString(maskNote.value), 1)) : (openBlock(), createElementBlock("span", _hoisted_7, "Click: add · Double-click: corner · Shift: fine · Right-click: delete"))
+          createBaseVNode("div", _hoisted_5$1, [
+            readout.value ? (openBlock(), createElementBlock("span", _hoisted_6, toDisplayString(readout.value), 1)) : maskNote.value ? (openBlock(), createElementBlock("span", _hoisted_7, toDisplayString(maskNote.value), 1)) : (openBlock(), createElementBlock("span", _hoisted_8, "Click: add · Double-click: corner · Shift: fine · Right-click: delete"))
           ])
         ])
       ], 32);
     };
   }
 });
-const CurvesWidget = /* @__PURE__ */ _export_sfc(_sfc_main$1, [["__scopeId", "data-v-516464c4"]]);
+const CurvesWidget = /* @__PURE__ */ _export_sfc(_sfc_main$1, [["__scopeId", "data-v-4e540c0d"]]);
 const _hoisted_1 = { class: "nkd-bar" };
 const _hoisted_2 = { class: "nkd-row" };
 const _hoisted_3 = {
@@ -11131,6 +11242,11 @@ const _hoisted_3 = {
 const _hoisted_4 = {
   key: 1,
   class: "nkd-hint"
+};
+const _hoisted_5 = {
+  class: "nkd-seg",
+  role: "group",
+  "aria-label": "Edit mode"
 };
 const CW = 400, CH = 160;
 const HIT_R = 10;
@@ -11152,17 +11268,39 @@ const _sfc_main = /* @__PURE__ */ defineComponent({
     const PAD2 = { top: 12, right: 10, bottom: 18, left: 26 };
     const IW = CW - PAD2.left - PAD2.right, IH = CH - PAD2.top - PAD2.bottom;
     const C2 = {
-      bg: "#111318",
-      grid: "rgba(255,255,255,0.06)",
-      gridBorder: "rgba(255,255,255,0.16)",
-      curve: "#4ab4ff",
-      curveFade: "rgba(74,180,255,0.15)",
-      pt: "#4ab4ff",
-      ptHover: "#ffd166",
-      ptActive: "#ff6b6b",
-      ptStroke: "rgba(0,0,0,0.65)",
-      axisLabel: "rgba(255,255,255,0.40)",
-      axisLabelDim: "rgba(255,255,255,0.20)"
+      get bg() {
+        return themeBg(1);
+      },
+      get grid() {
+        return themeFg(0.06);
+      },
+      get gridBorder() {
+        return themeFg(0.16);
+      },
+      get curve() {
+        return themeFg(1);
+      },
+      get curveFade() {
+        return themeFg(0.15);
+      },
+      get pt() {
+        return themeFg(1);
+      },
+      get ptHover() {
+        return themeFg(1);
+      },
+      get ptActive() {
+        return themeFg(1);
+      },
+      get ptStroke() {
+        return themeBg(0.9);
+      },
+      get axisLabel() {
+        return themeFg(0.4);
+      },
+      get axisLabelDim() {
+        return themeFg(0.2);
+      }
     };
     const defaults = () => [[0, 0], [0.25, 1], [0.5, 0], [0.75, 1], [1, 0]];
     let points = defaults();
@@ -11312,7 +11450,7 @@ const _sfc_main = /* @__PURE__ */ defineComponent({
         g.beginPath();
         points.forEach((p2, i) => i ? g.lineTo(toCX(p2[0]), toCY(p2[1])) : g.moveTo(toCX(p2[0]), toCY(p2[1])));
         g.setLineDash([3, 4]);
-        g.strokeStyle = "rgba(255,255,255,0.12)";
+        g.strokeStyle = themeFg(0.12);
         g.lineWidth = 1;
         g.stroke();
         g.setLineDash([]);
@@ -11549,6 +11687,7 @@ const _sfc_main = /* @__PURE__ */ defineComponent({
       syncCanvasSize();
     });
     onBeforeUnmount(cleanup);
+    onBeforeUnmount(onThemeChange(() => redraw()));
     __expose({ serialise: serialise2, deserialise: deserialise2, forceResize, cleanup });
     return (_ctx, _cache) => {
       return openBlock(), createElementBlock("div", {
@@ -11581,16 +11720,18 @@ const _sfc_main = /* @__PURE__ */ defineComponent({
             readout.value ? (openBlock(), createElementBlock("span", _hoisted_3, toDisplayString(readout.value), 1)) : (openBlock(), createElementBlock("span", _hoisted_4, toDisplayString(hint.value), 1)),
             _cache[7] || (_cache[7] = createBaseVNode("span", { class: "nkd-spacer" }, null, -1)),
             editable.value ? (openBlock(), createElementBlock(Fragment, { key: 2 }, [
-              createBaseVNode("button", {
-                class: normalizeClass(["nkd-btn", { on: mode.value === "points" }]),
-                title: "Add and move points",
-                onClick: _cache[0] || (_cache[0] = withModifiers(($event) => mode.value = "points", ["stop"]))
-              }, "Points", 2),
-              createBaseVNode("button", {
-                class: normalizeClass(["nkd-btn", { on: mode.value === "draw" }]),
-                title: "Paint the curve freehand",
-                onClick: _cache[1] || (_cache[1] = withModifiers(($event) => mode.value = "draw", ["stop"]))
-              }, "Draw", 2),
+              createBaseVNode("div", _hoisted_5, [
+                createBaseVNode("button", {
+                  class: normalizeClass({ on: mode.value === "points" }),
+                  title: "Add and move points",
+                  onClick: _cache[0] || (_cache[0] = withModifiers(($event) => mode.value = "points", ["stop"]))
+                }, "Points", 2),
+                createBaseVNode("button", {
+                  class: normalizeClass({ on: mode.value === "draw" }),
+                  title: "Paint the curve freehand",
+                  onClick: _cache[1] || (_cache[1] = withModifiers(($event) => mode.value = "draw", ["stop"]))
+                }, "Draw", 2)
+              ]),
               !__props.state.binary ? (openBlock(), createElementBlock("button", {
                 key: 0,
                 class: "nkd-btn",
@@ -11609,7 +11750,7 @@ const _sfc_main = /* @__PURE__ */ defineComponent({
     };
   }
 });
-const EventCurveWidget = /* @__PURE__ */ _export_sfc(_sfc_main, [["__scopeId", "data-v-753186ea"]]);
+const EventCurveWidget = /* @__PURE__ */ _export_sfc(_sfc_main, [["__scopeId", "data-v-1ae0cb7d"]]);
 const _M1 = [
   [0.4122214708, 0.5363325363, 0.0514459929],
   [0.2119034982, 0.6806995451, 0.1073969566],
@@ -12013,7 +12154,7 @@ function applyRgb(lut, size, rgb) {
 }
 const GRID_LINE = "rgba(120,180,255,0.35)";
 const WEB_LINE = "rgba(120,180,255,0.55)";
-const ACCENT$1 = "#4ab4ff";
+const ACCENT = "#4ab4ff";
 const RAD$1 = Math.PI / 180;
 const SKIN_HSL_LO = 15;
 const SKIN_HSL_LINE = 20;
@@ -12937,7 +13078,7 @@ class ColorWarpGrid {
     ctx.save();
     ctx.fillStyle = "rgba(74,180,255,0.10)";
     ctx.fillRect(rx, ry, rw, rh);
-    ctx.strokeStyle = ACCENT$1;
+    ctx.strokeStyle = ACCENT;
     ctx.lineWidth = 1;
     ctx.setLineDash([4, 3]);
     ctx.strokeRect(rx, ry, rw, rh);
@@ -13092,7 +13233,7 @@ class ColorWarpGrid {
       const isHot = ri === hovRi && sj === hovSj;
       const r = isHot ? R_HOVER : base;
       const dl = mesh.offsets[ri][sj][2];
-      ctx.fillStyle = dl === 0 ? ACCENT$1 : mixLuma(ACCENT$1, dl);
+      ctx.fillStyle = dl === 0 ? ACCENT : mixLuma(ACCENT, dl);
       ctx.beginPath();
       ctx.arc(x, y, r, 0, Math.PI * 2);
       ctx.fill();
@@ -13105,7 +13246,7 @@ class ColorWarpGrid {
         ctx.stroke();
         ctx.strokeStyle = "rgba(0,0,0,0.6)";
       } else if (this.selected.has(this.key(ri, sj))) {
-        ctx.strokeStyle = ACCENT$1;
+        ctx.strokeStyle = ACCENT;
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.arc(x, y, r + 3, 0, Math.PI * 2);
@@ -13327,7 +13468,7 @@ class ColorWarpLumaStrip {
     ctx.lineWidth = 1.5;
     for (const c of cols) {
       const hot = this.drag ? c.sj === this.drag.sj : c.sj === this.hover;
-      ctx.fillStyle = c.dl === 0 ? ACCENT$1 : mixLuma(ACCENT$1, c.dl);
+      ctx.fillStyle = c.dl === 0 ? ACCENT : mixLuma(ACCENT, c.dl);
       ctx.beginPath();
       ctx.arc(c.x, c.y, hot ? R_HOVER : 5, 0, Math.PI * 2);
       ctx.fill();
@@ -14255,10 +14396,9 @@ class ColorWarpScope3D {
 }
 let active = null;
 const PANEL = "#0d0f13";
-const BAR_BG = "#1a1c22";
-const ACCENT = "#4ab4ff";
-const BORDER = "#3a3d46";
-const TEXT = "#c8d0e0";
+const FLOAT_BG = "color-mix(in srgb,var(--card,#1a1c22) 92%,transparent)";
+const BORDER = "var(--border,#3a3d46)";
+const TEXT = "var(--foreground,#c8d0e0)";
 const SHORTCUTS$1 = [
   ["Wheel", [
     ["Move a node", [], "drag it"],
@@ -14320,9 +14460,9 @@ function openColorWarpViewer(opts) {
     }
   });
   const body = modal.body;
-  const pinBtn = nkdIcon("thumbtack", "Pin: move a single node instead of dragging its neighbours along", () => {
+  const pinBtn = nkdIcon("pin", "Pin: move a single node instead of dragging its neighbours along", () => {
   });
-  const resetBtn = nkdIcon("replay", "Reset all (R)", () => {
+  const resetBtn = nkdIcon("rotate-ccw", "Reset all (R)", () => {
   });
   const spokesSel = mkSelect("Spokes", [4, 6, 8, 12, 16, 24, 32], mesh.hue_segments);
   const ringsSel = mkSelect("Rings", [2, 3, 4, 6, 8, 10, 12, 16], mesh.sat_rings);
@@ -14332,7 +14472,7 @@ function openColorWarpViewer(opts) {
   }, true);
   const scopeBtn = nkdIcon("box", "3D vectorscope", () => {
   });
-  const trailsBtn = nkdIcon("share-alt", "Trails in the 3D vectorscope", () => {
+  const trailsBtn = nkdIcon("share-2", "Trails in the 3D vectorscope", () => {
   });
   const lumaBtn = nkdIcon("chart-line", "Hue / Luma strip under the wheel", () => {
   });
@@ -14340,7 +14480,7 @@ function openColorWarpViewer(opts) {
   });
   const beforeBtn = nkdIcon("Before", "Hold to see the original (\\)", () => {
   }, true);
-  beforeBtn.insertAdjacentHTML("afterbegin", '<i class="pi pi-eye"></i>');
+  beforeBtn.insertAdjacentHTML("afterbegin", nkdLucide("eye", 14));
   const leftPane = mkPane();
   const rightPane = mkPane();
   leftPane.style.borderRight = `1px solid ${BORDER}`;
@@ -14363,15 +14503,15 @@ function openColorWarpViewer(opts) {
   const scopeCanvas = document.createElement("canvas");
   scopeCanvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%";
   const scopeExpand = document.createElement("button");
-  scopeExpand.textContent = "⤢";
+  scopeExpand.innerHTML = nkdLucide("expand", 13);
   scopeExpand.title = "Expand / restore";
-  scopeExpand.style.cssText = `position:absolute;top:6px;right:6px;z-index:2;background:rgba(20,22,28,0.85);border:1px solid ${BORDER};color:${TEXT};border-radius:4px;padding:2px 7px;cursor:pointer;font:12px Inter,system-ui,sans-serif;line-height:1.3`;
+  scopeExpand.style.cssText = `position:absolute;top:6px;right:6px;z-index:2;background:${FLOAT_BG};display:inline-flex;border:1px solid ${BORDER};color:${TEXT};border-radius:4px;padding:2px 7px;cursor:pointer;font:12px Inter,system-ui,sans-serif;line-height:1.3`;
   scopeBox.append(scopeCanvas, scopeExpand);
   rightPane.appendChild(scopeBox);
   const tip = document.createElement("div");
-  tip.style.cssText = `position:fixed;pointer-events:none;z-index:100001;display:none;background:${BAR_BG};border:1px solid ${BORDER};border-radius:4px;padding:4px 7px;font:11px Inter,system-ui,sans-serif;color:${TEXT};white-space:pre;box-shadow:0 2px 8px rgba(0,0,0,0.4)`;
+  tip.style.cssText = `position:fixed;pointer-events:none;z-index:100001;display:none;background:${FLOAT_BG};border:1px solid ${BORDER};border-radius:4px;padding:4px 7px;font:11px Inter,system-ui,sans-serif;color:${TEXT};white-space:pre;box-shadow:0 2px 8px rgba(0,0,0,0.4)`;
   const readout = document.createElement("div");
-  readout.style.cssText = `position:absolute;top:10px;left:10px;pointer-events:none;display:none;background:rgba(20,22,28,0.92);border:1px solid ${BORDER};border-radius:6px;padding:8px 11px;font:11px Inter,system-ui,sans-serif;color:${TEXT};box-shadow:0 2px 10px rgba(0,0,0,0.5);min-width:120px`;
+  readout.style.cssText = `position:absolute;top:10px;left:10px;pointer-events:none;display:none;background:${FLOAT_BG};border:1px solid ${BORDER};border-radius:6px;padding:8px 11px;font:11px Inter,system-ui,sans-serif;color:${TEXT};box-shadow:0 2px 10px rgba(0,0,0,0.5);min-width:120px`;
   rightPane.appendChild(readout);
   modal.overlay.appendChild(tip);
   nkdFloat(leftPane, "left:14px;top:14px", true, wheelBtn, radialBtn);
@@ -14513,7 +14653,7 @@ dh ${info.dh.toFixed(1)}  ds ${info.ds.toFixed(2)}  dl ${info.dl.toFixed(2)}`;
     }
     const [h, s, l] = srgbToHsl(rgb);
     const R = Math.round(rgb[0] * 255), G = Math.round(rgb[1] * 255), B = Math.round(rgb[2] * 255);
-    readout.innerHTML = `<div style="font-size:22px;font-weight:700;color:${ACCENT};line-height:1">${h.toFixed(0)}°</div><div style="opacity:0.75;margin-top:2px">hue</div><div style="margin-top:6px">S ${(s * 100).toFixed(0)}%  L ${(l * 100).toFixed(0)}%</div><div style="opacity:0.75;margin-top:2px">rgb ${R}, ${G}, ${B}</div>`;
+    readout.innerHTML = `<div style="font-size:22px;font-weight:700;color:${TEXT};line-height:1">${h.toFixed(0)}°</div><div style="opacity:0.75;margin-top:2px">hue</div><div style="margin-top:6px">S ${(s * 100).toFixed(0)}%  L ${(l * 100).toFixed(0)}%</div><div style="opacity:0.75;margin-top:2px">rgb ${R}, ${G}, ${B}</div>`;
     readout.style.display = "block";
     const [engHue, engSat] = srgbToEngine(rgb);
     grid.setIndicator(engHue, Math.min(engSat, 1), `rgb(${R},${G},${B})`);
@@ -14625,10 +14765,10 @@ dh ${info.dh.toFixed(1)}  ds ${info.ds.toFixed(2)}  dl ${info.dl.toFixed(2)}`;
 }
 function mkSelect(label, values, current) {
   const wrap = document.createElement("label");
-  wrap.style.cssText = "display:inline-flex;align-items:center;gap:2px;padding-left:8px;color:#9aa1b2;cursor:pointer";
+  wrap.style.cssText = "display:inline-flex;align-items:center;gap:2px;padding-left:8px;color:var(--muted-foreground,#9aa1b2);cursor:pointer";
   wrap.textContent = label;
   const sel = document.createElement("select");
-  sel.style.cssText = "background:transparent;border:0;color:#dcdce0;border-radius:999px;height:24px;padding:0 4px;font:600 11px system-ui,sans-serif;cursor:pointer";
+  sel.style.cssText = "background:transparent;border:0;color:var(--foreground,#dcdce0);border-radius:999px;height:24px;padding:0 4px;font:600 11px system-ui,sans-serif;cursor:pointer";
   const vals = values.includes(current) ? values : [...values, current].sort((a, b) => a - b);
   for (const v of vals) {
     const o = document.createElement("option");
@@ -16816,9 +16956,9 @@ const SHORTCUTS = {
   ]
 };
 const SHORT_HINT = {
-  shape: "click to add points · close on the first point · ? for the shortcuts",
-  path: "click to draw a stroke in the direction of movement · ? for the shortcuts",
-  pin: "click to drop a pin · drag the ring to set its blur · ? for the shortcuts"
+  shape: "Click to add points, close on the first one. Press ? for shortcuts.",
+  path: "Draw a stroke in the direction of movement. Press ? for shortcuts.",
+  pin: "Click to drop a pin, drag its ring to set the blur. Press ? for shortcuts."
 };
 function openSplineOverlay(opts) {
   var _a;
@@ -16893,7 +17033,7 @@ function openSplineOverlay(opts) {
           return;
         }
         if (!res.ok) {
-          note = res.status === 404 ? "preview route missing — restart ComfyUI" : `preview failed (HTTP ${res.status})`;
+          note = res.status === 404 ? "preview route missing, restart ComfyUI" : `preview failed (HTTP ${res.status})`;
           return;
         }
         const bitmap = await createImageBitmap(await res.blob());
@@ -16934,7 +17074,7 @@ function openSplineOverlay(opts) {
   };
   const asIcon = (b, icon) => {
     b.classList.remove("nkd-modal-btn");
-    b.innerHTML = `<i class="pi pi-${icon}"></i>`;
+    b.innerHTML = nkdLucide(icon);
     return b;
   };
   editor.deserialise(opts.json);
@@ -16961,7 +17101,7 @@ function openSplineOverlay(opts) {
     const bspline = nkdButton(
       "B-spline",
       () => setType("bspline"),
-      "Smooth with far fewer points and no handles to wrangle — the roto standard. The points steer the curve rather than sitting on it, so it can never overshoot, however close together you put them. Double-click a point for a hard corner."
+      "Smooth with far fewer points and no handles to wrangle: the roto standard. The points steer the curve rather than sitting on it, so it can never overshoot, however close together you put them. Double-click a point for a hard corner."
     );
     barTools.push(asText(bezier), asText(bspline));
     if (opts.mode === "shape") {
@@ -16974,7 +17114,7 @@ function openSplineOverlay(opts) {
       const sub = nkdButton(
         "Subtract",
         () => setOp("sub"),
-        "This shape cuts out of the shapes before it — the way to make a hole."
+        "This shape cuts out of the shapes before it. Use it to make a hole."
       );
       barTools.push(nkdSep(), asText(add), asText(sub));
       const feather = nkdSlider(
@@ -16991,7 +17131,7 @@ function openSplineOverlay(opts) {
           format: (v) => `${v.toFixed(2)} px`
         },
         (v) => editor.setActiveProp("feather", v),
-        "Soften this shape's edge evenly, before it is combined with the others. Hold Shift while dragging for fine control — the radius is continuous, so a fraction of a pixel is a real difference and not a rounding."
+        "Soften this shape's edge evenly, before it is combined with the others. Hold Shift while dragging for fine control. The radius is continuous, so a fraction of a pixel is a real difference and not a rounding."
       );
       barTools.push(nkdSep(), feather);
       const fill = nkdToggle(
@@ -17037,7 +17177,7 @@ function openSplineOverlay(opts) {
           format: (v) => `x${v.toFixed(2)} = ${Math.round(v * editor.strength)} px`
         },
         (v) => editor.setActiveProp("speed", v),
-        "This stroke only: how fast it moves compared with the others. It multiplies Strength — x1 smears by the full Strength, x0.5 by half, x0 not at all. The number after the = is the distance that works out to."
+        "This stroke only: how fast it moves compared with the others. It multiplies Strength: x1 smears by the full Strength, x0.5 by half, x0 not at all. The number after the = is the distance that works out to."
       );
       barTools.push(nkdSep(), speed);
       let spread = Number.isFinite(Number(settings.spread)) ? Number(settings.spread) : 0.15;
@@ -17065,7 +17205,7 @@ function openSplineOverlay(opts) {
           format: (v) => `${Math.round(v)} px at x1`
         },
         (v) => setNumber("strength", v),
-        "Every stroke: how far a pixel travels where a stroke at speed x1 passes. It is the overall amount; each stroke's own speed scales it. Very high values break the smear into visible steps — raise Quality."
+        "Every stroke: how far a pixel travels where a stroke at speed x1 passes. It is the overall amount; each stroke's own speed scales it. Very high values break the smear into visible steps; raise Quality."
       );
       const spreadS = nkdSlider(
         "Spread",
@@ -17112,7 +17252,7 @@ function openSplineOverlay(opts) {
     }
     leftTools.push(
       nkdIcon("check", "Finish: stop adding to this one; the next click starts a new one. (Enter)", () => editor.finishShape()),
-      nkdIcon("times", "Delete the selected shape. (Del)", () => editor.deleteActive())
+      nkdIcon("x", "Delete the selected shape. (Del)", () => editor.deleteActive())
     );
   } else {
     const setNumber = (name, v) => {
@@ -17159,7 +17299,7 @@ function openSplineOverlay(opts) {
       maxBlur.sync(editor.maxBlur);
       falloff.sync(editor.falloff);
       const n = editor.pins.length;
-      setStatus(n ? `${n} pin${n === 1 ? "" : "s"} · up to ${Math.round(editor.maxBlur)} px` : "click to drop a pin");
+      setStatus(n ? `${n} pin${n === 1 ? "" : "s"}, up to ${Math.round(editor.maxBlur)} px` : "click to drop a pin");
     };
   }
   const VIEWS = opts.mode === "shape" ? ["result", "matte", "source"] : opts.mode === "pin" ? ["result", "field", "source"] : ["result", "source"];
@@ -17173,15 +17313,15 @@ function openSplineOverlay(opts) {
     editor.view = VIEWS[(VIEWS.indexOf(editor.view) + 1) % VIEWS.length];
     editor.refreshView();
     refreshBar();
-  }, opts.mode === "shape" ? "Cycle the backdrop: the image with everything outside the mask dimmed, the mask on its own, or the untouched image. (V)" : opts.mode === "pin" ? "Cycle the backdrop: the blurred result, the blur field as a grey map — which is what shows you where the transition actually falls — or the untouched image. (V)" : "Show the rendered result or the untouched image. (V)");
+  }, opts.mode === "shape" ? "Cycle the backdrop: the image with everything outside the mask dimmed, the mask on its own, or the untouched image. (V)" : opts.mode === "pin" ? "Cycle the backdrop: the blurred result, the blur field as a grey map (it shows where the transition actually falls), or the untouched image. (V)" : "Show the rendered result or the untouched image. (V)");
   const curvesBtn = nkdToggle("Curves", true, (on) => {
     editor.showCurves = on;
     editor.draw();
-  }, "Show or hide the vectors. Hidden, you get the backdrop with nothing drawn over it — the only way to judge an edge that has a control point sitting on it. Editing still works while they are hidden. (H)");
+  }, "Show or hide the vectors. Hidden, you get the backdrop with nothing drawn over it. It is the only way to judge an edge that has a control point sitting on it. Editing still works while they are hidden. (H)");
   rightTools.unshift(asIcon(curvesBtn, "eye"));
   rightTools.push(
     asIcon(viewBtn, "images"),
-    nkdIcon("home", "Fit: reset the view. (F)", () => editor.fitView())
+    nkdIcon("scan", "Fit: reset the view. (F)", () => editor.fitView())
   );
   leftTools.push(nkdIcon("trash", "Clear: remove everything.", () => editor.clearAll()));
   nkdFloat(
@@ -17210,11 +17350,11 @@ function openSplineOverlay(opts) {
   }
   function setStatus(text) {
     viewBtn.classList.toggle("on", editor.view !== "source");
-    text = `${text} · ${VIEW_LABEL2[editor.view]}`;
-    const picked = editor.selectionSize ? ` · ${editor.selectionSize} point${editor.selectionSize === 1 ? "" : "s"} selected` : "";
+    text = `${text}. ${VIEW_LABEL2[editor.view]}`;
+    const picked = editor.selectionSize ? `. ${editor.selectionSize} point${editor.selectionSize === 1 ? "" : "s"} selected` : "";
     const mismatch = savedAspect != null && Math.abs(savedAspect - editor.aspect) > 0.01;
-    const warn = mismatch ? ` — drawn at a different aspect ratio (${savedAspect.toFixed(2)} vs ${editor.aspect.toFixed(2)}); shapes are stretched` : "";
-    status.textContent = text + picked + warn + (note ? ` — ${note}` : "");
+    const warn = mismatch ? `. Drawn at a different aspect ratio (${savedAspect.toFixed(2)} vs ${editor.aspect.toFixed(2)}); shapes are stretched` : "";
+    status.textContent = text + picked + warn + (note ? `. ${note}` : "");
     status.classList.toggle("bad", mismatch || note.startsWith("preview failed"));
   }
   modal.addPrimary("Save & close");
@@ -17387,7 +17527,7 @@ function mountFaceRig(host, opts) {
   let cropValid = [0, 0, 1, 1];
   const root = document.createElement("div");
   root.className = "nkd-facerig";
-  root.style.cssText = "display:flex;flex-direction:column;gap:8px;width:100%;box-sizing:border-box;padding:4px 2px 12px;font:12px system-ui,sans-serif;color:#c8d0e0;";
+  root.style.cssText = "display:flex;flex-direction:column;gap:8px;width:100%;box-sizing:border-box;padding:4px 2px 12px;font:12px system-ui,sans-serif;color:var(--foreground,#c8d0e0);";
   const canvasWrap = document.createElement("div");
   canvasWrap.style.cssText = "position:relative;width:100%;";
   const canvas = document.createElement("canvas");
@@ -17396,7 +17536,7 @@ function mountFaceRig(host, opts) {
   if (!document.getElementById("nkd-facerig-styles")) {
     const st = document.createElement("style");
     st.id = "nkd-facerig-styles";
-    st.textContent = ".nkd-fr-loading{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:rgba(11,13,18,0.45);border-radius:6px;pointer-events:none;}.nkd-fr-loading span{color:rgba(255,255,255,0.6);font-size:11px;}.nkd-fr-dots{display:flex;gap:6px;}.nkd-fr-dots i{width:7px;height:7px;border-radius:50%;background:#4ab4ff;animation:nkd-fr-bounce 1.1s ease-in-out infinite;}.nkd-fr-dots i:nth-child(2){animation-delay:0.18s}.nkd-fr-dots i:nth-child(3){animation-delay:0.36s}@keyframes nkd-fr-bounce{0%,80%,100%{transform:scale(0.7);opacity:0.4}40%{transform:scale(1.15);opacity:1}}";
+    st.textContent = ".nkd-fr-loading{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:rgba(11,13,18,0.45);border-radius:6px;pointer-events:none;}.nkd-fr-loading span{color:rgba(255,255,255,0.6);font-size:11px;}.nkd-fr-dots{display:flex;gap:6px;}.nkd-fr-dots i{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,0.75);animation:nkd-fr-bounce 1.1s ease-in-out infinite;}.nkd-fr-dots i:nth-child(2){animation-delay:0.18s}.nkd-fr-dots i:nth-child(3){animation-delay:0.36s}@keyframes nkd-fr-bounce{0%,80%,100%{transform:scale(0.7);opacity:0.4}40%{transform:scale(1.15);opacity:1}}";
     document.head.appendChild(st);
   }
   const loading2 = document.createElement("div");
@@ -17443,7 +17583,7 @@ function mountFaceRig(host, opts) {
   const warn = document.createElement("span");
   warn.className = "nkd-modal-status bad";
   const hint = document.createElement("span");
-  hint.style.cssText = "color:rgba(255,255,255,0.3);margin-left:auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;";
+  hint.style.cssText = "color:var(--muted-foreground,rgba(255,255,255,0.3));margin-left:auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;";
   hint.title = "Shift = fine · Alt = one side · double-click = reset · Ctrl+Z = undo";
   hint.textContent = "Shift fine · Alt one side · dblclick reset · Ctrl+Z";
   statusRow.append(status, warn, hint);
@@ -19041,13 +19181,35 @@ async function sha1Name(blob, prefix) {
   const d = new Uint8Array(await crypto.subtle.digest("SHA-1", await blob.arrayBuffer()));
   return prefix + Array.from(d.slice(0, 8), (b) => b.toString(16).padStart(2, "0")).join("") + ".png";
 }
-const BTN_CSS = "background:#252830;color:#c8d0e0;border:1px solid #3a3d46;border-radius:4px;font:11px sans-serif;padding:2px 7px;cursor:pointer;flex:0 0 auto;height:22px;display:inline-flex;align-items:center;gap:4px;";
-const ON_CSS = "border-color:#4ab4ff;color:#4ab4ff;";
-const BTN_FLOAT = "background:transparent;color:#c8d0e0;border:0;border-radius:999px;font:11px sans-serif;padding:0 9px;cursor:pointer;flex:0 0 auto;height:30px;min-width:30px;display:inline-flex;align-items:center;justify-content:center;gap:5px;";
-const ON_FLOAT = "background:#4ab4ff;color:#0c0d10;";
-const BAR_CSS = "display:flex;flex-direction:column;gap:4px;padding:4px 8px;background:#1a1c22;border-bottom:1px solid #2a2d36;font:11px sans-serif;color:#c8d0e0;";
+const FG = "var(--foreground,#efefef)";
+const BTN_CSS = `color:${FG};border:0;border-radius:6px;font:11px sans-serif;padding:0 7px;cursor:pointer;flex:0 0 auto;height:24px;min-width:24px;display:inline-flex;align-items:center;justify-content:center;gap:4px;`;
+const ON_CSS = `background:color-mix(in srgb,${FG} 16%,transparent);`;
+const ICONS = {
+  pencil: '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>',
+  eraser: '<path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/>',
+  lasso: '<path d="M3.704 14.467A10 8 0 0 1 2 10a10 8 0 0 1 20 0 10 8 0 0 1-10 8 10 8 0 0 1-5.181-1.158"/><path d="M7 22a5 5 0 0 1-2-3.994"/><circle cx="5" cy="16" r="2"/>',
+  copy: '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+  undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/>',
+  redo: '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5A5.5 5.5 0 0 0 9.5 20H13"/>',
+  trash: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/>',
+  expand: '<path d="M15 3h6v6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/><path d="M9 21H3v-6"/>',
+  eye: '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>'
+};
+const iconSvg = (name) => `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
+const mix = (pct) => `color-mix(in srgb,${FG} ${pct}%,transparent)`;
+const cssVar = (el, name, fallback) => getComputedStyle(el).getPropertyValue(name).trim() || fallback;
+function ensurePaintStyles() {
+  if (document.getElementById("nkd-paint-style")) return;
+  const s = document.createElement("style");
+  s.id = "nkd-paint-style";
+  s.textContent = `.nkd-pt-btn{background:transparent}.nkd-pt-btn:hover{background:${mix(10)}}.nkd-pt-txt{background:${mix(7)}}.nkd-pt-seg{display:inline-flex;gap:2px;padding:2px;border-radius:8px;background:${mix(7)}}.nkd-pt-seg .nkd-pt-txt{background:transparent}.nkd-pt-seg-float{display:contents}`;
+  document.head.appendChild(s);
+}
+const BTN_FLOAT = `background:transparent;color:${FG};border:0;border-radius:999px;font:11px sans-serif;padding:0 9px;cursor:pointer;flex:0 0 auto;height:30px;min-width:30px;display:inline-flex;align-items:center;justify-content:center;gap:5px;`;
+const ON_FLOAT = `background:${mix(18)};`;
+const BAR_CSS = `display:flex;flex-direction:column;gap:4px;padding:6px 8px;background:var(--card,#1a1c22);font:11px sans-serif;color:${FG};`;
 const BAR_SEAT$1 = 64;
-const BAR_FLOAT = "position:absolute;left:20px;right:20px;bottom:" + (BAR_SEAT$1 - 42) / 2 + "px;margin:0 auto;width:fit-content;display:flex;flex-direction:row;flex-wrap:wrap;justify-content:center;align-items:center;gap:2px 12px;padding:6px 10px;background:rgba(26,28,34,0.86);border-radius:20px;font:11px sans-serif;color:#c8d0e0;z-index:3;";
+const BAR_FLOAT = "position:absolute;left:20px;right:20px;bottom:" + (BAR_SEAT$1 - 42) / 2 + `px;margin:0 auto;width:fit-content;display:flex;flex-direction:row;flex-wrap:wrap;justify-content:center;align-items:center;gap:2px 12px;padding:6px 10px;background:color-mix(in srgb,var(--card,#1a1c22) 88%,transparent);border-radius:20px;font:11px sans-serif;color:${FG};z-index:3;`;
 function setupPaintWidget(node, o) {
   const layerW = findW(node, o.widget);
   if (!layerW) return;
@@ -19092,7 +19254,8 @@ function setupPaintWidget(node, o) {
   let zoom = 1, panX = 0, panY = 0;
   const root = document.createElement("div");
   root.className = "nkd-paint-wrap";
-  root.style.cssText = "display:flex;flex-direction:column;background:#111318;border:1px solid #2a2d36;border-radius:6px;overflow:hidden;width:100%;";
+  root.style.cssText = "display:flex;flex-direction:column;background:var(--background,#111318);border:1px solid var(--border,#2a2d36);border-radius:6px;overflow:hidden;width:100%;";
+  ensurePaintStyles();
   const bar = document.createElement("div");
   bar.style.cssText = BAR_CSS;
   let BTN2 = BTN_CSS, ON2 = ON_CSS;
@@ -19105,8 +19268,9 @@ function setupPaintWidget(node, o) {
     const b = document.createElement("button");
     b.style.cssText = BTN2;
     b.title = title;
+    b.className = label ? "nkd-pt-btn nkd-pt-txt" : "nkd-pt-btn";
     allBtns.push(b);
-    b.innerHTML = `${icon ? `<i class="pi ${icon}" style="font-size:11px;color:inherit"></i>` : ""}${label ? `<span>${label}</span>` : ""}`;
+    b.innerHTML = `${icon ? iconSvg(icon) : ""}${label ? `<span>${label}</span>` : ""}`;
     return b;
   }
   const readouts = [];
@@ -19122,53 +19286,53 @@ function setupPaintWidget(node, o) {
     inp.step = String(step);
     inp.value = String(get());
     inp.dataset.default = String(get());
-    inp.style.cssText = `width:${width}px;height:12px;margin:0;accent-color:#4ab4ff;`;
+    inp.style.cssText = `width:${width}px;height:12px;margin:0;accent-color:${FG};`;
     inp.addEventListener("input", () => {
       set(Number(inp.value));
       scheduleDraw();
     });
     inp.addEventListener("pointerdown", (e) => e.stopPropagation());
     const out = document.createElement("span");
-    out.style.cssText = "display:none;min-width:38px;text-align:right;color:#dcdce0;font-variant-numeric:tabular-nums;";
+    out.style.cssText = `display:none;min-width:38px;text-align:right;color:${FG};font-variant-numeric:tabular-nums;`;
     wrap.append(span, inp, out);
     wrap._inp = inp;
     allRanges.push(inp);
     readouts.push({ inp, out, fmt });
     return wrap;
   }
-  const brushBtn = btn("pi-pencil", "Brush (B)");
-  const eraserBtn = btn("pi-eraser", "Eraser (E). The right button erases with any tool");
-  const lassoBtn = btn(
-    "",
-    o.mask ? "Lasso fill (L): drag to draw a shape, or click corners and close on the first point, double-click or Enter. Alt, the right button or the eraser takes it away." : "Lasso fill (L): drag to draw a shape, or click corners and close on the first point, double-click or Enter. With the eraser or the right button it erases.",
-    "Lasso"
-  );
-  const cloneBtn = btn("pi-clone", "Clone (S): Alt+click sets the source, then paint. The offset holds across strokes until the next Alt+click", "Clone");
+  const brushBtn = btn("pencil", "Brush (B)");
+  const eraserBtn = btn("eraser", "Eraser (E). The right button erases with any tool");
+  const lassoBtn = btn("lasso", o.mask ? "Lasso fill (L): drag to draw a shape, or click corners and close on the first point, double-click or Enter. Alt, the right button or the eraser takes it away." : "Lasso fill (L): drag to draw a shape, or click corners and close on the first point, double-click or Enter. With the eraser or the right button it erases.");
+  const cloneBtn = btn("copy", "Clone (S): Alt+click sets the source, then paint. The offset holds across strokes until the next Alt+click", "Clone");
   const healBtn = btn("", "Heal (J): Clone that blends in. On release the patch keeps the source's texture and takes the light and colour around it", "Heal");
   const colorIn = document.createElement("input");
   colorIn.type = "color";
   colorIn.value = P.nkdPaintColor;
   colorIn.title = "Brush colour (Alt+click picks from the canvas, X swaps black/white)";
-  colorIn.style.cssText = "width:22px;height:22px;padding:0;border:1px solid #3a3d46;border-radius:4px;background:none;cursor:pointer;flex:0 0 auto;";
+  colorIn.style.cssText = "width:22px;height:22px;padding:0;border:1px solid var(--border,#3a3d46);border-radius:4px;background:none;cursor:pointer;flex:0 0 auto;";
   colorIn.addEventListener("input", () => {
     P.nkdPaintColor = colorIn.value;
   });
   colorIn.addEventListener("pointerdown", (e) => e.stopPropagation());
   const swatch = (hex) => {
     const s = document.createElement("button");
-    s.style.cssText = `width:14px;height:14px;border-radius:3px;border:1px solid #3a3d46;background:${hex};cursor:pointer;padding:0;flex:0 0 auto;`;
+    s.style.cssText = `width:14px;height:14px;border-radius:3px;border:1px solid var(--border,#3a3d46);background:${hex};cursor:pointer;padding:0;flex:0 0 auto;`;
     s.title = hex;
     s.addEventListener("click", () => setColor(hex));
     return s;
   };
   const whiteSw = swatch("#ffffff"), blackSw = swatch("#000000");
-  const undoBtn = btn("pi-undo", "Undo (Ctrl+Z)");
-  const redoBtn = btn("pi-refresh", "Redo (Ctrl+Shift+Z)");
-  const clearBtn = btn("pi-trash", "Clear the layer", "Clear");
+  const undoBtn = btn("undo", "Undo (Ctrl+Z)");
+  const redoBtn = btn("redo", "Redo (Ctrl+Shift+Z)");
+  const clearBtn = btn("trash", "Clear the layer");
   clearBtn.style.marginLeft = "auto";
-  const expandBtn = btn("pi-window-maximize", "Full-screen view");
-  row1.append(brushBtn, eraserBtn, lassoBtn);
-  if (!o.mask) row1.append(cloneBtn, healBtn, colorIn, whiteSw, blackSw);
+  const expandBtn = btn("expand", "Full-screen view");
+  const seg = document.createElement("span");
+  seg.className = "nkd-pt-seg";
+  seg.append(brushBtn, eraserBtn);
+  if (!o.mask) seg.append(cloneBtn, healBtn);
+  row1.append(seg, lassoBtn);
+  if (!o.mask) row1.append(colorIn, whiteSw, blackSw);
   row1.append(undoBtn, redoBtn, clearBtn, expandBtn);
   const sizeR = range(
     "Size",
@@ -19190,7 +19354,7 @@ function setupPaintWidget(node, o) {
   const baseR = range("Base", 0, 1, 0.01, () => P.nkdPaintBase, (v) => {
     P.nkdPaintBase = v;
   });
-  const viewBtn = btn("pi-eye", "View (V): mask over the image, outside dimmed, mask alone. Shift+click or Shift+V hides the mask", "Overlay");
+  const viewBtn = btn("eye", "View (V): mask over the image, outside dimmed, mask alone. Shift+click or Shift+V hides the mask", "Overlay");
   row2.append(sizeR, opR, hardR, o.mask ? viewBtn : baseR);
   const sizeInp = sizeR._inp;
   const hardInp = hardR._inp;
@@ -19208,6 +19372,9 @@ function setupPaintWidget(node, o) {
   const ctx = cv.getContext("2d");
   const cvObserver = new ResizeObserver(() => scheduleDraw());
   cvObserver.observe(cv);
+  const themeObserver = new MutationObserver(() => scheduleDraw());
+  themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "style", "data-theme"] });
+  themeObserver.observe(document.head, { childList: true, subtree: true, characterData: true });
   function setColor(hex) {
     P.nkdPaintColor = hex;
     colorIn.value = hex;
@@ -19231,7 +19398,7 @@ function setupPaintWidget(node, o) {
     baseR.style.display = base ? "" : "none";
     if (o.mask) {
       viewBtn.lastElementChild.textContent = maskHidden ? "Hidden" : VIEW_LABEL[P.nkdMaskView];
-      viewBtn.style.cssText = BTN2 + (maskHidden ? popped ? "background:#e0a040;color:#0c0d10;" : "border-color:#e0a040;color:#e0a040;" : "");
+      viewBtn.style.cssText = BTN2 + (maskHidden ? popped ? "background:var(--warning,#e0a040);color:#0c0d10;" : "border-color:var(--warning,#e0a040);color:var(--warning,#e0a040);" : "");
     }
     cv.style.cursor = altHeld && !o.mask ? cloning() ? "crosshair" : PIPETTE : P.nkdPaintLasso ? "crosshair" : "none";
   }
@@ -19284,6 +19451,7 @@ function setupPaintWidget(node, o) {
   const detachFine = attachFineRange(bar);
   function dressBar(float) {
     popped = float;
+    seg.classList.toggle("nkd-pt-seg-float", float);
     BTN2 = float ? BTN_FLOAT : BTN_CSS;
     ON2 = float ? ON_FLOAT : ON_CSS;
     bar.style.cssText = float ? BAR_FLOAT : BAR_CSS;
@@ -19292,7 +19460,7 @@ function setupPaintWidget(node, o) {
     expandBtn.style.display = float ? "none" : "";
     for (const r of allRanges) {
       r.classList.toggle("nkd-ui-range", float);
-      r.style.cssText = float ? "width:96px;" : `width:54px;height:12px;margin:0;accent-color:#4ab4ff;`;
+      r.style.cssText = float ? "width:96px;" : `width:54px;height:12px;margin:0;accent-color:${FG};`;
     }
     for (const r of readouts) r.out.style.display = float ? "inline-block" : "none";
     syncToolbar();
@@ -19480,7 +19648,7 @@ function setupPaintWidget(node, o) {
       cv.height = bh;
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = "#111318";
+    ctx.fillStyle = cssVar(cv, "--background", "#111318");
     ctx.fillRect(0, 0, W, H);
     const lw = L.width * s, lh = L.height * s;
     ctx.save();
@@ -23499,12 +23667,12 @@ class PickerState {
     return `${this.payload.masks.length} objects · ${this.picks.length} picked`;
   }
 }
-const BTN = "background:#252830;color:#c8d0e0;border:1px solid #3a3d46;border-radius:4px;font:11px sans-serif;padding:2px 8px;cursor:pointer;height:22px;display:inline-flex;align-items:center;gap:4px;";
-const ON = "border-color:#4ab4ff;color:#4ab4ff;";
+const BTN = "background:color-mix(in srgb,var(--foreground,#c8d0e0) 7%,transparent);color:var(--foreground,#c8d0e0);border:0;border-radius:6px;font:11px sans-serif;padding:0 7px;cursor:pointer;height:24px;min-width:24px;display:inline-flex;align-items:center;justify-content:center;gap:4px;flex:0 0 auto;";
+const ON = "background:color-mix(in srgb,var(--foreground,#c8d0e0) 18%,transparent);";
 function button(icon, label, onClick, title = "") {
   const b = document.createElement("button");
   b.style.cssText = BTN;
-  b.innerHTML = `<i class="pi ${icon}" style="font-size:11px"></i>${label}`;
+  b.innerHTML = nkdLucide(icon, 12) + label;
   b.title = title;
   b.addEventListener("pointerdown", (e) => e.stopPropagation());
   b.onclick = (e) => {
@@ -23539,27 +23707,27 @@ function makeView(state, actions, modal) {
   const root = document.createElement("div");
   root.style.cssText = big ? `position:relative;display:flex;flex-direction:column;align-items:center;width:100%;box-sizing:border-box;padding-bottom:${BAR_SEAT}px;` : "display:flex;flex-direction:column;gap:6px;width:100%;";
   const bar = document.createElement("div");
-  bar.style.cssText = "display:flex;gap:4px;align-items:center;flex-wrap:nowrap;";
-  const mk = (icon, label, onClick, title = "") => big ? nkdIcon(icon.replace(/^pi-/, ""), title || label, onClick) : button(icon, label, onClick, title);
+  bar.style.cssText = "display:flex;gap:4px;align-items:center;flex-wrap:wrap;";
+  const mk = (icon, label, onClick, title = "") => big ? nkdIcon(icon, title || label, onClick) : button(icon, label, onClick, title);
   const paint = (b, on, shown = true) => {
     if (big) {
       b.classList.toggle("on", on);
       b.style.display = shown ? "" : "none";
     } else b.style.cssText = BTN + (shown ? "" : "display:none;") + (on ? ON : "");
   };
-  const imgBtn = mk("pi-image", "Image", () => {
+  const imgBtn = mk("image", "Image", () => {
     state.showMask = false;
     state.redraw();
   }, big ? "Show the image" : "");
-  const maskBtn = mk("pi-circle-fill", "Mask", () => {
+  const maskBtn = mk("circle-fill", "Mask", () => {
     state.showMask = true;
     state.redraw();
   }, big ? "Show the mask" : "");
   const status = document.createElement("span");
   if (big) status.className = "nkd-modal-status";
-  else status.style.cssText = "flex:1;font:11px sans-serif;color:rgba(255,255,255,0.45);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;";
+  else status.style.cssText = "flex:1 1 60px;min-width:0;font:11px sans-serif;color:var(--muted-foreground,rgba(255,255,255,0.45));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;";
   const objBtn = mk(
-    "pi-plus",
+    "plus",
     "Object",
     () => {
       state.current = state.nextGroup();
@@ -23567,13 +23735,13 @@ function makeView(state, actions, modal) {
     },
     "Start another object: the next points make their own mask"
   );
-  const liveBtn = mk("pi-bolt", "Live", () => {
+  const liveBtn = mk("zap", "Live", () => {
     state.live = !state.live;
     state.saveLive();
     if (state.live && state.objects().length) state.changed();
     else state.redraw();
   }, "Show the mask after every point. Off: only when the workflow runs");
-  const analyzeBtn = big ? nkdIcon("Analyze", "Find every object in the image", actions.analyze, true) : button("pi-refresh", "Analyze", actions.analyze, "Find every object in the image");
+  const analyzeBtn = big ? nkdIcon("Analyze", "Find every object in the image", actions.analyze, true) : button("refresh-cw", "Analyze", actions.analyze, "Find every object in the image");
   if (big) analyzeBtn.classList.add("run");
   const det = big ? actions.detail : void 0;
   const detailSep = nkdSep();
@@ -23628,9 +23796,9 @@ function makeView(state, actions, modal) {
       objBtn,
       liveBtn,
       analyzeBtn,
-      button("pi-times", "", () => state.clear(), "Clear the selection")
+      button("x", "", () => state.clear(), "Clear the selection")
     );
-    if (actions.expand) bar.append(button("pi-expand", "", actions.expand, "Open full screen"));
+    if (actions.expand) bar.append(button("expand", "", actions.expand, "Open full screen"));
   }
   const canvas = document.createElement("canvas");
   canvas.style.cssText = "width:100%;display:block;border-radius:6px;background:#111318;cursor:crosshair;outline:none;";
@@ -23979,7 +24147,8 @@ function setup$1(node) {
   const reseed = document.createElement("button");
   reseed.title = "Copy the upstream mask into the canvas, on top of what you painted (undoable)";
   reseed.textContent = "Reseed";
-  reseed.style.cssText = "background:#252830;color:#c8d0e0;border:1px solid #3a3d46;border-radius:4px;font:11px sans-serif;padding:2px 7px;cursor:pointer;flex:0 0 auto;height:22px;";
+  reseed.className = "nkd-pt-btn nkd-pt-txt";
+  reseed.style.cssText = "color:var(--foreground,#efefef);border:0;border-radius:6px;font:11px sans-serif;padding:0 7px;cursor:pointer;flex:0 0 auto;height:24px;";
   reseed.addEventListener("click", () => {
     var _a, _b, _c;
     const up = h.upstream();
@@ -26049,7 +26218,904 @@ console.log("[NKD Basic Tools] spline editors + color warp loaded (window.NKD_DE
   try {
     if (typeof document != "undefined") {
       var elementStyle = document.createElement("style");
-      elementStyle.appendChild(document.createTextNode('.nkd-pvar[data-v-22c05f75] {\n  position: relative;\n  display: flex;\n  flex-direction: column;\n  gap: 6px;\n  box-sizing: border-box;\n  padding: 2px;\n}\n.nkd-pvar-editor[data-v-22c05f75] {\n  height: 150px;\n  min-height: 90px;\n  overflow-y: auto;\n  background: #111318;\n  border: 1px solid #3a3d46;\n  border-radius: 4px;\n  padding: 6px 8px;\n  color: #c8d0e0;\n  font-size: 11.5px;\n  line-height: 1.55;\n  white-space: pre-wrap;\n  word-break: break-word;\n  outline: none;\n}\n.nkd-pvar.fill[data-v-22c05f75] {\n  flex: 1 1 auto;\n  min-height: 0;\n}\n.nkd-pvar.fill .nkd-pvar-editor[data-v-22c05f75] {\n  flex: 1 1 0;\n  height: auto;\n}\n.nkd-pvar-editor[data-v-22c05f75]:focus {\n  border-color: #4ab4ff;\n}\n.nkd-pvar-editor[data-v-22c05f75]:empty::before {\n  content: attr(data-placeholder);\n  color: rgba(255, 255, 255, 0.22);\n  pointer-events: none;\n}\n.nkd-pvar-bar[data-v-22c05f75] {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 4px;\n  flex: 0 0 auto;\n}\n.nkd-pvar-add[data-v-22c05f75] {\n  background: #252830;\n  border: 1px solid #3a3d46;\n  border-radius: 4px;\n  color: #c8d0e0;\n  font-size: 11px;\n  padding: 2px 8px;\n  cursor: pointer;\n}\n.nkd-pvar-add[data-v-22c05f75]:hover {\n  border-color: #4ab4ff;\n  color: #4ab4ff;\n}\n.nkd-pvar-add.connected[data-v-22c05f75] {\n  color: #4ab4ff;\n}\n.nkd-pvar-syntax[data-v-22c05f75] {\n  margin-left: auto;\n  max-width: 150px;\n  background: #252830;\n  border: 1px solid #3a3d46;\n  border-radius: 4px;\n  color: #c8d0e0;\n  font-size: 11px;\n  padding: 1px 4px;\n  cursor: pointer;\n  outline: none;\n}\n.nkd-pvar-syntax[data-v-22c05f75]:hover,\n.nkd-pvar-syntax[data-v-22c05f75]:focus {\n  border-color: #4ab4ff;\n}\n.nkd-pvar-lib-toggle.active[data-v-22c05f75],\n.nkd-pvar-lib-toggle[data-v-22c05f75]:hover {\n  border-color: #b48cff;\n  color: #d6c2ff;\n}\n/* The library is a list of cards from the shared editor kit (.nkd-ui-*, nkd_modal.ts): one\n   per saved variable, its name and actions in the head, its value underneath. */\n.nkd-pvar-lib[data-v-22c05f75] {\n  display: flex;\n  flex-direction: column;\n  gap: 8px;\n  flex: 1 1 auto;\n  min-width: 0;\n  overflow-y: auto;\n  padding: 8px;\n  box-sizing: border-box;\n  background: #1a1c22;\n}\n.nkd-pvar-lib-row[data-v-22c05f75] {\n  display: flex;\n  flex-direction: column;\n  gap: 8px;\n  flex: 0 0 auto;\n  padding: 10px 12px 12px;\n  background: #202229;\n  border-radius: 12px;\n}\n.nkd-pvar-lib-head[data-v-22c05f75] {\n  display: flex;\n  align-items: center;\n  gap: 4px;\n}\n.nkd-pvar-lib-at[data-v-22c05f75] {\n  color: #b48cff;\n  font-size: 13px;\n  font-weight: 600;\n}\n.nkd-pvar-lib-name[data-v-22c05f75],\n.nkd-pvar-lib-value[data-v-22c05f75] {\n  background: #17181d;\n  border: 1px solid transparent;\n  border-radius: 6px;\n  color: #dcdce0;\n  font-family: inherit;\n  outline: none;\n}\n.nkd-pvar-lib-name[data-v-22c05f75] {\n  flex: 1 1 auto;\n  min-width: 0;\n  height: 24px;\n  padding: 0 8px;\n  font-size: 13px;\n  font-weight: 600;\n  background: transparent;\n}\n.nkd-pvar-lib-name[data-v-22c05f75]:hover { background: #17181d;\n}\n.nkd-pvar-lib-value[data-v-22c05f75] {\n  resize: vertical;\n  min-height: 40px;\n  padding: 6px 8px;\n  font-size: 12px;\n  line-height: 1.45;\n}\n.nkd-pvar-lib-name[data-v-22c05f75]:focus,\n.nkd-pvar-lib-value[data-v-22c05f75]:focus {\n  border-color: #4ab4ff;\n  background: #17181d;\n}\n.nkd-pvar-lib-name.nkd-pvar-lib-bad[data-v-22c05f75] {\n  border-color: #ff5c5c;\n}\n.nkd-pvar-lib-empty[data-v-22c05f75] {\n  color: #6f7686;\n  font-size: 12px;\n  padding: 8px 4px;\n}\n.nkd-pvar-ac[data-v-22c05f75] {\n  position: absolute;\n  z-index: 100;\n  background: #1e2028;\n  border: 1px solid #3a3d46;\n  border-radius: 5px;\n  padding: 3px;\n  min-width: 120px;\n  max-height: 160px;\n  overflow-y: auto;\n  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);\n}\n.nkd-pvar-ac-item[data-v-22c05f75] {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n  padding: 4px 8px;\n  border-radius: 3px;\n  font-size: 11px;\n  color: #c8d0e0;\n  cursor: pointer;\n  white-space: nowrap;\n}\n.nkd-pvar-ac-item[data-v-22c05f75]:hover,\n.nkd-pvar-ac-item.active[data-v-22c05f75] {\n  background: rgba(74, 180, 255, 0.18);\n  color: #fff;\n}\n.nkd-pvar-ac-kind[data-v-22c05f75] {\n  width: 7px;\n  height: 7px;\n  border-radius: 2px;\n  flex: 0 0 auto;\n  background: #8fbcd8;\n}\n.nkd-pvar-k-video[data-v-22c05f75] { background: #b7a3d4;\n}\n.nkd-pvar-k-audio[data-v-22c05f75] { background: #9cc6a6;\n}\n.nkd-pvar-k-subject[data-v-22c05f75] { background: #d4ad85;\n}\n.nkd-pvar-k-object[data-v-22c05f75] { background: #d2c38e;\n}\n.nkd-pvar-k-dialogue[data-v-22c05f75],\n.nkd-pvar-k-tag[data-v-22c05f75] { background: #cf9db6;\n}\n.nkd-pvar-dot-off[data-v-22c05f75] {\n  background: transparent !important;\n  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.35);\n}\n\n::highlight(nkd-pv-picture) { color: #8fbcd8; background-color: rgba(143, 188, 216, 0.18);\n}\n::highlight(nkd-pv-video) { color: #b7a3d4; background-color: rgba(183, 163, 212, 0.18);\n}\n::highlight(nkd-pv-audio) { color: #9cc6a6; background-color: rgba(156, 198, 166, 0.18);\n}\n::highlight(nkd-pv-subject) { color: #d4ad85; background-color: rgba(212, 173, 133, 0.18);\n}\n::highlight(nkd-pv-object) { color: #d2c38e; background-color: rgba(210, 195, 142, 0.18);\n}\n::highlight(nkd-pv-dialogue) { color: #cf9db6; background-color: rgba(207, 157, 182, 0.18);\n}\n::highlight(nkd-pv-tag) { color: #cf9db6; background-color: rgba(207, 157, 182, 0.18);\n}\n::highlight(nkd-pv-section) { color: #d9dee8; background-color: rgba(200, 208, 224, 0.14);\n}\n::highlight(nkd-pv-warn) { color: #d2c38e; background-color: rgba(210, 195, 142, 0.18); text-decoration: underline wavy #d2c38e;\n}\n::highlight(nkd-pv-bad) { color: #d68b8b; background-color: rgba(214, 139, 139, 0.18); text-decoration: underline wavy #d68b8b;\n}\n.nkd-pvar-chip {\n  display: inline-flex;\n  align-items: baseline;\n  gap: 5px;\n  background: rgba(74, 180, 255, 0.14);\n  border: 1px solid rgba(74, 180, 255, 0.75);\n  color: #bfe3ff;\n  border-radius: 999px;\n  padding: 0 9px 0 7px;\n  margin: 0 2px;\n  font-size: 10px;\n  font-weight: 600;\n  letter-spacing: 0.2px;\n  line-height: 15px;\n  vertical-align: baseline;\n  user-select: none;\n  cursor: grab;\n  white-space: nowrap;\n}\n.nkd-pvar-chip:active {\n  cursor: grabbing;\n}\n.nkd-pvar-chip::selection,\n.nkd-pvar-chip *::selection {\n  background: transparent;\n}\n.nkd-pvar-dot {\n  align-self: center;\n  width: 6px;\n  height: 6px;\n  border-radius: 50%;\n  background: #4ab4ff;\n  flex: 0 0 auto;\n}\n.nkd-pvar-chip-saved {\n  border-color: rgba(180, 140, 255, 0.8);\n  color: #e0d2ff;\n  background: rgba(180, 140, 255, 0.14);\n}\n.nkd-pvar-chip-saved .nkd-pvar-dot {\n  background: #b48cff;\n}\n.nkd-pvar-chip-off {\n  border-style: dashed;\n  border-color: rgba(255, 255, 255, 0.32);\n  color: rgba(255, 255, 255, 0.5);\n  background: rgba(255, 255, 255, 0.05);\n}\n.nkd-pvar-chip-off .nkd-pvar-dot {\n  background: transparent;\n  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.35);\n}\n.nkd-pvar-chip-rand {\n  border-color: rgba(255, 209, 102, 0.85);\n  color: #ffe3a8;\n  background: rgba(255, 209, 102, 0.12);\n}\n.nkd-pvar-chip-rand::after {\n  content: "🎲";\n  font-size: 10px;\n  line-height: 1;\n}\n.nkd-pvar-chip-rand .nkd-pvar-dot {\n  background: #ffd166;\n}\n.nkd-pvar-chip-rand.nkd-pvar-chip-off .nkd-pvar-dot {\n  background: transparent;\n  box-shadow: inset 0 0 0 1.5px rgba(255, 209, 102, 0.5);\n}\n.nkd-pvar-chip-cycle {\n  border-color: rgba(102, 224, 170, 0.85);\n  color: #b6f2d8;\n  background: rgba(102, 224, 170, 0.12);\n}\n.nkd-pvar-chip-cycle::after {\n  content: "🔁";\n  font-size: 10px;\n  line-height: 1;\n}\n.nkd-pvar-chip-cycle .nkd-pvar-dot {\n  background: #66e0aa;\n}\n.nkd-pvar-chip-cycle.nkd-pvar-chip-off .nkd-pvar-dot {\n  background: transparent;\n  box-shadow: inset 0 0 0 1.5px rgba(102, 224, 170, 0.5);\n}\n\n.nkd-root[data-v-3d741d05] {\n  display: flex;\n  flex-direction: column;\n  width: 100%;\n  box-sizing: border-box;\n  background: var(--comfy-menu-bg, #1a1c22);\n  border: 1px solid var(--border-color, #2a2d36);\n  border-radius: 6px;\n  overflow: hidden;\n  font: 11px Inter, sans-serif;\n}\n.nkd-root[data-v-3d741d05], .nkd-root[data-v-3d741d05] *, .nkd-root[data-v-3d741d05] *::before, .nkd-root[data-v-3d741d05] *::after {\n  box-sizing: border-box;\n}\n.nkd-canvas[data-v-3d741d05] {\n  width: 100%;\n  aspect-ratio: 380 / 64;\n  height: auto;\n  display: block;\n  cursor: crosshair;\n  flex: 0 0 auto;\n}\n.nkd-color-input[data-v-3d741d05] {\n  position: absolute;\n  width: 1px;\n  height: 1px;\n  opacity: 0;\n  pointer-events: none;\n}\n.nkd-bar[data-v-3d741d05] {\n  flex: 0 0 auto;\n  background: var(--comfy-menu-bg, #1a1c22);\n  border-top: 1px solid var(--border-color, #2a2d36);\n}\n.nkd-row[data-v-3d741d05] {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n}\n.nkd-row--controls[data-v-3d741d05] { padding: 5px 8px 3px;\n}\n.nkd-row--presets[data-v-3d741d05]  { padding: 3px 8px 5px; border-top: 1px solid var(--border-color, rgba(255,255,255,0.06));\n}\n.nkd-spacer[data-v-3d741d05] { flex: 1 1 auto;\n}\n.nkd-hint[data-v-3d741d05] {\n  font-size: 9.5px;\n  color: rgba(255,255,255,0.32);\n  opacity: 0.7;\n  white-space: nowrap;\n  overflow: hidden;\n  text-overflow: ellipsis;\n}\n.nkd-label[data-v-3d741d05] {\n  font-size: 10px;\n  color: var(--descrip-text, rgba(255,255,255,0.45));\n  white-space: nowrap;\n}\n.nkd-select--preset[data-v-3d741d05] { flex: 1 1 auto; min-width: 0; max-width: 240px;\n}\n.nkd-select--interp[data-v-3d741d05] { flex: 0 0 auto; padding: 2px 4px; font-size: 10px;\n}\n.nkd-btn[data-v-3d741d05], .nkd-select[data-v-3d741d05] {\n  background: var(--comfy-input-bg, #252830);\n  border: 1px solid var(--border-color, #3a3d46);\n  color: var(--input-text, rgba(255,255,255,0.65));\n  border-radius: 5px;\n  padding: 2px 8px;\n  font-size: 11px;\n  transition: border-color 0.12s, color 0.12s, background 0.12s;\n  cursor: pointer;\n}\n.nkd-btn[data-v-3d741d05]:hover, .nkd-select[data-v-3d741d05]:hover, .nkd-select[data-v-3d741d05]:focus {\n  border-color: #4ab4ff;\n  color: rgba(255,255,255,0.95);\n}\n.nkd-btn[data-v-3d741d05]:disabled {\n  opacity: 0.35;\n  cursor: not-allowed;\n}\n\n.nkd-root[data-v-f11c2d3f] {\r\n  display: flex;\r\n  flex-direction: column;\r\n  width: 100%;\r\n  box-sizing: border-box;\r\n  background: var(--comfy-menu-bg, #1a1c22);\r\n  border: 1px solid var(--border-color, #2a2d36);\r\n  border-radius: 6px;\r\n  overflow: hidden;\r\n  font: 11px Inter, sans-serif;\n}\n.nkd-root[data-v-f11c2d3f], .nkd-root[data-v-f11c2d3f] *, .nkd-root[data-v-f11c2d3f] *::before, .nkd-root[data-v-f11c2d3f] *::after {\r\n  box-sizing: border-box;\n}\n.nkd-canvas[data-v-f11c2d3f] {\r\n  width: 100%;\r\n  aspect-ratio: 320 / 210;\r\n  height: auto;\r\n  display: block;\r\n  cursor: default;\r\n  flex: 0 0 auto;\n}\n.nkd-bar[data-v-f11c2d3f] {\r\n  flex: 0 0 auto;\r\n  background: var(--comfy-menu-bg, #1a1c22);\r\n  border-top: 1px solid var(--border-color, #2a2d36);\n}\n.nkd-row[data-v-f11c2d3f] {\r\n  display: flex;\r\n  align-items: center;\r\n  gap: 6px;\n}\n.nkd-row--controls[data-v-f11c2d3f] { padding: 5px 8px;\n}\n.nkd-spacer[data-v-f11c2d3f] { flex: 1 1 auto;\n}\n.nkd-hint[data-v-f11c2d3f] {\r\n  font-size: 9.5px;\r\n  color: rgba(255,255,255,0.32);\r\n  opacity: 0.7;\r\n  white-space: nowrap;\n}\n.nkd-btn[data-v-f11c2d3f] {\r\n  background: var(--comfy-input-bg, #252830);\r\n  border: 1px solid var(--border-color, #3a3d46);\r\n  color: var(--input-text, rgba(255,255,255,0.65));\r\n  border-radius: 5px;\r\n  padding: 2px 8px;\r\n  font-size: 11px;\r\n  cursor: pointer;\r\n  transition: border-color 0.12s, color 0.12s, background 0.12s;\n}\n.nkd-btn[data-v-f11c2d3f]:hover {\r\n  border-color: #4ab4ff;\r\n  color: rgba(255,255,255,0.95);\n}\r\n\n.nkd-root[data-v-be72e354] {\r\n  display: flex;\r\n  flex-direction: column;\r\n  width: 100%;\r\n  box-sizing: border-box;\r\n  background: var(--comfy-menu-bg, #1a1c22);\r\n  border: 1px solid var(--border-color, #2a2d36);\r\n  border-radius: 6px;\r\n  overflow: hidden;\r\n  font: 11px Inter, sans-serif;\n}\n.nkd-root[data-v-be72e354], .nkd-root[data-v-be72e354] *, .nkd-root[data-v-be72e354] *::before, .nkd-root[data-v-be72e354] *::after {\r\n  box-sizing: border-box;\n}\n.nkd-canvas[data-v-be72e354] {\r\n  width: 100%;\r\n  height: auto;\r\n  display: block;\r\n  flex: 0 0 auto;\n}\n.nkd-bar[data-v-be72e354] {\r\n  flex: 0 0 auto;\r\n  background: var(--comfy-menu-bg, #1a1c22);\r\n  border-top: 1px solid var(--border-color, #2a2d36);\n}\n.nkd-row[data-v-be72e354] {\r\n  display: flex;\r\n  align-items: center;\r\n  gap: 6px;\n}\n.nkd-row--controls[data-v-be72e354] { padding: 5px 8px;\n}\n.nkd-hint[data-v-be72e354] {\r\n  font-size: 9.5px;\r\n  color: rgba(255,255,255,0.32);\r\n  opacity: 0.7;\r\n  white-space: nowrap;\n}\n.nkd-hint--warn[data-v-be72e354] { color: #ffb43c; opacity: 1;\n}\r\n\n.nkd-root[data-v-773b27a5] {\n  display: flex;\n  flex-direction: column;\n  width: 100%;\n  box-sizing: border-box;\n  background: var(--comfy-menu-bg, #1a1c22);\n  border: 1px solid var(--border-color, #2a2d36);\n  border-radius: 6px;\n  overflow: hidden;\n  font: 11px Inter, sans-serif;\n}\n.nkd-root[data-v-773b27a5], .nkd-root[data-v-773b27a5] *, .nkd-root[data-v-773b27a5] *::before, .nkd-root[data-v-773b27a5] *::after { box-sizing: border-box;\n}\n.nkd-canvas[data-v-773b27a5] { width: 100%; height: auto; display: block; flex: 0 0 auto;\n}\n.nkd-bar[data-v-773b27a5] {\n  flex: 0 0 auto;\n  background: var(--comfy-menu-bg, #1a1c22);\n  border-top: 1px solid var(--border-color, #2a2d36);\n}\n.nkd-row[data-v-773b27a5] { display: flex; align-items: center; gap: 6px;\n}\n.nkd-row--controls[data-v-773b27a5] { padding: 5px 8px;\n}\n.nkd-hint[data-v-773b27a5] { font-size: 9.5px; color: rgba(255,255,255,0.32); opacity: 0.7; white-space: nowrap;\n}\n\n.nkd-root[data-v-cf839f24] {\r\n  display: flex;\r\n  flex-direction: column;\r\n  width: 100%;\r\n  box-sizing: border-box;\r\n  background: var(--comfy-menu-bg, #1a1c22);\r\n  border: 1px solid var(--border-color, #2a2d36);\r\n  border-radius: 6px;\r\n  overflow: hidden;\r\n  font: 11px Inter, sans-serif;\n}\n.nkd-root[data-v-cf839f24], .nkd-root[data-v-cf839f24] *, .nkd-root[data-v-cf839f24] *::before, .nkd-root[data-v-cf839f24] *::after { box-sizing: border-box;\n}\n.nkd-canvas[data-v-cf839f24] { width: 100%; height: auto; display: block; flex: 0 0 auto;\n}\n.nkd-canvas--pan[data-v-cf839f24] { cursor: grab;\n}\n.nkd-canvas--pan[data-v-cf839f24]:active { cursor: grabbing;\n}\n.nkd-spacer[data-v-cf839f24] { flex: 1 1 auto;\n}\n.nkd-btn[data-v-cf839f24] {\r\n  background: var(--comfy-input-bg, #252830);\r\n  border: 1px solid var(--border-color, #3a3d46);\r\n  color: var(--input-text, rgba(255,255,255,0.65));\r\n  border-radius: 5px;\r\n  padding: 1px 7px;\r\n  font-size: 10px;\r\n  cursor: pointer;\r\n  transition: border-color 0.12s, color 0.12s;\n}\n.nkd-btn[data-v-cf839f24]:hover { border-color: #4ab4ff; color: rgba(255,255,255,0.95);\n}\n.nkd-bar[data-v-cf839f24] { flex: 0 0 auto; background: var(--comfy-menu-bg, #1a1c22); border-top: 1px solid var(--border-color, #2a2d36);\n}\n.nkd-row[data-v-cf839f24] { display: flex; align-items: center; gap: 6px;\n}\n.nkd-row--controls[data-v-cf839f24] { padding: 5px 8px;\n}\n.nkd-hint[data-v-cf839f24] { font-size: 9.5px; color: rgba(255,255,255,0.32); opacity: 0.7; white-space: nowrap;\n}\n.nkd-label[data-v-cf839f24] { font-size: 9.5px; color: rgba(255,255,255,0.45); white-space: nowrap;\n}\n.nkd-slider[data-v-cf839f24] {\r\n  flex: 1 1 auto;\r\n  min-width: 40px;\r\n  height: 3px;\r\n  accent-color: #4ab4ff;\r\n  cursor: ew-resize;\n}\r\n\n.nkd-root[data-v-516464c4] {\r\n  display: flex;\r\n  flex-direction: column;\r\n  width: 100%;\r\n  box-sizing: border-box;\r\n  background: var(--comfy-menu-bg, #1a1c22);\r\n  border: 1px solid var(--border-color, #2a2d36);\r\n  border-radius: 6px;\r\n  overflow: hidden;\r\n  font: 11px Inter, sans-serif;\n}\n.nkd-root[data-v-516464c4], .nkd-root[data-v-516464c4] *, .nkd-root[data-v-516464c4] *::before, .nkd-root[data-v-516464c4] *::after {\r\n  box-sizing: border-box;\n}\n.nkd-preview[data-v-516464c4] {\r\n  width: 100%;\r\n  height: auto;\r\n  display: block;\r\n  flex: 0 0 auto;\r\n  border-bottom: 1px solid var(--border-color, #2a2d36);\n}\n.nkd-canvas[data-v-516464c4] {\r\n  width: 100%;\r\n  aspect-ratio: 320 / 240;\r\n  height: auto;\r\n  display: block;\r\n  flex: 0 0 auto;\r\n  touch-action: none;\n}\n.nkd-bar[data-v-516464c4] {\r\n  flex: 0 0 auto;\r\n  background: var(--comfy-menu-bg, #1a1c22);\r\n  border-top: 1px solid var(--border-color, #2a2d36);\n}\n.nkd-row[data-v-516464c4] {\r\n  display: flex;\r\n  align-items: center;\r\n  gap: 6px;\n}\n.nkd-row--controls[data-v-516464c4] { padding: 5px 8px 3px;\n}\n.nkd-row--hint[data-v-516464c4] { padding: 3px 8px 5px; border-top: 1px solid var(--border-color, rgba(255,255,255,0.06));\n}\n.nkd-spacer[data-v-516464c4] { flex: 1 1 auto;\n}\n.nkd-hint[data-v-516464c4] {\r\n  font-size: 9.5px;\r\n  color: rgba(255,255,255,0.32);\r\n  opacity: 0.7;\r\n  white-space: nowrap;\r\n  overflow: hidden;\r\n  text-overflow: ellipsis;\n}\n.nkd-hint--warn[data-v-516464c4] { color: #ffb43c; opacity: 1;\n}\n.nkd-info[data-v-516464c4] {\r\n  font: 10px monospace;\r\n  font-variant-numeric: tabular-nums;\r\n  color: rgba(180,210,255,0.65);\r\n  white-space: nowrap;\n}\n.nkd-btn[data-v-516464c4] {\r\n  background: var(--comfy-input-bg, #252830);\r\n  border: 1px solid var(--border-color, #3a3d46);\r\n  color: var(--input-text, rgba(255,255,255,0.65));\r\n  border-radius: 5px;\r\n  padding: 2px 8px;\r\n  font-size: 11px;\r\n  transition: border-color 0.12s, color 0.12s, background 0.12s;\r\n  cursor: pointer;\n}\n.nkd-btn[data-v-516464c4]:hover {\r\n  border-color: #4ab4ff;\r\n  color: rgba(255,255,255,0.95);\n}\n.nkd-btn--ch[data-v-516464c4] { padding: 2px 6px; font-size: 10px; min-width: 30px;\n}\r\n\n.nkd-root[data-v-753186ea] {\n  display: flex;\n  flex-direction: column;\n  width: 100%;\n  box-sizing: border-box;\n  background: var(--comfy-menu-bg, #1a1c22);\n  border: 1px solid var(--border-color, #2a2d36);\n  border-radius: 6px;\n  overflow: hidden;\n  font: 11px Inter, sans-serif;\n}\n.nkd-root[data-v-753186ea], .nkd-root[data-v-753186ea] *, .nkd-root[data-v-753186ea] *::before, .nkd-root[data-v-753186ea] *::after { box-sizing: border-box;\n}\n.nkd-canvas[data-v-753186ea] {\n  width: 100%;\n  aspect-ratio: 400 / 160;\n  height: auto;\n  display: block;\n  flex: 0 0 auto;\n  touch-action: none;\n}\n.nkd-bar[data-v-753186ea] {\n  flex: 0 0 auto;\n  background: var(--comfy-menu-bg, #1a1c22);\n  border-top: 1px solid var(--border-color, #2a2d36);\n}\n.nkd-row[data-v-753186ea] { display: flex; align-items: center; gap: 6px; padding: 4px 8px; min-height: 26px;\n}\n.nkd-spacer[data-v-753186ea] { flex: 1 1 auto;\n}\n.nkd-hint[data-v-753186ea] {\n  font-size: 9.5px;\n  color: rgba(255,255,255,0.32);\n  opacity: 0.7;\n  white-space: nowrap;\n  overflow: hidden;\n  text-overflow: ellipsis;\n}\n.nkd-info[data-v-753186ea] {\n  font: 10px monospace;\n  font-variant-numeric: tabular-nums;\n  color: rgba(180,210,255,0.65);\n  white-space: nowrap;\n}\n.nkd-btn[data-v-753186ea] {\n  background: var(--comfy-input-bg, #252830);\n  border: 1px solid var(--border-color, #3a3d46);\n  color: var(--input-text, rgba(255,255,255,0.65));\n  border-radius: 5px;\n  padding: 2px 8px;\n  font-size: 11px;\n  transition: border-color 0.12s, color 0.12s, background 0.12s;\n  cursor: pointer;\n}\n.nkd-btn[data-v-753186ea]:hover { border-color: #4ab4ff; color: rgba(255,255,255,0.95);\n}\n.nkd-btn.on[data-v-753186ea] { border-color: #4ab4ff; color: #4ab4ff;\n}'));
+      elementStyle.appendChild(document.createTextNode(`/* Same look as Sigmas Curve: theme colours, borderless controls with a soft fill. Colour stays
+   only where it names something: the kind of chip, the syntax highlight. */
+.nkd-pvar[data-v-ceaa9baa] {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-sizing: border-box;
+  padding: 2px;
+  color: var(--foreground);
+}
+.nkd-pvar-editor[data-v-ceaa9baa] {
+  height: 150px;
+  min-height: 90px;
+  overflow-y: auto;
+  background: var(--input);
+  border-radius: 8px;
+  padding: 6px 8px;
+  color: var(--foreground);
+  font-size: 12px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+  outline: none;
+}
+.nkd-pvar.fill[data-v-ceaa9baa] {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.nkd-pvar.fill .nkd-pvar-editor[data-v-ceaa9baa] {
+  flex: 1 1 0;
+  height: auto;
+}
+.nkd-pvar-editor[data-v-ceaa9baa]:focus { box-shadow: inset 0 0 0 1px var(--ring);
+}
+.nkd-pvar-editor[data-v-ceaa9baa]:empty::before {
+  content: attr(data-placeholder);
+  color: var(--muted-foreground);
+  pointer-events: none;
+}
+.nkd-pvar-bar[data-v-ceaa9baa] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+}
+.nkd-pvar-add[data-v-ceaa9baa],
+.nkd-pvar-syntax[data-v-ceaa9baa] {
+  border: 0;
+  border-radius: 6px;
+  padding: 3px 8px;
+  background: color-mix(in srgb, var(--foreground) 7%, transparent);
+  color: var(--foreground);
+  font-size: 11px;
+  cursor: pointer;
+  outline: none;
+}
+.nkd-pvar-add[data-v-ceaa9baa]:hover,
+.nkd-pvar-syntax[data-v-ceaa9baa]:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent);
+}
+.nkd-pvar-add[data-v-ceaa9baa]:not(.connected):not(.nkd-pvar-lib-toggle) { color: var(--muted-foreground);
+}
+.nkd-pvar-syntax[data-v-ceaa9baa] { margin-left: auto; max-width: 150px;
+}
+.nkd-pvar-syntax option[data-v-ceaa9baa] { background: var(--background); color: var(--foreground);
+}
+.nkd-pvar-lib-toggle.active[data-v-ceaa9baa] { background: color-mix(in srgb, var(--foreground) 16%, transparent);
+}
+/* The library is a list of cards from the shared editor kit (.nkd-ui-*, nkd_modal.ts): one
+   per saved variable, its name and actions in the head, its value underneath. */
+.nkd-pvar-lib[data-v-ceaa9baa] {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-y: auto;
+  padding: 8px;
+  box-sizing: border-box;
+  background: var(--card);
+}
+.nkd-pvar-lib-row[data-v-ceaa9baa] {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 0 0 auto;
+  padding: 10px 12px 12px;
+  background: color-mix(in srgb, var(--foreground) 4%, var(--card));
+  border-radius: 12px;
+}
+.nkd-pvar-lib-head[data-v-ceaa9baa] {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.nkd-pvar-lib-at[data-v-ceaa9baa] {
+  color: color-mix(in srgb, #b48cff 60%, var(--foreground));
+  font-size: 13px;
+  font-weight: 600;
+}
+.nkd-pvar-lib-name[data-v-ceaa9baa],
+.nkd-pvar-lib-value[data-v-ceaa9baa] {
+  background: var(--input);
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: var(--foreground);
+  font-family: inherit;
+  outline: none;
+}
+.nkd-pvar-lib-name[data-v-ceaa9baa] {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 24px;
+  padding: 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  background: transparent;
+}
+.nkd-pvar-lib-name[data-v-ceaa9baa]:hover { background: var(--input);
+}
+.nkd-pvar-lib-value[data-v-ceaa9baa] {
+  resize: vertical;
+  min-height: 40px;
+  padding: 6px 8px;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.nkd-pvar-lib-name[data-v-ceaa9baa]:focus,
+.nkd-pvar-lib-value[data-v-ceaa9baa]:focus {
+  border-color: var(--ring);
+  background: var(--input);
+}
+.nkd-pvar-lib-name.nkd-pvar-lib-bad[data-v-ceaa9baa] { border-color: var(--destructive);
+}
+.nkd-pvar-lib-empty[data-v-ceaa9baa] {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  padding: 8px 4px;
+}
+.nkd-pvar-ac[data-v-ceaa9baa] {
+  position: absolute;
+  z-index: 100;
+  background: var(--popover, var(--background));
+  border-radius: 8px;
+  padding: 3px;
+  min-width: 120px;
+  max-height: 160px;
+  overflow-y: auto;
+  box-shadow: var(--shadow-lg);
+}
+.nkd-pvar-ac-item[data-v-ceaa9baa] {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 5px;
+  font-size: 11px;
+  color: var(--foreground);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.nkd-pvar-ac-item[data-v-ceaa9baa]:hover,
+.nkd-pvar-ac-item.active[data-v-ceaa9baa] { background: color-mix(in srgb, var(--foreground) 12%, transparent);
+}
+.nkd-pvar-ac-kind[data-v-ceaa9baa] {
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  flex: 0 0 auto;
+  background: #8fbcd8;
+}
+.nkd-pvar-k-video[data-v-ceaa9baa] { background: #b7a3d4;
+}
+.nkd-pvar-k-audio[data-v-ceaa9baa] { background: #9cc6a6;
+}
+.nkd-pvar-k-subject[data-v-ceaa9baa] { background: #d4ad85;
+}
+.nkd-pvar-k-object[data-v-ceaa9baa] { background: #d2c38e;
+}
+.nkd-pvar-k-dialogue[data-v-ceaa9baa],
+.nkd-pvar-k-tag[data-v-ceaa9baa] { background: #cf9db6;
+}
+.nkd-pvar-dot-off[data-v-ceaa9baa] {
+  background: transparent !important;
+  box-shadow: inset 0 0 0 1.5px var(--muted-foreground);
+}
+
+::highlight(nkd-pv-picture) { color: color-mix(in srgb, #8fbcd8 60%, var(--foreground)); background-color: rgba(143, 188, 216, 0.18);
+}
+::highlight(nkd-pv-video) { color: color-mix(in srgb, #b7a3d4 60%, var(--foreground)); background-color: rgba(183, 163, 212, 0.18);
+}
+::highlight(nkd-pv-audio) { color: color-mix(in srgb, #9cc6a6 60%, var(--foreground)); background-color: rgba(156, 198, 166, 0.18);
+}
+::highlight(nkd-pv-subject) { color: color-mix(in srgb, #d4ad85 60%, var(--foreground)); background-color: rgba(212, 173, 133, 0.18);
+}
+::highlight(nkd-pv-object) { color: color-mix(in srgb, #d2c38e 60%, var(--foreground)); background-color: rgba(210, 195, 142, 0.18);
+}
+::highlight(nkd-pv-dialogue) { color: color-mix(in srgb, #cf9db6 60%, var(--foreground)); background-color: rgba(207, 157, 182, 0.18);
+}
+::highlight(nkd-pv-tag) { color: color-mix(in srgb, #cf9db6 60%, var(--foreground)); background-color: rgba(207, 157, 182, 0.18);
+}
+::highlight(nkd-pv-section) { color: var(--foreground); background-color: color-mix(in srgb, var(--foreground) 12%, transparent);
+}
+::highlight(nkd-pv-warn) { color: color-mix(in srgb, var(--warning) 70%, var(--foreground)); background-color: color-mix(in srgb, var(--warning) 18%, transparent); text-decoration: underline wavy var(--warning);
+}
+::highlight(nkd-pv-bad) { color: color-mix(in srgb, var(--destructive) 70%, var(--foreground)); background-color: color-mix(in srgb, var(--destructive) 18%, transparent); text-decoration: underline wavy var(--destructive);
+}
+.nkd-pvar-chip {
+  --pv-hue: var(--foreground);
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  background: color-mix(in srgb, var(--pv-hue) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--pv-hue) 55%, transparent);
+  color: color-mix(in srgb, var(--pv-hue) 45%, var(--foreground));
+  border-radius: 999px;
+  padding: 0 9px 0 7px;
+  margin: 0 2px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  line-height: 15px;
+  vertical-align: baseline;
+  user-select: none;
+  cursor: grab;
+  white-space: nowrap;
+}
+.nkd-pvar-chip:active {
+  cursor: grabbing;
+}
+.nkd-pvar-chip::selection,
+.nkd-pvar-chip *::selection {
+  background: transparent;
+}
+.nkd-pvar-dot {
+  align-self: center;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--pv-hue, var(--foreground));
+  flex: 0 0 auto;
+}
+.nkd-pvar-chip-saved { --pv-hue: #b48cff;
+}
+.nkd-pvar-chip-rand { --pv-hue: #e0a83a;
+}
+.nkd-pvar-chip-cycle { --pv-hue: #3fbf88;
+}
+.nkd-pvar-chip-off {
+  --pv-hue: var(--muted-foreground);
+  border-style: dashed;
+  color: var(--muted-foreground);
+}
+.nkd-pvar-chip-off .nkd-pvar-dot {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--muted-foreground);
+}
+.nkd-pvar-chip-rand::after {
+  content: "🎲";
+  font-size: 10px;
+  line-height: 1;
+}
+.nkd-pvar-chip-cycle::after {
+  content: "🔁";
+  font-size: 10px;
+  line-height: 1;
+}
+/* The shared look of the node widgets, after Sigmas Curve: no frame, theme colours,
+   borderless controls with a soft fill, a neutral "on" state. Each widget pulls it in with
+   \\3c style scoped src="./nkdWidget.css">, so it never reaches another pack's .nkd-* classes. */
+.nkd-root[data-v-0627425c] {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  background: var(--background);
+  border-radius: 8px;
+  overflow: hidden;
+  font: 11px var(--font-family, Inter, sans-serif);
+  color: var(--foreground);
+  user-select: none;
+}
+.nkd-root[data-v-0627425c], .nkd-root[data-v-0627425c] *, .nkd-root[data-v-0627425c] *::before, .nkd-root[data-v-0627425c] *::after { box-sizing: border-box;
+}
+.nkd-bar[data-v-0627425c] { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; flex: 0 0 auto;
+}
+.nkd-row[data-v-0627425c] { display: flex; align-items: center; gap: 6px; min-height: 24px; min-width: 0;
+}
+.nkd-spacer[data-v-0627425c] { flex: 1 1 auto;
+}
+.nkd-hint[data-v-0627425c] { color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+}
+.nkd-hint--warn[data-v-0627425c] { color: var(--warning);
+}
+.nkd-label[data-v-0627425c] { color: var(--muted-foreground); white-space: nowrap;
+}
+.nkd-info[data-v-0627425c] { font: 10px monospace; font-variant-numeric: tabular-nums; color: var(--muted-foreground); white-space: nowrap;
+}
+.nkd-btn[data-v-0627425c], .nkd-select[data-v-0627425c] {
+  border: 0;
+  border-radius: 6px;
+  padding: 3px 8px;
+  background: color-mix(in srgb, var(--foreground) 7%, transparent);
+  color: var(--foreground);
+  font: inherit;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  outline: none;
+}
+.nkd-btn[data-v-0627425c]:hover:not(:disabled), .nkd-select[data-v-0627425c]:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent);
+}
+.nkd-btn.on[data-v-0627425c] { background: color-mix(in srgb, var(--foreground) 16%, transparent);
+}
+.nkd-btn[data-v-0627425c]:disabled { opacity: 0.35; cursor: not-allowed;
+}
+.nkd-select option[data-v-0627425c] { background: var(--background); color: var(--foreground);
+}
+.nkd-ib[data-v-0627425c] { width: 24px; height: 24px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; flex-shrink: 0;
+}
+.nkd-ib[data-v-0627425c]:hover:not(:disabled) { background: color-mix(in srgb, var(--foreground) 8%, transparent);
+}
+.nkd-ib.on[data-v-0627425c] { background: color-mix(in srgb, var(--foreground) 14%, transparent);
+}
+.nkd-ib svg[data-v-0627425c] { width: 14px; height: 14px; display: block;
+}
+.nkd-seg[data-v-0627425c] { display: flex; padding: 2px; border-radius: 7px; background: color-mix(in srgb, var(--foreground) 7%, transparent); flex-shrink: 0;
+}
+.nkd-seg button[data-v-0627425c] { border: 0; background: transparent; color: var(--muted-foreground); padding: 2px 9px; border-radius: 5px; font: inherit; cursor: pointer;
+}
+.nkd-seg button[data-v-0627425c]:hover { color: var(--foreground);
+}
+.nkd-seg button.on[data-v-0627425c] { background: color-mix(in srgb, var(--foreground) 16%, transparent); color: var(--foreground);
+}
+
+/* Slider: set --nkd-fill (0–100%) for the filled part of the track. */
+.nkd-slider[data-v-0627425c] { height: 14px; margin: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none;
+}
+.nkd-slider[data-v-0627425c]::-webkit-slider-runnable-track {
+  height: 5px; border-radius: 3px;
+  background: linear-gradient(to right, var(--foreground) 0 var(--nkd-fill, 0%),
+    color-mix(in srgb, var(--foreground) 16%, transparent) var(--nkd-fill, 0%) 100%);
+}
+.nkd-slider[data-v-0627425c]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; margin-top: -4px; width: 13px; height: 13px;
+  border-radius: 50%; background: var(--foreground); border: 1px solid var(--border); box-shadow: var(--shadow-sm);
+}
+.nkd-slider[data-v-0627425c]::-moz-range-track { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--foreground) 16%, transparent);
+}
+.nkd-slider[data-v-0627425c]::-moz-range-progress { height: 5px; border-radius: 3px; background: var(--foreground);
+}
+.nkd-slider[data-v-0627425c]::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: var(--foreground); border: 1px solid var(--border);
+}
+
+.nkd-canvas[data-v-0627425c] { width: 100%; aspect-ratio: 380 / 64; height: auto; display: block; cursor: crosshair; flex: 0 0 auto;
+}
+.nkd-color-input[data-v-0627425c] { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none;
+}
+.nkd-select--preset[data-v-0627425c] { flex: 1 1 auto; min-width: 0; max-width: 240px;
+}
+/* The shared look of the node widgets, after Sigmas Curve: no frame, theme colours,
+   borderless controls with a soft fill, a neutral "on" state. Each widget pulls it in with
+   \\3c style scoped src="./nkdWidget.css">, so it never reaches another pack's .nkd-* classes. */
+.nkd-root[data-v-50437f64] {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  background: var(--background);
+  border-radius: 8px;
+  overflow: hidden;
+  font: 11px var(--font-family, Inter, sans-serif);
+  color: var(--foreground);
+  user-select: none;
+}
+.nkd-root[data-v-50437f64], .nkd-root[data-v-50437f64] *, .nkd-root[data-v-50437f64] *::before, .nkd-root[data-v-50437f64] *::after { box-sizing: border-box;
+}
+.nkd-bar[data-v-50437f64] { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; flex: 0 0 auto;
+}
+.nkd-row[data-v-50437f64] { display: flex; align-items: center; gap: 6px; min-height: 24px; min-width: 0;
+}
+.nkd-spacer[data-v-50437f64] { flex: 1 1 auto;
+}
+.nkd-hint[data-v-50437f64] { color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+}
+.nkd-hint--warn[data-v-50437f64] { color: var(--warning);
+}
+.nkd-label[data-v-50437f64] { color: var(--muted-foreground); white-space: nowrap;
+}
+.nkd-info[data-v-50437f64] { font: 10px monospace; font-variant-numeric: tabular-nums; color: var(--muted-foreground); white-space: nowrap;
+}
+.nkd-btn[data-v-50437f64], .nkd-select[data-v-50437f64] {
+  border: 0;
+  border-radius: 6px;
+  padding: 3px 8px;
+  background: color-mix(in srgb, var(--foreground) 7%, transparent);
+  color: var(--foreground);
+  font: inherit;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  outline: none;
+}
+.nkd-btn[data-v-50437f64]:hover:not(:disabled), .nkd-select[data-v-50437f64]:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent);
+}
+.nkd-btn.on[data-v-50437f64] { background: color-mix(in srgb, var(--foreground) 16%, transparent);
+}
+.nkd-btn[data-v-50437f64]:disabled { opacity: 0.35; cursor: not-allowed;
+}
+.nkd-select option[data-v-50437f64] { background: var(--background); color: var(--foreground);
+}
+.nkd-ib[data-v-50437f64] { width: 24px; height: 24px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; flex-shrink: 0;
+}
+.nkd-ib[data-v-50437f64]:hover:not(:disabled) { background: color-mix(in srgb, var(--foreground) 8%, transparent);
+}
+.nkd-ib.on[data-v-50437f64] { background: color-mix(in srgb, var(--foreground) 14%, transparent);
+}
+.nkd-ib svg[data-v-50437f64] { width: 14px; height: 14px; display: block;
+}
+.nkd-seg[data-v-50437f64] { display: flex; padding: 2px; border-radius: 7px; background: color-mix(in srgb, var(--foreground) 7%, transparent); flex-shrink: 0;
+}
+.nkd-seg button[data-v-50437f64] { border: 0; background: transparent; color: var(--muted-foreground); padding: 2px 9px; border-radius: 5px; font: inherit; cursor: pointer;
+}
+.nkd-seg button[data-v-50437f64]:hover { color: var(--foreground);
+}
+.nkd-seg button.on[data-v-50437f64] { background: color-mix(in srgb, var(--foreground) 16%, transparent); color: var(--foreground);
+}
+
+/* Slider: set --nkd-fill (0–100%) for the filled part of the track. */
+.nkd-slider[data-v-50437f64] { height: 14px; margin: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none;
+}
+.nkd-slider[data-v-50437f64]::-webkit-slider-runnable-track {
+  height: 5px; border-radius: 3px;
+  background: linear-gradient(to right, var(--foreground) 0 var(--nkd-fill, 0%),
+    color-mix(in srgb, var(--foreground) 16%, transparent) var(--nkd-fill, 0%) 100%);
+}
+.nkd-slider[data-v-50437f64]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; margin-top: -4px; width: 13px; height: 13px;
+  border-radius: 50%; background: var(--foreground); border: 1px solid var(--border); box-shadow: var(--shadow-sm);
+}
+.nkd-slider[data-v-50437f64]::-moz-range-track { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--foreground) 16%, transparent);
+}
+.nkd-slider[data-v-50437f64]::-moz-range-progress { height: 5px; border-radius: 3px; background: var(--foreground);
+}
+.nkd-slider[data-v-50437f64]::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: var(--foreground); border: 1px solid var(--border);
+}
+
+.nkd-canvas[data-v-50437f64] { width: 100%; aspect-ratio: 320 / 210; height: auto; display: block; cursor: default; flex: 0 0 auto;
+}
+/* The shared look of the node widgets, after Sigmas Curve: no frame, theme colours,
+   borderless controls with a soft fill, a neutral "on" state. Each widget pulls it in with
+   \\3c style scoped src="./nkdWidget.css">, so it never reaches another pack's .nkd-* classes. */
+.nkd-root[data-v-04a33ae6] {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  background: var(--background);
+  border-radius: 8px;
+  overflow: hidden;
+  font: 11px var(--font-family, Inter, sans-serif);
+  color: var(--foreground);
+  user-select: none;
+}
+.nkd-root[data-v-04a33ae6], .nkd-root[data-v-04a33ae6] *, .nkd-root[data-v-04a33ae6] *::before, .nkd-root[data-v-04a33ae6] *::after { box-sizing: border-box;
+}
+.nkd-bar[data-v-04a33ae6] { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; flex: 0 0 auto;
+}
+.nkd-row[data-v-04a33ae6] { display: flex; align-items: center; gap: 6px; min-height: 24px; min-width: 0;
+}
+.nkd-spacer[data-v-04a33ae6] { flex: 1 1 auto;
+}
+.nkd-hint[data-v-04a33ae6] { color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+}
+.nkd-hint--warn[data-v-04a33ae6] { color: var(--warning);
+}
+.nkd-label[data-v-04a33ae6] { color: var(--muted-foreground); white-space: nowrap;
+}
+.nkd-info[data-v-04a33ae6] { font: 10px monospace; font-variant-numeric: tabular-nums; color: var(--muted-foreground); white-space: nowrap;
+}
+.nkd-btn[data-v-04a33ae6], .nkd-select[data-v-04a33ae6] {
+  border: 0;
+  border-radius: 6px;
+  padding: 3px 8px;
+  background: color-mix(in srgb, var(--foreground) 7%, transparent);
+  color: var(--foreground);
+  font: inherit;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  outline: none;
+}
+.nkd-btn[data-v-04a33ae6]:hover:not(:disabled), .nkd-select[data-v-04a33ae6]:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent);
+}
+.nkd-btn.on[data-v-04a33ae6] { background: color-mix(in srgb, var(--foreground) 16%, transparent);
+}
+.nkd-btn[data-v-04a33ae6]:disabled { opacity: 0.35; cursor: not-allowed;
+}
+.nkd-select option[data-v-04a33ae6] { background: var(--background); color: var(--foreground);
+}
+.nkd-ib[data-v-04a33ae6] { width: 24px; height: 24px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; flex-shrink: 0;
+}
+.nkd-ib[data-v-04a33ae6]:hover:not(:disabled) { background: color-mix(in srgb, var(--foreground) 8%, transparent);
+}
+.nkd-ib.on[data-v-04a33ae6] { background: color-mix(in srgb, var(--foreground) 14%, transparent);
+}
+.nkd-ib svg[data-v-04a33ae6] { width: 14px; height: 14px; display: block;
+}
+.nkd-seg[data-v-04a33ae6] { display: flex; padding: 2px; border-radius: 7px; background: color-mix(in srgb, var(--foreground) 7%, transparent); flex-shrink: 0;
+}
+.nkd-seg button[data-v-04a33ae6] { border: 0; background: transparent; color: var(--muted-foreground); padding: 2px 9px; border-radius: 5px; font: inherit; cursor: pointer;
+}
+.nkd-seg button[data-v-04a33ae6]:hover { color: var(--foreground);
+}
+.nkd-seg button.on[data-v-04a33ae6] { background: color-mix(in srgb, var(--foreground) 16%, transparent); color: var(--foreground);
+}
+
+/* Slider: set --nkd-fill (0–100%) for the filled part of the track. */
+.nkd-slider[data-v-04a33ae6] { height: 14px; margin: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none;
+}
+.nkd-slider[data-v-04a33ae6]::-webkit-slider-runnable-track {
+  height: 5px; border-radius: 3px;
+  background: linear-gradient(to right, var(--foreground) 0 var(--nkd-fill, 0%),
+    color-mix(in srgb, var(--foreground) 16%, transparent) var(--nkd-fill, 0%) 100%);
+}
+.nkd-slider[data-v-04a33ae6]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; margin-top: -4px; width: 13px; height: 13px;
+  border-radius: 50%; background: var(--foreground); border: 1px solid var(--border); box-shadow: var(--shadow-sm);
+}
+.nkd-slider[data-v-04a33ae6]::-moz-range-track { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--foreground) 16%, transparent);
+}
+.nkd-slider[data-v-04a33ae6]::-moz-range-progress { height: 5px; border-radius: 3px; background: var(--foreground);
+}
+.nkd-slider[data-v-04a33ae6]::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: var(--foreground); border: 1px solid var(--border);
+}
+
+.nkd-canvas[data-v-04a33ae6] { width: 100%; height: auto; display: block; flex: 0 0 auto;
+}
+/* The shared look of the node widgets, after Sigmas Curve: no frame, theme colours,
+   borderless controls with a soft fill, a neutral "on" state. Each widget pulls it in with
+   \\3c style scoped src="./nkdWidget.css">, so it never reaches another pack's .nkd-* classes. */
+.nkd-root[data-v-076ed8e6] {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  background: var(--background);
+  border-radius: 8px;
+  overflow: hidden;
+  font: 11px var(--font-family, Inter, sans-serif);
+  color: var(--foreground);
+  user-select: none;
+}
+.nkd-root[data-v-076ed8e6], .nkd-root[data-v-076ed8e6] *, .nkd-root[data-v-076ed8e6] *::before, .nkd-root[data-v-076ed8e6] *::after { box-sizing: border-box;
+}
+.nkd-bar[data-v-076ed8e6] { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; flex: 0 0 auto;
+}
+.nkd-row[data-v-076ed8e6] { display: flex; align-items: center; gap: 6px; min-height: 24px; min-width: 0;
+}
+.nkd-spacer[data-v-076ed8e6] { flex: 1 1 auto;
+}
+.nkd-hint[data-v-076ed8e6] { color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+}
+.nkd-hint--warn[data-v-076ed8e6] { color: var(--warning);
+}
+.nkd-label[data-v-076ed8e6] { color: var(--muted-foreground); white-space: nowrap;
+}
+.nkd-info[data-v-076ed8e6] { font: 10px monospace; font-variant-numeric: tabular-nums; color: var(--muted-foreground); white-space: nowrap;
+}
+.nkd-btn[data-v-076ed8e6], .nkd-select[data-v-076ed8e6] {
+  border: 0;
+  border-radius: 6px;
+  padding: 3px 8px;
+  background: color-mix(in srgb, var(--foreground) 7%, transparent);
+  color: var(--foreground);
+  font: inherit;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  outline: none;
+}
+.nkd-btn[data-v-076ed8e6]:hover:not(:disabled), .nkd-select[data-v-076ed8e6]:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent);
+}
+.nkd-btn.on[data-v-076ed8e6] { background: color-mix(in srgb, var(--foreground) 16%, transparent);
+}
+.nkd-btn[data-v-076ed8e6]:disabled { opacity: 0.35; cursor: not-allowed;
+}
+.nkd-select option[data-v-076ed8e6] { background: var(--background); color: var(--foreground);
+}
+.nkd-ib[data-v-076ed8e6] { width: 24px; height: 24px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; flex-shrink: 0;
+}
+.nkd-ib[data-v-076ed8e6]:hover:not(:disabled) { background: color-mix(in srgb, var(--foreground) 8%, transparent);
+}
+.nkd-ib.on[data-v-076ed8e6] { background: color-mix(in srgb, var(--foreground) 14%, transparent);
+}
+.nkd-ib svg[data-v-076ed8e6] { width: 14px; height: 14px; display: block;
+}
+.nkd-seg[data-v-076ed8e6] { display: flex; padding: 2px; border-radius: 7px; background: color-mix(in srgb, var(--foreground) 7%, transparent); flex-shrink: 0;
+}
+.nkd-seg button[data-v-076ed8e6] { border: 0; background: transparent; color: var(--muted-foreground); padding: 2px 9px; border-radius: 5px; font: inherit; cursor: pointer;
+}
+.nkd-seg button[data-v-076ed8e6]:hover { color: var(--foreground);
+}
+.nkd-seg button.on[data-v-076ed8e6] { background: color-mix(in srgb, var(--foreground) 16%, transparent); color: var(--foreground);
+}
+
+/* Slider: set --nkd-fill (0–100%) for the filled part of the track. */
+.nkd-slider[data-v-076ed8e6] { height: 14px; margin: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none;
+}
+.nkd-slider[data-v-076ed8e6]::-webkit-slider-runnable-track {
+  height: 5px; border-radius: 3px;
+  background: linear-gradient(to right, var(--foreground) 0 var(--nkd-fill, 0%),
+    color-mix(in srgb, var(--foreground) 16%, transparent) var(--nkd-fill, 0%) 100%);
+}
+.nkd-slider[data-v-076ed8e6]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; margin-top: -4px; width: 13px; height: 13px;
+  border-radius: 50%; background: var(--foreground); border: 1px solid var(--border); box-shadow: var(--shadow-sm);
+}
+.nkd-slider[data-v-076ed8e6]::-moz-range-track { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--foreground) 16%, transparent);
+}
+.nkd-slider[data-v-076ed8e6]::-moz-range-progress { height: 5px; border-radius: 3px; background: var(--foreground);
+}
+.nkd-slider[data-v-076ed8e6]::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: var(--foreground); border: 1px solid var(--border);
+}
+
+.nkd-canvas[data-v-076ed8e6] { width: 100%; height: auto; display: block; flex: 0 0 auto;
+}
+/* The shared look of the node widgets, after Sigmas Curve: no frame, theme colours,
+   borderless controls with a soft fill, a neutral "on" state. Each widget pulls it in with
+   \\3c style scoped src="./nkdWidget.css">, so it never reaches another pack's .nkd-* classes. */
+.nkd-root[data-v-0d841561] {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  background: var(--background);
+  border-radius: 8px;
+  overflow: hidden;
+  font: 11px var(--font-family, Inter, sans-serif);
+  color: var(--foreground);
+  user-select: none;
+}
+.nkd-root[data-v-0d841561], .nkd-root[data-v-0d841561] *, .nkd-root[data-v-0d841561] *::before, .nkd-root[data-v-0d841561] *::after { box-sizing: border-box;
+}
+.nkd-bar[data-v-0d841561] { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; flex: 0 0 auto;
+}
+.nkd-row[data-v-0d841561] { display: flex; align-items: center; gap: 6px; min-height: 24px; min-width: 0;
+}
+.nkd-spacer[data-v-0d841561] { flex: 1 1 auto;
+}
+.nkd-hint[data-v-0d841561] { color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+}
+.nkd-hint--warn[data-v-0d841561] { color: var(--warning);
+}
+.nkd-label[data-v-0d841561] { color: var(--muted-foreground); white-space: nowrap;
+}
+.nkd-info[data-v-0d841561] { font: 10px monospace; font-variant-numeric: tabular-nums; color: var(--muted-foreground); white-space: nowrap;
+}
+.nkd-btn[data-v-0d841561], .nkd-select[data-v-0d841561] {
+  border: 0;
+  border-radius: 6px;
+  padding: 3px 8px;
+  background: color-mix(in srgb, var(--foreground) 7%, transparent);
+  color: var(--foreground);
+  font: inherit;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  outline: none;
+}
+.nkd-btn[data-v-0d841561]:hover:not(:disabled), .nkd-select[data-v-0d841561]:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent);
+}
+.nkd-btn.on[data-v-0d841561] { background: color-mix(in srgb, var(--foreground) 16%, transparent);
+}
+.nkd-btn[data-v-0d841561]:disabled { opacity: 0.35; cursor: not-allowed;
+}
+.nkd-select option[data-v-0d841561] { background: var(--background); color: var(--foreground);
+}
+.nkd-ib[data-v-0d841561] { width: 24px; height: 24px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; flex-shrink: 0;
+}
+.nkd-ib[data-v-0d841561]:hover:not(:disabled) { background: color-mix(in srgb, var(--foreground) 8%, transparent);
+}
+.nkd-ib.on[data-v-0d841561] { background: color-mix(in srgb, var(--foreground) 14%, transparent);
+}
+.nkd-ib svg[data-v-0d841561] { width: 14px; height: 14px; display: block;
+}
+.nkd-seg[data-v-0d841561] { display: flex; padding: 2px; border-radius: 7px; background: color-mix(in srgb, var(--foreground) 7%, transparent); flex-shrink: 0;
+}
+.nkd-seg button[data-v-0d841561] { border: 0; background: transparent; color: var(--muted-foreground); padding: 2px 9px; border-radius: 5px; font: inherit; cursor: pointer;
+}
+.nkd-seg button[data-v-0d841561]:hover { color: var(--foreground);
+}
+.nkd-seg button.on[data-v-0d841561] { background: color-mix(in srgb, var(--foreground) 16%, transparent); color: var(--foreground);
+}
+
+/* Slider: set --nkd-fill (0–100%) for the filled part of the track. */
+.nkd-slider[data-v-0d841561] { height: 14px; margin: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none;
+}
+.nkd-slider[data-v-0d841561]::-webkit-slider-runnable-track {
+  height: 5px; border-radius: 3px;
+  background: linear-gradient(to right, var(--foreground) 0 var(--nkd-fill, 0%),
+    color-mix(in srgb, var(--foreground) 16%, transparent) var(--nkd-fill, 0%) 100%);
+}
+.nkd-slider[data-v-0d841561]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; margin-top: -4px; width: 13px; height: 13px;
+  border-radius: 50%; background: var(--foreground); border: 1px solid var(--border); box-shadow: var(--shadow-sm);
+}
+.nkd-slider[data-v-0d841561]::-moz-range-track { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--foreground) 16%, transparent);
+}
+.nkd-slider[data-v-0d841561]::-moz-range-progress { height: 5px; border-radius: 3px; background: var(--foreground);
+}
+.nkd-slider[data-v-0d841561]::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: var(--foreground); border: 1px solid var(--border);
+}
+
+.nkd-canvas[data-v-0d841561] { width: 100%; height: auto; display: block; flex: 0 0 auto;
+}
+.nkd-canvas--pan[data-v-0d841561] { cursor: grab;
+}
+.nkd-canvas--pan[data-v-0d841561]:active { cursor: grabbing;
+}
+.nkd-slider[data-v-0d841561] { flex: 1 1 auto; min-width: 40px; cursor: ew-resize;
+}
+/* The shared look of the node widgets, after Sigmas Curve: no frame, theme colours,
+   borderless controls with a soft fill, a neutral "on" state. Each widget pulls it in with
+   \\3c style scoped src="./nkdWidget.css">, so it never reaches another pack's .nkd-* classes. */
+.nkd-root[data-v-4e540c0d] {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  background: var(--background);
+  border-radius: 8px;
+  overflow: hidden;
+  font: 11px var(--font-family, Inter, sans-serif);
+  color: var(--foreground);
+  user-select: none;
+}
+.nkd-root[data-v-4e540c0d], .nkd-root[data-v-4e540c0d] *, .nkd-root[data-v-4e540c0d] *::before, .nkd-root[data-v-4e540c0d] *::after { box-sizing: border-box;
+}
+.nkd-bar[data-v-4e540c0d] { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; flex: 0 0 auto;
+}
+.nkd-row[data-v-4e540c0d] { display: flex; align-items: center; gap: 6px; min-height: 24px; min-width: 0;
+}
+.nkd-spacer[data-v-4e540c0d] { flex: 1 1 auto;
+}
+.nkd-hint[data-v-4e540c0d] { color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+}
+.nkd-hint--warn[data-v-4e540c0d] { color: var(--warning);
+}
+.nkd-label[data-v-4e540c0d] { color: var(--muted-foreground); white-space: nowrap;
+}
+.nkd-info[data-v-4e540c0d] { font: 10px monospace; font-variant-numeric: tabular-nums; color: var(--muted-foreground); white-space: nowrap;
+}
+.nkd-btn[data-v-4e540c0d], .nkd-select[data-v-4e540c0d] {
+  border: 0;
+  border-radius: 6px;
+  padding: 3px 8px;
+  background: color-mix(in srgb, var(--foreground) 7%, transparent);
+  color: var(--foreground);
+  font: inherit;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  outline: none;
+}
+.nkd-btn[data-v-4e540c0d]:hover:not(:disabled), .nkd-select[data-v-4e540c0d]:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent);
+}
+.nkd-btn.on[data-v-4e540c0d] { background: color-mix(in srgb, var(--foreground) 16%, transparent);
+}
+.nkd-btn[data-v-4e540c0d]:disabled { opacity: 0.35; cursor: not-allowed;
+}
+.nkd-select option[data-v-4e540c0d] { background: var(--background); color: var(--foreground);
+}
+.nkd-ib[data-v-4e540c0d] { width: 24px; height: 24px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; flex-shrink: 0;
+}
+.nkd-ib[data-v-4e540c0d]:hover:not(:disabled) { background: color-mix(in srgb, var(--foreground) 8%, transparent);
+}
+.nkd-ib.on[data-v-4e540c0d] { background: color-mix(in srgb, var(--foreground) 14%, transparent);
+}
+.nkd-ib svg[data-v-4e540c0d] { width: 14px; height: 14px; display: block;
+}
+.nkd-seg[data-v-4e540c0d] { display: flex; padding: 2px; border-radius: 7px; background: color-mix(in srgb, var(--foreground) 7%, transparent); flex-shrink: 0;
+}
+.nkd-seg button[data-v-4e540c0d] { border: 0; background: transparent; color: var(--muted-foreground); padding: 2px 9px; border-radius: 5px; font: inherit; cursor: pointer;
+}
+.nkd-seg button[data-v-4e540c0d]:hover { color: var(--foreground);
+}
+.nkd-seg button.on[data-v-4e540c0d] { background: color-mix(in srgb, var(--foreground) 16%, transparent); color: var(--foreground);
+}
+
+/* Slider: set --nkd-fill (0–100%) for the filled part of the track. */
+.nkd-slider[data-v-4e540c0d] { height: 14px; margin: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none;
+}
+.nkd-slider[data-v-4e540c0d]::-webkit-slider-runnable-track {
+  height: 5px; border-radius: 3px;
+  background: linear-gradient(to right, var(--foreground) 0 var(--nkd-fill, 0%),
+    color-mix(in srgb, var(--foreground) 16%, transparent) var(--nkd-fill, 0%) 100%);
+}
+.nkd-slider[data-v-4e540c0d]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; margin-top: -4px; width: 13px; height: 13px;
+  border-radius: 50%; background: var(--foreground); border: 1px solid var(--border); box-shadow: var(--shadow-sm);
+}
+.nkd-slider[data-v-4e540c0d]::-moz-range-track { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--foreground) 16%, transparent);
+}
+.nkd-slider[data-v-4e540c0d]::-moz-range-progress { height: 5px; border-radius: 3px; background: var(--foreground);
+}
+.nkd-slider[data-v-4e540c0d]::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: var(--foreground); border: 1px solid var(--border);
+}
+
+.nkd-preview[data-v-4e540c0d] { width: 100%; height: auto; display: block; flex: 0 0 auto;
+}
+.nkd-canvas[data-v-4e540c0d] { width: 100%; aspect-ratio: 320 / 240; height: auto; display: block; flex: 0 0 auto; touch-action: none;
+}
+.nkd-row--hint[data-v-4e540c0d] { min-height: 16px;
+}
+/* The shared look of the node widgets, after Sigmas Curve: no frame, theme colours,
+   borderless controls with a soft fill, a neutral "on" state. Each widget pulls it in with
+   \\3c style scoped src="./nkdWidget.css">, so it never reaches another pack's .nkd-* classes. */
+.nkd-root[data-v-1ae0cb7d] {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  background: var(--background);
+  border-radius: 8px;
+  overflow: hidden;
+  font: 11px var(--font-family, Inter, sans-serif);
+  color: var(--foreground);
+  user-select: none;
+}
+.nkd-root[data-v-1ae0cb7d], .nkd-root[data-v-1ae0cb7d] *, .nkd-root[data-v-1ae0cb7d] *::before, .nkd-root[data-v-1ae0cb7d] *::after { box-sizing: border-box;
+}
+.nkd-bar[data-v-1ae0cb7d] { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; flex: 0 0 auto;
+}
+.nkd-row[data-v-1ae0cb7d] { display: flex; align-items: center; gap: 6px; min-height: 24px; min-width: 0;
+}
+.nkd-spacer[data-v-1ae0cb7d] { flex: 1 1 auto;
+}
+.nkd-hint[data-v-1ae0cb7d] { color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+}
+.nkd-hint--warn[data-v-1ae0cb7d] { color: var(--warning);
+}
+.nkd-label[data-v-1ae0cb7d] { color: var(--muted-foreground); white-space: nowrap;
+}
+.nkd-info[data-v-1ae0cb7d] { font: 10px monospace; font-variant-numeric: tabular-nums; color: var(--muted-foreground); white-space: nowrap;
+}
+.nkd-btn[data-v-1ae0cb7d], .nkd-select[data-v-1ae0cb7d] {
+  border: 0;
+  border-radius: 6px;
+  padding: 3px 8px;
+  background: color-mix(in srgb, var(--foreground) 7%, transparent);
+  color: var(--foreground);
+  font: inherit;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  outline: none;
+}
+.nkd-btn[data-v-1ae0cb7d]:hover:not(:disabled), .nkd-select[data-v-1ae0cb7d]:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent);
+}
+.nkd-btn.on[data-v-1ae0cb7d] { background: color-mix(in srgb, var(--foreground) 16%, transparent);
+}
+.nkd-btn[data-v-1ae0cb7d]:disabled { opacity: 0.35; cursor: not-allowed;
+}
+.nkd-select option[data-v-1ae0cb7d] { background: var(--background); color: var(--foreground);
+}
+.nkd-ib[data-v-1ae0cb7d] { width: 24px; height: 24px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; flex-shrink: 0;
+}
+.nkd-ib[data-v-1ae0cb7d]:hover:not(:disabled) { background: color-mix(in srgb, var(--foreground) 8%, transparent);
+}
+.nkd-ib.on[data-v-1ae0cb7d] { background: color-mix(in srgb, var(--foreground) 14%, transparent);
+}
+.nkd-ib svg[data-v-1ae0cb7d] { width: 14px; height: 14px; display: block;
+}
+.nkd-seg[data-v-1ae0cb7d] { display: flex; padding: 2px; border-radius: 7px; background: color-mix(in srgb, var(--foreground) 7%, transparent); flex-shrink: 0;
+}
+.nkd-seg button[data-v-1ae0cb7d] { border: 0; background: transparent; color: var(--muted-foreground); padding: 2px 9px; border-radius: 5px; font: inherit; cursor: pointer;
+}
+.nkd-seg button[data-v-1ae0cb7d]:hover { color: var(--foreground);
+}
+.nkd-seg button.on[data-v-1ae0cb7d] { background: color-mix(in srgb, var(--foreground) 16%, transparent); color: var(--foreground);
+}
+
+/* Slider: set --nkd-fill (0–100%) for the filled part of the track. */
+.nkd-slider[data-v-1ae0cb7d] { height: 14px; margin: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none;
+}
+.nkd-slider[data-v-1ae0cb7d]::-webkit-slider-runnable-track {
+  height: 5px; border-radius: 3px;
+  background: linear-gradient(to right, var(--foreground) 0 var(--nkd-fill, 0%),
+    color-mix(in srgb, var(--foreground) 16%, transparent) var(--nkd-fill, 0%) 100%);
+}
+.nkd-slider[data-v-1ae0cb7d]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; margin-top: -4px; width: 13px; height: 13px;
+  border-radius: 50%; background: var(--foreground); border: 1px solid var(--border); box-shadow: var(--shadow-sm);
+}
+.nkd-slider[data-v-1ae0cb7d]::-moz-range-track { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--foreground) 16%, transparent);
+}
+.nkd-slider[data-v-1ae0cb7d]::-moz-range-progress { height: 5px; border-radius: 3px; background: var(--foreground);
+}
+.nkd-slider[data-v-1ae0cb7d]::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: var(--foreground); border: 1px solid var(--border);
+}
+
+.nkd-canvas[data-v-1ae0cb7d] { width: 100%; aspect-ratio: 400 / 160; height: auto; display: block; flex: 0 0 auto; touch-action: none;
+}`));
       document.head.appendChild(elementStyle);
     }
   } catch (e) {

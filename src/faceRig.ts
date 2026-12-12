@@ -202,7 +202,7 @@ export function mountFaceRig(host: HTMLElement, opts: FaceRigOpts): FaceRigMount
   root.className = "nkd-facerig";
   root.style.cssText =
     "display:flex;flex-direction:column;gap:8px;width:100%;box-sizing:border-box;" +
-    "padding:4px 2px 12px;font:12px system-ui,sans-serif;color:#c8d0e0;";
+    "padding:4px 2px 12px;font:12px system-ui,sans-serif;color:var(--foreground,#c8d0e0);";
 
   const canvasWrap = document.createElement("div");
   canvasWrap.style.cssText = "position:relative;width:100%;";
@@ -226,7 +226,7 @@ export function mountFaceRig(host: HTMLElement, opts: FaceRigOpts): FaceRigMount
       "border-radius:6px;pointer-events:none;}" +
       ".nkd-fr-loading span{color:rgba(255,255,255,0.6);font-size:11px;}" +
       ".nkd-fr-dots{display:flex;gap:6px;}" +
-      ".nkd-fr-dots i{width:7px;height:7px;border-radius:50%;background:#4ab4ff;" +
+      ".nkd-fr-dots i{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,0.75);" +
       "animation:nkd-fr-bounce 1.1s ease-in-out infinite;}" +
       ".nkd-fr-dots i:nth-child(2){animation-delay:0.18s}" +
       ".nkd-fr-dots i:nth-child(3){animation-delay:0.36s}" +
@@ -281,7 +281,7 @@ export function mountFaceRig(host: HTMLElement, opts: FaceRigOpts): FaceRigMount
   const hint = document.createElement("span");
   // One line, ellipsized on narrow nodes: wrapping grew the row after the
   // height was measured and the bottom got clipped.
-  hint.style.cssText = "color:rgba(255,255,255,0.3);margin-left:auto;min-width:0;" +
+  hint.style.cssText = "color:var(--muted-foreground,rgba(255,255,255,0.3));margin-left:auto;min-width:0;" +
     "white-space:nowrap;overflow:hidden;text-overflow:ellipsis;";
   hint.title = "Shift = fine · Alt = one side · double-click = reset · Ctrl+Z = undo";
   hint.textContent = "Shift fine · Alt one side · dblclick reset · Ctrl+Z";

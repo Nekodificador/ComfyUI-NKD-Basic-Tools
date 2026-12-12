@@ -14,14 +14,15 @@
     ></canvas>
     <div class="nkd-bar">
       <div class="nkd-row nkd-row--controls">
-        <button
-          v-for="c in CHANNELS"
-          :key="c"
-          class="nkd-btn nkd-btn--ch"
-          :class="{ 'nkd-btn--on': channel === c }"
-          :style="channel === c ? { borderColor: CH_COLOR[c], color: CH_COLOR[c] } : {}"
-          @click.stop="setChannel(c)"
-        >{{ c.toUpperCase() }}</button>
+        <div class="nkd-seg" role="group" aria-label="Channel">
+          <button
+            v-for="c in CHANNELS"
+            :key="c"
+            :class="{ on: channel === c }"
+            :style="channel === c && c !== 'rgb' ? { color: chColor(c) } : {}"
+            @click.stop="setChannel(c)"
+          >{{ c.toUpperCase() }}</button>
+        </div>
         <span class="nkd-spacer"></span>
         <button class="nkd-btn" title="Reset this channel" @click.stop="resetChannel">Reset</button>
         <button class="nkd-btn" title="Reset every channel" @click.stop="resetAll">All</button>
@@ -38,6 +39,7 @@
 <script setup lang="ts">
 import { onMounted, onBeforeUnmount, ref } from "vue";
 import { curveLut, type Pt } from "./bsplineLut";
+import { themeFg, themeBg, onThemeChange } from "./canvasTheme";
 
 type Channel = "rgb" | "r" | "g" | "b";
 
@@ -49,7 +51,9 @@ const props = defineProps<{
 }>();
 
 const CHANNELS: Channel[] = ["rgb", "r", "g", "b"];
-const CH_COLOR: Record<Channel, string> = { rgb: "#4ab4ff", r: "#ff5c5c", g: "#4cd97b", b: "#5a8cff" };
+// R, G and B keep their colour: it names the channel. The master curve is the theme's text colour.
+const CH_RGB = { r: [255, 92, 92], g: [76, 217, 123], b: [90, 140, 255] } as const;
+const chColor = (c: Channel, a = 1) => (c === "rgb" ? themeFg(a) : `rgba(${CH_RGB[c]},${a})`);
 const CW = 320, CH = 240;
 const PAD = 10;
 const IW = CW - 2 * PAD, IH = CH - 2 * PAD;
@@ -62,16 +66,6 @@ const CACHE_RES = 640;
 const DEFAULT_ASPECT = "16 / 10";
 const LUMA_R = 0.2126, LUMA_G = 0.7152, LUMA_B = 0.0722;
 
-const C = {
-  bg: "#111318",
-  grid: "rgba(255,255,255,0.06)",
-  gridBorder: "rgba(255,255,255,0.16)",
-  diag: "rgba(255,255,255,0.12)",
-  hist: "rgba(255,255,255,0.09)",
-  ptHover: "#ffd166",
-  ptActive: "#ff6b6b",
-  ptStroke: "rgba(0,0,0,0.65)",
-} as const;
 
 // ── State ──
 const identity = (): Pt[] => [[0, 0], [1, 1]];
@@ -264,11 +258,11 @@ function redrawPreview() {
   if (!pctx || !c) return;
   const w = c.clientWidth, h = c.clientHeight;
   if (w < 1 || h < 1) return;
-  pctx.fillStyle = C.bg;
+  pctx.fillStyle = themeBg(1);
   pctx.fillRect(0, 0, w, h);
   if (!cacheRgb) {
     pctx.font = "11px Inter, sans-serif";
-    pctx.fillStyle = "rgba(255,255,255,0.32)";
+    pctx.fillStyle = themeFg(0.32);
     pctx.textAlign = "center"; pctx.textBaseline = "middle";
     pctx.fillText("Connect an image", w / 2, h / 2);
     return;
@@ -327,7 +321,7 @@ function strokeCurve(pts: Pt[], color: string, width: number) {
 function redrawCurve() {
   if (!ctx) return;
   const ch = channel.value;
-  ctx.fillStyle = C.bg;
+  ctx.fillStyle = themeBg(1);
   ctx.fillRect(0, 0, CW, CH);
 
   if (hist) {
@@ -337,39 +331,39 @@ function redrawCurve() {
     for (let i = 0; i < 256; i++) ctx.lineTo(PAD + (i / 255) * IW, PAD + IH - hst[i] * IH);
     ctx.lineTo(PAD + IW, PAD + IH);
     ctx.closePath();
-    ctx.fillStyle = ch === "rgb" ? C.hist : CH_COLOR[ch] + "22";
+    ctx.fillStyle = chColor(ch, ch === "rgb" ? 0.09 : 0.13);
     ctx.fill();
   }
 
   ctx.setLineDash([2.5, 5]);
   ctx.lineWidth = 0.75;
-  ctx.strokeStyle = C.grid;
+  ctx.strokeStyle = themeFg(0.06);
   for (let i = 1; i < 4; i++) {
     const gx = PAD + (i / 4) * IW, gy = PAD + (i / 4) * IH;
     ctx.beginPath(); ctx.moveTo(gx, PAD); ctx.lineTo(gx, PAD + IH); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(PAD, gy); ctx.lineTo(PAD + IW, gy); ctx.stroke();
   }
-  ctx.strokeStyle = C.diag;
+  ctx.strokeStyle = themeFg(0.12);
   ctx.beginPath(); ctx.moveTo(toCX(0), toCY(0)); ctx.lineTo(toCX(1), toCY(1)); ctx.stroke();
   ctx.setLineDash([]);
-  ctx.strokeStyle = C.gridBorder;
+  ctx.strokeStyle = themeFg(0.16);
   ctx.strokeRect(PAD, PAD, IW, IH);
 
   // Edited curves of the other channels, faint, so the whole grade reads at once.
   for (const c of CHANNELS) {
-    if (c !== ch && !isIdentity(curves[c])) strokeCurve(curves[c], CH_COLOR[c] + "66", 1);
+    if (c !== ch && !isIdentity(curves[c])) strokeCurve(curves[c], chColor(c, 0.4), 1);
   }
   // Control polygon: the points pull the curve rather than sit on it.
   const poly = activePts();
   ctx.setLineDash([3, 4]);
   ctx.lineWidth = 1;
-  ctx.strokeStyle = "rgba(255,255,255,0.12)";
+  ctx.strokeStyle = themeFg(0.12);
   ctx.beginPath();
   poly.forEach(([x, y], i) => (i ? ctx!.lineTo(toCX(x), toCY(y)) : ctx!.moveTo(toCX(x), toCY(y))));
   ctx.stroke();
   ctx.setLineDash([]);
 
-  strokeCurve(poly, CH_COLOR[ch], 2);
+  strokeCurve(poly, chColor(ch), 2);
 
   const pts = curves[ch];
   pts.forEach(([x, y, corner], i) => {
@@ -379,10 +373,10 @@ function redrawCurve() {
     ctx!.beginPath();
     if (corner) ctx!.rect(toCX(x) - r * 0.85, toCY(y) - r * 0.85, r * 1.7, r * 1.7);  // corners read as squares
     else ctx!.arc(toCX(x), toCY(y), r, 0, Math.PI * 2);
-    ctx!.fillStyle = active ? C.ptActive : hover ? C.ptHover : CH_COLOR[ch];
+    ctx!.fillStyle = active || hover ? themeFg(1) : chColor(ch);
     ctx!.fill();
     ctx!.lineWidth = 1.5;
-    ctx!.strokeStyle = C.ptStroke;
+    ctx!.strokeStyle = themeBg(0.9);
     ctx!.stroke();
   });
 }
@@ -546,14 +540,17 @@ function forceResize(): boolean {
   return syncCanvasSize();
 }
 
+let offTheme: (() => void) | null = null;
 function cleanup() {
   ro?.disconnect();
+  offTheme?.();
 }
 
 onMounted(() => {
   ro = new ResizeObserver(() => syncCanvasSize());
   if (canvas.value) ro.observe(canvas.value);
   if (preview.value) ro.observe(preview.value);
+  offTheme = onThemeChange(redrawAll);
   syncCanvasSize();
 });
 onBeforeUnmount(cleanup);
@@ -561,77 +558,9 @@ onBeforeUnmount(cleanup);
 defineExpose({ serialise, deserialise, refreshExternal, setSentImage, forceResize, cleanup });
 </script>
 
+<style scoped src="./nkdWidget.css"></style>
 <style scoped>
-.nkd-root {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  box-sizing: border-box;
-  background: var(--comfy-menu-bg, #1a1c22);
-  border: 1px solid var(--border-color, #2a2d36);
-  border-radius: 6px;
-  overflow: hidden;
-  font: 11px Inter, sans-serif;
-}
-.nkd-root, .nkd-root *, .nkd-root *::before, .nkd-root *::after {
-  box-sizing: border-box;
-}
-.nkd-preview {
-  width: 100%;
-  height: auto;
-  display: block;
-  flex: 0 0 auto;
-  border-bottom: 1px solid var(--border-color, #2a2d36);
-}
-.nkd-canvas {
-  width: 100%;
-  aspect-ratio: 320 / 240;
-  height: auto;
-  display: block;
-  flex: 0 0 auto;
-  touch-action: none;
-}
-.nkd-bar {
-  flex: 0 0 auto;
-  background: var(--comfy-menu-bg, #1a1c22);
-  border-top: 1px solid var(--border-color, #2a2d36);
-}
-.nkd-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.nkd-row--controls { padding: 5px 8px 3px; }
-.nkd-row--hint { padding: 3px 8px 5px; border-top: 1px solid var(--border-color, rgba(255,255,255,0.06)); }
-.nkd-spacer { flex: 1 1 auto; }
-.nkd-hint {
-  font-size: 9.5px;
-  color: rgba(255,255,255,0.32);
-  opacity: 0.7;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.nkd-hint--warn { color: #ffb43c; opacity: 1; }
-.nkd-info {
-  font: 10px monospace;
-  font-variant-numeric: tabular-nums;
-  color: rgba(180,210,255,0.65);
-  white-space: nowrap;
-}
-.nkd-btn {
-  background: var(--comfy-input-bg, #252830);
-  border: 1px solid var(--border-color, #3a3d46);
-  color: var(--input-text, rgba(255,255,255,0.65));
-  border-radius: 5px;
-  padding: 2px 8px;
-  font-size: 11px;
-  transition: border-color 0.12s, color 0.12s, background 0.12s;
-  cursor: pointer;
-}
-.nkd-btn:hover {
-  border-color: #4ab4ff;
-  color: rgba(255,255,255,0.95);
-}
-.nkd-btn--ch { padding: 2px 6px; font-size: 10px; min-width: 30px; }
+.nkd-preview { width: 100%; height: auto; display: block; flex: 0 0 auto; }
+.nkd-canvas { width: 100%; aspect-ratio: 320 / 240; height: auto; display: block; flex: 0 0 auto; touch-action: none; }
+.nkd-row--hint { min-height: 16px; }
 </style>

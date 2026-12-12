@@ -11,6 +11,7 @@
 
 <script setup lang="ts">
 import { onMounted, onBeforeUnmount, ref } from "vue";
+import { themeFg, themeBg, onThemeChange } from "./canvasTheme";
 import { buildRampLut, parseInterp } from "./rampInterp";
 
 interface Stop { pos: number; color: string }
@@ -181,12 +182,12 @@ function syncCanvasSize(): boolean {
 function redraw() {
   if (!ctx || logicalW < 1) return;
   ctx.clearRect(0, 0, logicalW, logicalH);
-  ctx.fillStyle = "#111318";
+  ctx.fillStyle = themeBg(1);
   ctx.fillRect(0, 0, logicalW, logicalH);
 
   if (!cacheRgb || !cacheLuma) {
     ctx.font = "11px Inter, sans-serif";
-    ctx.fillStyle = "rgba(255,255,255,0.32)";
+    ctx.fillStyle = themeFg(0.32);
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText("Connect an image", logicalW / 2, logicalH / 2);
@@ -282,47 +283,12 @@ onMounted(() => {
   syncCanvasSize();
 });
 onBeforeUnmount(cleanup);
+onBeforeUnmount(onThemeChange(() => redraw()));
 
 defineExpose({ refreshExternal, forceResize, cleanup, setSentImage });
 </script>
 
+<style scoped src="./nkdWidget.css"></style>
 <style scoped>
-.nkd-root {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  box-sizing: border-box;
-  background: var(--comfy-menu-bg, #1a1c22);
-  border: 1px solid var(--border-color, #2a2d36);
-  border-radius: 6px;
-  overflow: hidden;
-  font: 11px Inter, sans-serif;
-}
-.nkd-root, .nkd-root *, .nkd-root *::before, .nkd-root *::after {
-  box-sizing: border-box;
-}
-.nkd-canvas {
-  width: 100%;
-  height: auto;
-  display: block;
-  flex: 0 0 auto;
-}
-.nkd-bar {
-  flex: 0 0 auto;
-  background: var(--comfy-menu-bg, #1a1c22);
-  border-top: 1px solid var(--border-color, #2a2d36);
-}
-.nkd-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.nkd-row--controls { padding: 5px 8px; }
-.nkd-hint {
-  font-size: 9.5px;
-  color: rgba(255,255,255,0.32);
-  opacity: 0.7;
-  white-space: nowrap;
-}
-.nkd-hint--warn { color: #ffb43c; opacity: 1; }
+.nkd-canvas { width: 100%; height: auto; display: block; flex: 0 0 auto; }
 </style>

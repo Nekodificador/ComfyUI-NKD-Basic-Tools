@@ -11,7 +11,7 @@ import {
 import { ColorWarpGrid, ColorWarpLumaStrip } from "./colorWarpGrid";
 import { ColorWarpPreview } from "./colorWarpPreview";
 import { ColorWarpScope3D } from "./colorWarpScope3D";
-import { openNkdModal, nkdFloat, nkdIcon, nkdSep, nkdHelp, type NkdShortcuts } from "./nkd_modal";
+import { openNkdModal, nkdFloat, nkdIcon, nkdLucide, nkdSep, nkdHelp, type NkdShortcuts } from "./nkd_modal";
 
 export interface ColorWarpViewerOpts {
   image: HTMLImageElement | HTMLCanvasElement | null;
@@ -31,11 +31,12 @@ export interface ColorWarpViewerHandle {
 // Single-instance guard: only one overlay at a time.
 let active: { destroy: () => void } | null = null;
 
+// The panes stay a dark stage, like the canvases drawn on them: colour is judged against
+// neutral dark. Everything around them follows the theme.
 const PANEL = "#0d0f13";
-const BAR_BG = "#1a1c22";
-const ACCENT = "#4ab4ff";
-const BORDER = "#3a3d46";
-const TEXT = "#c8d0e0";
+const FLOAT_BG = "color-mix(in srgb,var(--card,#1a1c22) 92%,transparent)";
+const BORDER = "var(--border,#3a3d46)";
+const TEXT = "var(--foreground,#c8d0e0)";
 
 // TEMP debug (2026-07-23, off 2026-07-24): forced a 6×4 grid for node-naming
 // over text. Superseded by the Spokes/Rings density selects. Labels stay.
@@ -105,19 +106,19 @@ export function openColorWarpViewer(opts: ColorWarpViewerOpts): ColorWarpViewerH
   const body = modal.body;
 
   // The controls, as round buttons for the floats. Toggles keep their state in `.on`.
-  const pinBtn = nkdIcon("thumbtack", "Pin: move a single node instead of dragging its neighbours along", () => {});
-  const resetBtn = nkdIcon("replay", "Reset all (R)", () => {});
+  const pinBtn = nkdIcon("pin", "Pin: move a single node instead of dragging its neighbours along", () => {});
+  const resetBtn = nkdIcon("rotate-ccw", "Reset all (R)", () => {});
   // DaVinci-style grid density: spokes (radial arms) and rings, independently.
   const spokesSel = mkSelect("Spokes", [4, 6, 8, 12, 16, 24, 32], mesh.hue_segments);
   const ringsSel = mkSelect("Rings", [2, 3, 4, 6, 8, 10, 12, 16], mesh.sat_rings);
   const wheelBtn = nkdIcon(WHEEL_MODES.ryb.label, "Wheel projection: click to cycle RYB, RGB, OKLCh. Only the view changes.", () => {}, true);
   const radialBtn = nkdIcon(RADIAL_MODES.neutral.label, "Radial scale: click to cycle Neutrals (magnifies the low-chroma core), Linear, Sqrt.", () => {}, true);
   const scopeBtn = nkdIcon("box", "3D vectorscope", () => {});
-  const trailsBtn = nkdIcon("share-alt", "Trails in the 3D vectorscope", () => {});
+  const trailsBtn = nkdIcon("share-2", "Trails in the 3D vectorscope", () => {});
   const lumaBtn = nkdIcon("chart-line", "Hue / Luma strip under the wheel", () => {});
   const labelsBtn = nkdIcon("tag", "Node labels (A1…), for talking about nodes", () => {});
   const beforeBtn = nkdIcon("Before", "Hold to see the original (\\)", () => {}, true);
-  beforeBtn.insertAdjacentHTML("afterbegin", '<i class="pi pi-eye"></i>');
+  beforeBtn.insertAdjacentHTML("afterbegin", nkdLucide("eye", 14));
 
   const leftPane = mkPane();
   const rightPane = mkPane();
@@ -157,10 +158,10 @@ export function openColorWarpViewer(opts: ColorWarpViewerOpts): ColorWarpViewerH
   const scopeCanvas = document.createElement("canvas");
   scopeCanvas.style.cssText = "position:absolute;inset:0;width:100%;height:100%";
   const scopeExpand = document.createElement("button");
-  scopeExpand.textContent = "⤢";
+  scopeExpand.innerHTML = nkdLucide("expand", 13);
   scopeExpand.title = "Expand / restore";
   scopeExpand.style.cssText =
-    `position:absolute;top:6px;right:6px;z-index:2;background:rgba(20,22,28,0.85);` +
+    `position:absolute;top:6px;right:6px;z-index:2;background:${FLOAT_BG};display:inline-flex;` +
     `border:1px solid ${BORDER};color:${TEXT};border-radius:4px;padding:2px 7px;` +
     `cursor:pointer;font:12px Inter,system-ui,sans-serif;line-height:1.3`;
   scopeBox.append(scopeCanvas, scopeExpand);
@@ -170,7 +171,7 @@ export function openColorWarpViewer(opts: ColorWarpViewerOpts): ColorWarpViewerH
   const tip = document.createElement("div");
   tip.style.cssText =
     `position:fixed;pointer-events:none;z-index:100001;display:none;` +
-    `background:${BAR_BG};border:1px solid ${BORDER};border-radius:4px;` +
+    `background:${FLOAT_BG};border:1px solid ${BORDER};border-radius:4px;` +
     `padding:4px 7px;font:11px Inter,system-ui,sans-serif;color:${TEXT};` +
     `white-space:pre;box-shadow:0 2px 8px rgba(0,0,0,0.4)`;
 
@@ -179,7 +180,7 @@ export function openColorWarpViewer(opts: ColorWarpViewerOpts): ColorWarpViewerH
   const readout = document.createElement("div");
   readout.style.cssText =
     `position:absolute;top:10px;left:10px;pointer-events:none;display:none;` +
-    `background:rgba(20,22,28,0.92);border:1px solid ${BORDER};border-radius:6px;` +
+    `background:${FLOAT_BG};border:1px solid ${BORDER};border-radius:6px;` +
     `padding:8px 11px;font:11px Inter,system-ui,sans-serif;color:${TEXT};` +
     `box-shadow:0 2px 10px rgba(0,0,0,0.5);min-width:120px`;
   rightPane.appendChild(readout);
@@ -323,7 +324,7 @@ export function openColorWarpViewer(opts: ColorWarpViewerOpts): ColorWarpViewerH
     const [h, s, l] = srgbToHsl(rgb);
     const R = Math.round(rgb[0] * 255), G = Math.round(rgb[1] * 255), B = Math.round(rgb[2] * 255);
     readout.innerHTML =
-      `<div style="font-size:22px;font-weight:700;color:${ACCENT};line-height:1">${h.toFixed(0)}°</div>` +
+      `<div style="font-size:22px;font-weight:700;color:${TEXT};line-height:1">${h.toFixed(0)}°</div>` +
       `<div style="opacity:0.75;margin-top:2px">hue</div>` +
       `<div style="margin-top:6px">S ${(s * 100).toFixed(0)}%  L ${(l * 100).toFixed(0)}%</div>` +
       `<div style="opacity:0.75;margin-top:2px">rgb ${R}, ${G}, ${B}</div>`;
@@ -438,11 +439,11 @@ export function openColorWarpViewer(opts: ColorWarpViewerOpts): ColorWarpViewerH
 // always an option (e.g. a mesh saved at a density not in the preset list).
 function mkSelect(label: string, values: number[], current: number): { wrap: HTMLElement; sel: HTMLSelectElement } {
   const wrap = document.createElement("label");
-  wrap.style.cssText = "display:inline-flex;align-items:center;gap:2px;padding-left:8px;color:#9aa1b2;cursor:pointer";
+  wrap.style.cssText = "display:inline-flex;align-items:center;gap:2px;padding-left:8px;color:var(--muted-foreground,#9aa1b2);cursor:pointer";
   wrap.textContent = label;
   const sel = document.createElement("select");
   sel.style.cssText =
-    "background:transparent;border:0;color:#dcdce0;border-radius:999px;height:24px;" +
+    "background:transparent;border:0;color:var(--foreground,#dcdce0);border-radius:999px;height:24px;" +
     "padding:0 4px;font:600 11px system-ui,sans-serif;cursor:pointer";
   const vals = values.includes(current) ? values : [...values, current].sort((a, b) => a - b);
   for (const v of vals) {

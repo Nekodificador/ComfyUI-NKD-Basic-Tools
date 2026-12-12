@@ -29,8 +29,9 @@ function setup(node: any) {
   const reseed = document.createElement("button");
   reseed.title = "Copy the upstream mask into the canvas, on top of what you painted (undoable)";
   reseed.textContent = "Reseed";
-  reseed.style.cssText = "background:#252830;color:#c8d0e0;border:1px solid #3a3d46;border-radius:4px;" +
-    "font:11px sans-serif;padding:2px 7px;cursor:pointer;flex:0 0 auto;height:22px;";
+  reseed.className = "nkd-pt-btn nkd-pt-txt";
+  reseed.style.cssText = "color:var(--foreground,#efefef);border:0;border-radius:6px;" +
+    "font:11px sans-serif;padding:0 7px;cursor:pointer;flex:0 0 auto;height:24px;";
   reseed.addEventListener("click", () => {
     const up = h.upstream();
     if (up) { h.L.paste(up); return; }

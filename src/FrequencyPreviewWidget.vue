@@ -14,7 +14,7 @@
       <div class="nkd-row nkd-row--controls">
         <span class="nkd-label">Low</span>
         <input class="nkd-slider" type="range" min="0" max="1" step="0.01"
-               v-model.number="blend" @input="drawWipe" />
+               v-model.number="blend" :style="{ '--nkd-fill': blend * 100 + '%' }" @input="drawWipe" />
         <span class="nkd-label">High</span>
       </div>
       <div class="nkd-row nkd-row--controls">
@@ -28,6 +28,7 @@
 
 <script setup lang="ts">
 import { onMounted, onBeforeUnmount, ref } from "vue";
+import { themeFg, themeBg, onThemeChange } from "./canvasTheme";
 import { computeSeparation, type FreqOpts, type Method, type Mode, type Detail, type Separation } from "./freqSep";
 
 const props = defineProps<{
@@ -198,12 +199,12 @@ function onUp() { dragging = false; }
 function drawWipe() {
   if (!ctx || logicalW < 1) return;
   ctx.clearRect(0, 0, logicalW, logicalH);
-  ctx.fillStyle = "#111318";
+  ctx.fillStyle = themeBg(1);
   ctx.fillRect(0, 0, logicalW, logicalH);
 
   if (!sep) {
     ctx.font = "11px Inter, sans-serif";
-    ctx.fillStyle = "rgba(255,255,255,0.32)";
+    ctx.fillStyle = themeFg(0.32);
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
     ctx.fillText("Connect an image", logicalW / 2, logicalH / 2);
     ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
@@ -309,48 +310,15 @@ onMounted(() => {
   syncCanvasSize();
 });
 onBeforeUnmount(cleanup);
+onBeforeUnmount(onThemeChange(() => drawWipe()));
 
 defineExpose({ refreshExternal, forceResize, cleanup, setSentImage });
 </script>
 
+<style scoped src="./nkdWidget.css"></style>
 <style scoped>
-.nkd-root {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  box-sizing: border-box;
-  background: var(--comfy-menu-bg, #1a1c22);
-  border: 1px solid var(--border-color, #2a2d36);
-  border-radius: 6px;
-  overflow: hidden;
-  font: 11px Inter, sans-serif;
-}
-.nkd-root, .nkd-root *, .nkd-root *::before, .nkd-root *::after { box-sizing: border-box; }
 .nkd-canvas { width: 100%; height: auto; display: block; flex: 0 0 auto; }
 .nkd-canvas--pan { cursor: grab; }
 .nkd-canvas--pan:active { cursor: grabbing; }
-.nkd-spacer { flex: 1 1 auto; }
-.nkd-btn {
-  background: var(--comfy-input-bg, #252830);
-  border: 1px solid var(--border-color, #3a3d46);
-  color: var(--input-text, rgba(255,255,255,0.65));
-  border-radius: 5px;
-  padding: 1px 7px;
-  font-size: 10px;
-  cursor: pointer;
-  transition: border-color 0.12s, color 0.12s;
-}
-.nkd-btn:hover { border-color: #4ab4ff; color: rgba(255,255,255,0.95); }
-.nkd-bar { flex: 0 0 auto; background: var(--comfy-menu-bg, #1a1c22); border-top: 1px solid var(--border-color, #2a2d36); }
-.nkd-row { display: flex; align-items: center; gap: 6px; }
-.nkd-row--controls { padding: 5px 8px; }
-.nkd-hint { font-size: 9.5px; color: rgba(255,255,255,0.32); opacity: 0.7; white-space: nowrap; }
-.nkd-label { font-size: 9.5px; color: rgba(255,255,255,0.45); white-space: nowrap; }
-.nkd-slider {
-  flex: 1 1 auto;
-  min-width: 40px;
-  height: 3px;
-  accent-color: #4ab4ff;
-  cursor: ew-resize;
-}
+.nkd-slider { flex: 1 1 auto; min-width: 40px; cursor: ew-resize; }
 </style>

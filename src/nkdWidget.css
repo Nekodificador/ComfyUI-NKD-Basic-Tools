@@ -1,0 +1,66 @@
+/* The shared look of the node widgets, after Sigmas Curve: no frame, theme colours,
+   borderless controls with a soft fill, a neutral "on" state. Each widget pulls it in with
+   <style scoped src="./nkdWidget.css">, so it never reaches another pack's .nkd-* classes. */
+.nkd-root {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  background: var(--background);
+  border-radius: 8px;
+  overflow: hidden;
+  font: 11px var(--font-family, Inter, sans-serif);
+  color: var(--foreground);
+  user-select: none;
+}
+.nkd-root, .nkd-root *, .nkd-root *::before, .nkd-root *::after { box-sizing: border-box; }
+
+.nkd-bar { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; flex: 0 0 auto; }
+.nkd-row { display: flex; align-items: center; gap: 6px; min-height: 24px; min-width: 0; }
+.nkd-spacer { flex: 1 1 auto; }
+
+.nkd-hint { color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.nkd-hint--warn { color: var(--warning); }
+.nkd-label { color: var(--muted-foreground); white-space: nowrap; }
+.nkd-info { font: 10px monospace; font-variant-numeric: tabular-nums; color: var(--muted-foreground); white-space: nowrap; }
+
+.nkd-btn, .nkd-select {
+  border: 0;
+  border-radius: 6px;
+  padding: 3px 8px;
+  background: color-mix(in srgb, var(--foreground) 7%, transparent);
+  color: var(--foreground);
+  font: inherit;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  outline: none;
+}
+.nkd-btn:hover:not(:disabled), .nkd-select:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent); }
+.nkd-btn.on { background: color-mix(in srgb, var(--foreground) 16%, transparent); }
+.nkd-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+.nkd-select option { background: var(--background); color: var(--foreground); }
+
+.nkd-ib { width: 24px; height: 24px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; flex-shrink: 0; }
+.nkd-ib:hover:not(:disabled) { background: color-mix(in srgb, var(--foreground) 8%, transparent); }
+.nkd-ib.on { background: color-mix(in srgb, var(--foreground) 14%, transparent); }
+.nkd-ib svg { width: 14px; height: 14px; display: block; }
+
+.nkd-seg { display: flex; padding: 2px; border-radius: 7px; background: color-mix(in srgb, var(--foreground) 7%, transparent); flex-shrink: 0; }
+.nkd-seg button { border: 0; background: transparent; color: var(--muted-foreground); padding: 2px 9px; border-radius: 5px; font: inherit; cursor: pointer; }
+.nkd-seg button:hover { color: var(--foreground); }
+.nkd-seg button.on { background: color-mix(in srgb, var(--foreground) 16%, transparent); color: var(--foreground); }
+
+/* Slider: set --nkd-fill (0–100%) for the filled part of the track. */
+.nkd-slider { height: 14px; margin: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none; }
+.nkd-slider::-webkit-slider-runnable-track {
+  height: 5px; border-radius: 3px;
+  background: linear-gradient(to right, var(--foreground) 0 var(--nkd-fill, 0%),
+    color-mix(in srgb, var(--foreground) 16%, transparent) var(--nkd-fill, 0%) 100%);
+}
+.nkd-slider::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; margin-top: -4px; width: 13px; height: 13px;
+  border-radius: 50%; background: var(--foreground); border: 1px solid var(--border); box-shadow: var(--shadow-sm);
+}
+.nkd-slider::-moz-range-track { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--foreground) 16%, transparent); }
+.nkd-slider::-moz-range-progress { height: 5px; border-radius: 3px; background: var(--foreground); }
+.nkd-slider::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: var(--foreground); border: 1px solid var(--border); }

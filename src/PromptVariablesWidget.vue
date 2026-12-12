@@ -78,7 +78,7 @@
             @keydown.enter="blurTarget"
           />
           <button class="nkd-ui-btn round" title="Insert into the prompt" @click.stop.prevent="insertSaved(item)">Insert</button>
-          <button class="nkd-ui-btn icon" title="Delete from your library" @click.stop.prevent="deleteSaved(item)"><i class="pi pi-times" /></button>
+          <button class="nkd-ui-btn icon" title="Delete from your library" aria-label="Delete from your library" @click.stop.prevent="deleteSaved(item)" v-html="X_ICON"></button>
         </div>
         <textarea
           class="nkd-pvar-lib-value"
@@ -103,7 +103,8 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref, shallowRef, nextTick } from "vue";
 import { cleanName, library, loadLibrary, saveLibrary, type SavedVar } from "./promptLibrary";
-import { openNkdModal, type NkdModal } from "./nkd_modal";
+import { openNkdModal, nkdLucide, type NkdModal } from "./nkd_modal";
+const X_ICON = nkdLucide("x", 13);
 import { PROFILES, completions, findRefs, inDialogue, languageCompletions, profileById, type Completion, type Kind, type Match } from "./promptSyntax";
 
 export interface VarInfo {
@@ -816,6 +817,8 @@ defineExpose({ serialise, deserialise, setVariables, setSaved, setSyntax, cleanu
 </script>
 
 <style scoped>
+/* Same look as Sigmas Curve: theme colours, borderless controls with a soft fill. Colour stays
+   only where it names something: the kind of chip, the syntax highlight. */
 .nkd-pvar {
   position: relative;
   display: flex;
@@ -823,17 +826,17 @@ defineExpose({ serialise, deserialise, setVariables, setSaved, setSyntax, cleanu
   gap: 6px;
   box-sizing: border-box;
   padding: 2px;
+  color: var(--foreground);
 }
 .nkd-pvar-editor {
   height: 150px;
   min-height: 90px;
   overflow-y: auto;
-  background: #111318;
-  border: 1px solid #3a3d46;
-  border-radius: 4px;
+  background: var(--input);
+  border-radius: 8px;
   padding: 6px 8px;
-  color: #c8d0e0;
-  font-size: 11.5px;
+  color: var(--foreground);
+  font-size: 12px;
   line-height: 1.55;
   white-space: pre-wrap;
   word-break: break-word;
@@ -847,57 +850,36 @@ defineExpose({ serialise, deserialise, setVariables, setSaved, setSyntax, cleanu
   flex: 1 1 0;
   height: auto;
 }
-.nkd-pvar-editor:focus {
-  border-color: #4ab4ff;
-}
+.nkd-pvar-editor:focus { box-shadow: inset 0 0 0 1px var(--ring); }
 .nkd-pvar-editor:empty::before {
   content: attr(data-placeholder);
-  color: rgba(255, 255, 255, 0.22);
+  color: var(--muted-foreground);
   pointer-events: none;
 }
 .nkd-pvar-bar {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 4px;
   flex: 0 0 auto;
 }
-.nkd-pvar-add {
-  background: #252830;
-  border: 1px solid #3a3d46;
-  border-radius: 4px;
-  color: #c8d0e0;
-  font-size: 11px;
-  padding: 2px 8px;
-  cursor: pointer;
-}
-.nkd-pvar-add:hover {
-  border-color: #4ab4ff;
-  color: #4ab4ff;
-}
-.nkd-pvar-add.connected {
-  color: #4ab4ff;
-}
+.nkd-pvar-add,
 .nkd-pvar-syntax {
-  margin-left: auto;
-  max-width: 150px;
-  background: #252830;
-  border: 1px solid #3a3d46;
-  border-radius: 4px;
-  color: #c8d0e0;
+  border: 0;
+  border-radius: 6px;
+  padding: 3px 8px;
+  background: color-mix(in srgb, var(--foreground) 7%, transparent);
+  color: var(--foreground);
   font-size: 11px;
-  padding: 1px 4px;
   cursor: pointer;
   outline: none;
 }
-.nkd-pvar-syntax:hover,
-.nkd-pvar-syntax:focus {
-  border-color: #4ab4ff;
-}
-.nkd-pvar-lib-toggle.active,
-.nkd-pvar-lib-toggle:hover {
-  border-color: #b48cff;
-  color: #d6c2ff;
-}
+.nkd-pvar-add:hover,
+.nkd-pvar-syntax:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent); }
+.nkd-pvar-add:not(.connected):not(.nkd-pvar-lib-toggle) { color: var(--muted-foreground); }
+.nkd-pvar-syntax { margin-left: auto; max-width: 150px; }
+.nkd-pvar-syntax option { background: var(--background); color: var(--foreground); }
+.nkd-pvar-lib-toggle.active { background: color-mix(in srgb, var(--foreground) 16%, transparent); }
 /* The library is a list of cards from the shared editor kit (.nkd-ui-*, nkd_modal.ts): one
    per saved variable, its name and actions in the head, its value underneath. */
 .nkd-pvar-lib {
@@ -909,7 +891,7 @@ defineExpose({ serialise, deserialise, setVariables, setSaved, setSyntax, cleanu
   overflow-y: auto;
   padding: 8px;
   box-sizing: border-box;
-  background: #1a1c22;
+  background: var(--card);
 }
 .nkd-pvar-lib-row {
   display: flex;
@@ -917,7 +899,7 @@ defineExpose({ serialise, deserialise, setVariables, setSaved, setSyntax, cleanu
   gap: 8px;
   flex: 0 0 auto;
   padding: 10px 12px 12px;
-  background: #202229;
+  background: color-mix(in srgb, var(--foreground) 4%, var(--card));
   border-radius: 12px;
 }
 .nkd-pvar-lib-head {
@@ -926,16 +908,16 @@ defineExpose({ serialise, deserialise, setVariables, setSaved, setSyntax, cleanu
   gap: 4px;
 }
 .nkd-pvar-lib-at {
-  color: #b48cff;
+  color: color-mix(in srgb, #b48cff 60%, var(--foreground));
   font-size: 13px;
   font-weight: 600;
 }
 .nkd-pvar-lib-name,
 .nkd-pvar-lib-value {
-  background: #17181d;
+  background: var(--input);
   border: 1px solid transparent;
   border-radius: 6px;
-  color: #dcdce0;
+  color: var(--foreground);
   font-family: inherit;
   outline: none;
 }
@@ -948,7 +930,7 @@ defineExpose({ serialise, deserialise, setVariables, setSaved, setSyntax, cleanu
   font-weight: 600;
   background: transparent;
 }
-.nkd-pvar-lib-name:hover { background: #17181d; }
+.nkd-pvar-lib-name:hover { background: var(--input); }
 .nkd-pvar-lib-value {
   resize: vertical;
   min-height: 40px;
@@ -958,45 +940,39 @@ defineExpose({ serialise, deserialise, setVariables, setSaved, setSyntax, cleanu
 }
 .nkd-pvar-lib-name:focus,
 .nkd-pvar-lib-value:focus {
-  border-color: #4ab4ff;
-  background: #17181d;
+  border-color: var(--ring);
+  background: var(--input);
 }
-.nkd-pvar-lib-name.nkd-pvar-lib-bad {
-  border-color: #ff5c5c;
-}
+.nkd-pvar-lib-name.nkd-pvar-lib-bad { border-color: var(--destructive); }
 .nkd-pvar-lib-empty {
-  color: #6f7686;
+  color: var(--muted-foreground);
   font-size: 12px;
   padding: 8px 4px;
 }
 .nkd-pvar-ac {
   position: absolute;
   z-index: 100;
-  background: #1e2028;
-  border: 1px solid #3a3d46;
-  border-radius: 5px;
+  background: var(--popover, var(--background));
+  border-radius: 8px;
   padding: 3px;
   min-width: 120px;
   max-height: 160px;
   overflow-y: auto;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+  box-shadow: var(--shadow-lg);
 }
 .nkd-pvar-ac-item {
   display: flex;
   align-items: center;
   gap: 6px;
   padding: 4px 8px;
-  border-radius: 3px;
+  border-radius: 5px;
   font-size: 11px;
-  color: #c8d0e0;
+  color: var(--foreground);
   cursor: pointer;
   white-space: nowrap;
 }
 .nkd-pvar-ac-item:hover,
-.nkd-pvar-ac-item.active {
-  background: rgba(74, 180, 255, 0.18);
-  color: #fff;
-}
+.nkd-pvar-ac-item.active { background: color-mix(in srgb, var(--foreground) 12%, transparent); }
 .nkd-pvar-ac-kind {
   width: 7px;
   height: 7px;
@@ -1012,34 +988,37 @@ defineExpose({ serialise, deserialise, setVariables, setSaved, setSyntax, cleanu
 .nkd-pvar-k-tag { background: #cf9db6; }
 .nkd-pvar-dot-off {
   background: transparent !important;
-  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.35);
+  box-shadow: inset 0 0 0 1.5px var(--muted-foreground);
 }
 </style>
 
 <!-- Chips are created with document.createElement, outside Vue's render tree,
-     so their styles must be UNSCOPED (scoped rules only match hashed nodes). -->
+     so their styles must be UNSCOPED (scoped rules only match hashed nodes).
+     Each kind sets one hue (--pv-hue); text mixes it with the theme's text colour so it
+     reads on dark and light palettes alike. -->
 <style>
-::highlight(nkd-pv-picture) { color: #8fbcd8; background-color: rgba(143, 188, 216, 0.18); }
-::highlight(nkd-pv-video) { color: #b7a3d4; background-color: rgba(183, 163, 212, 0.18); }
-::highlight(nkd-pv-audio) { color: #9cc6a6; background-color: rgba(156, 198, 166, 0.18); }
-::highlight(nkd-pv-subject) { color: #d4ad85; background-color: rgba(212, 173, 133, 0.18); }
-::highlight(nkd-pv-object) { color: #d2c38e; background-color: rgba(210, 195, 142, 0.18); }
-::highlight(nkd-pv-dialogue) { color: #cf9db6; background-color: rgba(207, 157, 182, 0.18); }
-::highlight(nkd-pv-tag) { color: #cf9db6; background-color: rgba(207, 157, 182, 0.18); }
-::highlight(nkd-pv-section) { color: #d9dee8; background-color: rgba(200, 208, 224, 0.14); }
-::highlight(nkd-pv-warn) { color: #d2c38e; background-color: rgba(210, 195, 142, 0.18); text-decoration: underline wavy #d2c38e; }
-::highlight(nkd-pv-bad) { color: #d68b8b; background-color: rgba(214, 139, 139, 0.18); text-decoration: underline wavy #d68b8b; }
+::highlight(nkd-pv-picture) { color: color-mix(in srgb, #8fbcd8 60%, var(--foreground)); background-color: rgba(143, 188, 216, 0.18); }
+::highlight(nkd-pv-video) { color: color-mix(in srgb, #b7a3d4 60%, var(--foreground)); background-color: rgba(183, 163, 212, 0.18); }
+::highlight(nkd-pv-audio) { color: color-mix(in srgb, #9cc6a6 60%, var(--foreground)); background-color: rgba(156, 198, 166, 0.18); }
+::highlight(nkd-pv-subject) { color: color-mix(in srgb, #d4ad85 60%, var(--foreground)); background-color: rgba(212, 173, 133, 0.18); }
+::highlight(nkd-pv-object) { color: color-mix(in srgb, #d2c38e 60%, var(--foreground)); background-color: rgba(210, 195, 142, 0.18); }
+::highlight(nkd-pv-dialogue) { color: color-mix(in srgb, #cf9db6 60%, var(--foreground)); background-color: rgba(207, 157, 182, 0.18); }
+::highlight(nkd-pv-tag) { color: color-mix(in srgb, #cf9db6 60%, var(--foreground)); background-color: rgba(207, 157, 182, 0.18); }
+::highlight(nkd-pv-section) { color: var(--foreground); background-color: color-mix(in srgb, var(--foreground) 12%, transparent); }
+::highlight(nkd-pv-warn) { color: color-mix(in srgb, var(--warning) 70%, var(--foreground)); background-color: color-mix(in srgb, var(--warning) 18%, transparent); text-decoration: underline wavy var(--warning); }
+::highlight(nkd-pv-bad) { color: color-mix(in srgb, var(--destructive) 70%, var(--foreground)); background-color: color-mix(in srgb, var(--destructive) 18%, transparent); text-decoration: underline wavy var(--destructive); }
 .nkd-pvar-chip {
+  --pv-hue: var(--foreground);
   display: inline-flex;
   align-items: baseline;
   gap: 5px;
-  background: rgba(74, 180, 255, 0.14);
-  border: 1px solid rgba(74, 180, 255, 0.75);
-  color: #bfe3ff;
+  background: color-mix(in srgb, var(--pv-hue) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--pv-hue) 55%, transparent);
+  color: color-mix(in srgb, var(--pv-hue) 45%, var(--foreground));
   border-radius: 999px;
   padding: 0 9px 0 7px;
   margin: 0 2px;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.2px;
   line-height: 15px;
@@ -1060,59 +1039,29 @@ defineExpose({ serialise, deserialise, setVariables, setSaved, setSyntax, cleanu
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #4ab4ff;
+  background: var(--pv-hue, var(--foreground));
   flex: 0 0 auto;
 }
-.nkd-pvar-chip-saved {
-  border-color: rgba(180, 140, 255, 0.8);
-  color: #e0d2ff;
-  background: rgba(180, 140, 255, 0.14);
-}
-.nkd-pvar-chip-saved .nkd-pvar-dot {
-  background: #b48cff;
-}
+.nkd-pvar-chip-saved { --pv-hue: #b48cff; }
+.nkd-pvar-chip-rand { --pv-hue: #e0a83a; }
+.nkd-pvar-chip-cycle { --pv-hue: #3fbf88; }
 .nkd-pvar-chip-off {
+  --pv-hue: var(--muted-foreground);
   border-style: dashed;
-  border-color: rgba(255, 255, 255, 0.32);
-  color: rgba(255, 255, 255, 0.5);
-  background: rgba(255, 255, 255, 0.05);
+  color: var(--muted-foreground);
 }
 .nkd-pvar-chip-off .nkd-pvar-dot {
   background: transparent;
-  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.35);
-}
-.nkd-pvar-chip-rand {
-  border-color: rgba(255, 209, 102, 0.85);
-  color: #ffe3a8;
-  background: rgba(255, 209, 102, 0.12);
+  box-shadow: inset 0 0 0 1.5px var(--muted-foreground);
 }
 .nkd-pvar-chip-rand::after {
   content: "🎲";
   font-size: 10px;
   line-height: 1;
 }
-.nkd-pvar-chip-rand .nkd-pvar-dot {
-  background: #ffd166;
-}
-.nkd-pvar-chip-rand.nkd-pvar-chip-off .nkd-pvar-dot {
-  background: transparent;
-  box-shadow: inset 0 0 0 1.5px rgba(255, 209, 102, 0.5);
-}
-.nkd-pvar-chip-cycle {
-  border-color: rgba(102, 224, 170, 0.85);
-  color: #b6f2d8;
-  background: rgba(102, 224, 170, 0.12);
-}
 .nkd-pvar-chip-cycle::after {
   content: "🔁";
   font-size: 10px;
   line-height: 1;
-}
-.nkd-pvar-chip-cycle .nkd-pvar-dot {
-  background: #66e0aa;
-}
-.nkd-pvar-chip-cycle.nkd-pvar-chip-off .nkd-pvar-dot {
-  background: transparent;
-  box-shadow: inset 0 0 0 1.5px rgba(102, 224, 170, 0.5);
 }
 </style>

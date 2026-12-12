@@ -9,38 +9,29 @@
       @mouseleave.stop="onLeave"
     ></canvas>
     <div class="nkd-bar">
-      <div class="nkd-row nkd-row--controls">
-        <span class="nkd-hint">Click bar: add stop · click stop: color · Shift+click: delete · drag ◆: tension</span>
+      <div class="nkd-row">
+        <div class="nkd-seg" role="group" aria-label="How colors blend between stops">
+          <button v-for="[m, label] in INTERPS" :key="m" :class="{ on: interp === m }" @click.stop="onInterpChange(m)">{{ label }}</button>
+        </div>
         <span class="nkd-spacer"></span>
-        <select
-          class="nkd-select nkd-select--interp"
-          :value="interp"
-          title="How colors blend between stops"
-          @change="onInterpChange(($event.target as HTMLSelectElement).value)"
-        >
-          <option value="smooth">Smooth</option>
-          <option value="bezier">Bezier</option>
-          <option value="steps">Steps</option>
-        </select>
-        <button class="nkd-btn" title="Reverse the color order" @click.stop="reverse">⇄</button>
-        <button class="nkd-btn" @click.stop="reset">Reset</button>
+        <button class="nkd-ib" title="Reverse the color order" aria-label="Reverse the color order" @click.stop="reverse" v-html="ICON.swap"></button>
+        <button class="nkd-ib" title="Reset the ramp" aria-label="Reset the ramp" @click.stop="reset" v-html="ICON.reset"></button>
       </div>
-      <div class="nkd-row nkd-row--presets">
-        <span class="nkd-label">Preset</span>
+      <div class="nkd-row">
         <select
           class="nkd-select nkd-select--preset"
           :value="selectedPreset"
+          aria-label="Preset"
           @change="onPresetSelect(($event.target as HTMLSelectElement).value)"
         >
-          <option value="">— Select —</option>
+          <option value="">Presets</option>
           <option v-for="p in userPresets" :key="p.name" :value="p.name">{{ p.name }}</option>
         </select>
-        <button class="nkd-btn nkd-btn--preset" @click.stop="saveCurrentAsPreset">Save</button>
-        <button
-          class="nkd-btn nkd-btn--preset"
-          :disabled="!selectedPreset"
-          @click.stop="deleteSelectedPreset"
-        >Delete</button>
+        <button class="nkd-ib" title="Save the ramp as a preset" aria-label="Save the ramp as a preset" @click.stop="saveCurrentAsPreset" v-html="ICON.save"></button>
+        <button class="nkd-ib" :disabled="!selectedPreset" title="Delete the selected preset" aria-label="Delete the selected preset" @click.stop="deleteSelectedPreset" v-html="ICON.trash"></button>
+      </div>
+      <div class="nkd-row">
+        <span class="nkd-hint" title="Click the bar to add a stop. Click a stop to pick its color. Shift+click deletes it. Drag a diamond to change the blend.">Click the bar to add a stop, a stop to pick its color</span>
       </div>
     </div>
     <input ref="colorInput" type="color" class="nkd-color-input" @input="onColorInput" />
@@ -50,6 +41,8 @@
 <script setup lang="ts">
 import { onMounted, onBeforeUnmount, ref } from "vue";
 import { type Interp, expandStops, parseInterp } from "./rampInterp";
+import { nkdLucide } from "./nkd_modal";
+import { themeFg, themeBg, onThemeChange } from "./canvasTheme";
 
 interface Stop { pos: number; color: string; mid?: number }
 interface Preset { name: string; stops: Stop[]; interp?: Interp }
@@ -68,14 +61,16 @@ const HIT_R = 10;
 const MIN_RENDER_SCALE = 2;
 
 const C = {
-  bg: "#111318",
-  gridBorder: "rgba(255,255,255,0.16)",
+  get bg() { return themeBg(1); },
+  get gridBorder() { return themeFg(0.16); },
   ptStroke: "rgba(0,0,0,0.65)",
-  active: "rgba(74,180,255,0.65)",
-  tooltipBg: "rgba(15,18,26,0.88)",
-  tooltipBorder: "rgba(74,180,255,0.5)",
-  tooltipText: "#e8eef8",
-} as const;
+  get active() { return themeFg(0.65); },
+  get tooltipBg() { return themeBg(0.92); },
+  get tooltipBorder() { return themeFg(0.3); },
+  get tooltipText() { return themeFg(1); },
+};
+const ICON = { swap: nkdLucide("arrow-left-right", 14), reset: nkdLucide("rotate-ccw", 14), save: nkdLucide("save", 14), trash: nkdLucide("trash", 14) };
+const INTERPS: [Interp, string][] = [["smooth", "Smooth"], ["bezier", "Bezier"], ["steps", "Steps"]];
 
 const canvas = ref<HTMLCanvasElement | null>(null);
 const colorInput = ref<HTMLInputElement | null>(null);
@@ -210,7 +205,7 @@ function drawTooltip(stop: Stop) {
   tx = Math.max(2, Math.min(CW - w - 2, tx));
   const ty = BAR_MID - 5 - h - 6; // above the bar
   ctx.fillStyle = C.tooltipBg;
-  ctx.strokeStyle = dragging ? "rgba(255,107,107,0.6)" : C.tooltipBorder;
+  ctx.strokeStyle = C.tooltipBorder;
   ctx.lineWidth = 1;
   roundRectPath(tx, ty, w, h, 4);
   ctx.fill();
@@ -549,86 +544,14 @@ onMounted(() => {
   loadPresets();
 });
 onBeforeUnmount(cleanup);
+onBeforeUnmount(onThemeChange(() => redraw()));
 
 defineExpose({ serialise, deserialise, forceResize, cleanup });
 </script>
 
+<style scoped src="./nkdWidget.css"></style>
 <style scoped>
-.nkd-root {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  box-sizing: border-box;
-  background: var(--comfy-menu-bg, #1a1c22);
-  border: 1px solid var(--border-color, #2a2d36);
-  border-radius: 6px;
-  overflow: hidden;
-  font: 11px Inter, sans-serif;
-}
-.nkd-root, .nkd-root *, .nkd-root *::before, .nkd-root *::after {
-  box-sizing: border-box;
-}
-.nkd-canvas {
-  width: 100%;
-  aspect-ratio: 380 / 64;
-  height: auto;
-  display: block;
-  cursor: crosshair;
-  flex: 0 0 auto;
-}
-.nkd-color-input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
-  pointer-events: none;
-}
-.nkd-bar {
-  flex: 0 0 auto;
-  background: var(--comfy-menu-bg, #1a1c22);
-  border-top: 1px solid var(--border-color, #2a2d36);
-}
-.nkd-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.nkd-row--controls { padding: 5px 8px 3px; }
-.nkd-row--presets  { padding: 3px 8px 5px; border-top: 1px solid var(--border-color, rgba(255,255,255,0.06)); }
-
-.nkd-spacer { flex: 1 1 auto; }
-.nkd-hint {
-  font-size: 9.5px;
-  color: rgba(255,255,255,0.32);
-  opacity: 0.7;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.nkd-label {
-  font-size: 10px;
-  color: var(--descrip-text, rgba(255,255,255,0.45));
-  white-space: nowrap;
-}
+.nkd-canvas { width: 100%; aspect-ratio: 380 / 64; height: auto; display: block; cursor: crosshair; flex: 0 0 auto; }
+.nkd-color-input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .nkd-select--preset { flex: 1 1 auto; min-width: 0; max-width: 240px; }
-.nkd-select--interp { flex: 0 0 auto; padding: 2px 4px; font-size: 10px; }
-
-.nkd-btn, .nkd-select {
-  background: var(--comfy-input-bg, #252830);
-  border: 1px solid var(--border-color, #3a3d46);
-  color: var(--input-text, rgba(255,255,255,0.65));
-  border-radius: 5px;
-  padding: 2px 8px;
-  font-size: 11px;
-  transition: border-color 0.12s, color 0.12s, background 0.12s;
-  cursor: pointer;
-}
-.nkd-btn:hover, .nkd-select:hover, .nkd-select:focus {
-  border-color: #4ab4ff;
-  color: rgba(255,255,255,0.95);
-}
-.nkd-btn:disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
-}
 </style>

@@ -17,8 +17,10 @@
         <span v-else class="nkd-hint">{{ hint }}</span>
         <span class="nkd-spacer"></span>
         <template v-if="editable">
-          <button class="nkd-btn" :class="{ on: mode === 'points' }" title="Add and move points" @click.stop="mode = 'points'">Points</button>
-          <button class="nkd-btn" :class="{ on: mode === 'draw' }" title="Paint the curve freehand" @click.stop="mode = 'draw'">Draw</button>
+          <div class="nkd-seg" role="group" aria-label="Edit mode">
+            <button :class="{ on: mode === 'points' }" title="Add and move points" @click.stop="mode = 'points'">Points</button>
+            <button :class="{ on: mode === 'draw' }" title="Paint the curve freehand" @click.stop="mode = 'draw'">Draw</button>
+          </div>
           <button v-if="!state.binary" class="nkd-btn" title="Thin out the points between peaks and valleys" @click.stop="reduce">Reduce</button>
           <button class="nkd-btn" title="Back to the default curve" @click.stop="reset">Reset</button>
         </template>
@@ -33,6 +35,7 @@
 // shape_curve in nkd_event_curve.py); `custom` is drawn here, with the tone-curve spline.
 import { computed, onMounted, onBeforeUnmount, ref, watch } from "vue";
 import { curveLut, type Pt } from "./bsplineLut";
+import { themeFg, themeBg, onThemeChange } from "./canvasTheme";
 
 const props = defineProps<{
   onChange: (json: string) => void;
@@ -55,18 +58,18 @@ const DRAW_GAP = 0.015;  // min x distance between freehand samples
 const FLAT = 0.02;       // rises smaller than this count as flat, so hand jitter is not a peak
 
 const C = {
-  bg: "#111318",
-  grid: "rgba(255,255,255,0.06)",
-  gridBorder: "rgba(255,255,255,0.16)",
-  curve: "#4ab4ff",
-  curveFade: "rgba(74,180,255,0.15)",
-  pt: "#4ab4ff",
-  ptHover: "#ffd166",
-  ptActive: "#ff6b6b",
-  ptStroke: "rgba(0,0,0,0.65)",
-  axisLabel: "rgba(255,255,255,0.40)",
-  axisLabelDim: "rgba(255,255,255,0.20)",
-} as const;
+  get bg() { return themeBg(1); },
+  get grid() { return themeFg(0.06); },
+  get gridBorder() { return themeFg(0.16); },
+  get curve() { return themeFg(1); },
+  get curveFade() { return themeFg(0.15); },
+  get pt() { return themeFg(1); },
+  get ptHover() { return themeFg(1); },
+  get ptActive() { return themeFg(1); },
+  get ptStroke() { return themeBg(0.9); },
+  get axisLabel() { return themeFg(0.4); },
+  get axisLabelDim() { return themeFg(0.2); },
+};
 
 const defaults = (): Pt[] => [[0, 0], [0.25, 1], [0.5, 0], [0.75, 1], [1, 0]];
 let points: Pt[] = defaults();
@@ -202,7 +205,7 @@ function redraw() {
   if (!props.state.binary) {                             // the staircase is its own control polygon
     g.beginPath();
     points.forEach((p, i) => (i ? g.lineTo(toCX(p[0]), toCY(p[1])) : g.moveTo(toCX(p[0]), toCY(p[1]))));
-    g.setLineDash([3, 4]); g.strokeStyle = "rgba(255,255,255,0.12)"; g.lineWidth = 1; g.stroke(); g.setLineDash([]);
+    g.setLineDash([3, 4]); g.strokeStyle = themeFg(0.12); g.lineWidth = 1; g.stroke(); g.setLineDash([]);
   }
   points.forEach((p, i) => {
     const active = i === dragIdx, hover = i === hoverIdx;
@@ -391,62 +394,12 @@ onMounted(() => {
   syncCanvasSize();
 });
 onBeforeUnmount(cleanup);
+onBeforeUnmount(onThemeChange(() => redraw()));
 
 defineExpose({ serialise, deserialise, forceResize, cleanup });
 </script>
 
+<style scoped src="./nkdWidget.css"></style>
 <style scoped>
-.nkd-root {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  box-sizing: border-box;
-  background: var(--comfy-menu-bg, #1a1c22);
-  border: 1px solid var(--border-color, #2a2d36);
-  border-radius: 6px;
-  overflow: hidden;
-  font: 11px Inter, sans-serif;
-}
-.nkd-root, .nkd-root *, .nkd-root *::before, .nkd-root *::after { box-sizing: border-box; }
-.nkd-canvas {
-  width: 100%;
-  aspect-ratio: 400 / 160;
-  height: auto;
-  display: block;
-  flex: 0 0 auto;
-  touch-action: none;
-}
-.nkd-bar {
-  flex: 0 0 auto;
-  background: var(--comfy-menu-bg, #1a1c22);
-  border-top: 1px solid var(--border-color, #2a2d36);
-}
-.nkd-row { display: flex; align-items: center; gap: 6px; padding: 4px 8px; min-height: 26px; }
-.nkd-spacer { flex: 1 1 auto; }
-.nkd-hint {
-  font-size: 9.5px;
-  color: rgba(255,255,255,0.32);
-  opacity: 0.7;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.nkd-info {
-  font: 10px monospace;
-  font-variant-numeric: tabular-nums;
-  color: rgba(180,210,255,0.65);
-  white-space: nowrap;
-}
-.nkd-btn {
-  background: var(--comfy-input-bg, #252830);
-  border: 1px solid var(--border-color, #3a3d46);
-  color: var(--input-text, rgba(255,255,255,0.65));
-  border-radius: 5px;
-  padding: 2px 8px;
-  font-size: 11px;
-  transition: border-color 0.12s, color 0.12s, background 0.12s;
-  cursor: pointer;
-}
-.nkd-btn:hover { border-color: #4ab4ff; color: rgba(255,255,255,0.95); }
-.nkd-btn.on { border-color: #4ab4ff; color: #4ab4ff; }
+.nkd-canvas { width: 100%; aspect-ratio: 400 / 160; height: auto; display: block; flex: 0 0 auto; touch-action: none; }
 </style>

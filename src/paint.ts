@@ -155,24 +155,51 @@ async function sha1Name(blob: Blob, prefix: string): Promise<string> {
   return prefix + Array.from(d.slice(0, 8), (b) => b.toString(16).padStart(2, "0")).join("") + ".png";
 }
 
-const BTN_CSS = "background:#252830;color:#c8d0e0;border:1px solid #3a3d46;border-radius:4px;" +
-  "font:11px sans-serif;padding:2px 7px;cursor:pointer;flex:0 0 auto;height:22px;" +
-  "display:inline-flex;align-items:center;gap:4px;";
-const ON_CSS = "border-color:#4ab4ff;color:#4ab4ff;";
+const FG = "var(--foreground,#efefef)";
+const BTN_CSS = `color:${FG};border:0;border-radius:6px;` +
+  "font:11px sans-serif;padding:0 7px;cursor:pointer;flex:0 0 auto;height:24px;min-width:24px;" +
+  "display:inline-flex;align-items:center;justify-content:center;gap:4px;";
+const ON_CSS = `background:color-mix(in srgb,${FG} 16%,transparent);`;
+const ICONS: Record<string, string> = {
+  pencil: '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/>',
+  eraser: '<path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/>',
+  lasso: '<path d="M3.704 14.467A10 8 0 0 1 2 10a10 8 0 0 1 20 0 10 8 0 0 1-10 8 10 8 0 0 1-5.181-1.158"/><path d="M7 22a5 5 0 0 1-2-3.994"/><circle cx="5" cy="16" r="2"/>',
+  copy: '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+  undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/>',
+  redo: '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5A5.5 5.5 0 0 0 9.5 20H13"/>',
+  trash: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/>',
+  expand: '<path d="M15 3h6v6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/><path d="M9 21H3v-6"/>',
+  eye: '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>',
+};
+const iconSvg = (name: string) =>
+  `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ` +
+  `stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
+const mix = (pct: number) => `color-mix(in srgb,${FG} ${pct}%,transparent)`;
+const cssVar = (el: Element, name: string, fallback: string) =>
+  getComputedStyle(el).getPropertyValue(name).trim() || fallback;
+export function ensurePaintStyles() {
+  if (document.getElementById("nkd-paint-style")) return;
+  const s = document.createElement("style");
+  s.id = "nkd-paint-style";
+  s.textContent = `.nkd-pt-btn{background:transparent}.nkd-pt-btn:hover{background:${mix(10)}}` +
+    `.nkd-pt-txt{background:${mix(7)}}.nkd-pt-seg{display:inline-flex;gap:2px;padding:2px;border-radius:8px;background:${mix(7)}}` +
+    `.nkd-pt-seg .nkd-pt-txt{background:transparent}.nkd-pt-seg-float{display:contents}`;
+  document.head.appendChild(s);
+}
 // The same buttons, full screen: round and borderless in a floating bar, like the other NKD
 // editors. The toolbar is ONE set of elements that moves between the node and the modal, so
 // the look is two style strings rather than two toolbars.
-const BTN_FLOAT = "background:transparent;color:#c8d0e0;border:0;border-radius:999px;" +
+const BTN_FLOAT = `background:transparent;color:${FG};border:0;border-radius:999px;` +
   "font:11px sans-serif;padding:0 9px;cursor:pointer;flex:0 0 auto;height:30px;min-width:30px;" +
   "display:inline-flex;align-items:center;justify-content:center;gap:5px;";
-const ON_FLOAT = "background:#4ab4ff;color:#0c0d10;";
-const BAR_CSS = "display:flex;flex-direction:column;gap:4px;padding:4px 8px;" +
-  "background:#1a1c22;border-bottom:1px solid #2a2d36;font:11px sans-serif;color:#c8d0e0;";
+const ON_FLOAT = `background:${mix(18)};`;
+const BAR_CSS = "display:flex;flex-direction:column;gap:4px;padding:6px 8px;" +
+  `background:var(--card,#1a1c22);font:11px sans-serif;color:${FG};`;
 const BAR_SEAT = 64;   // px kept free under the full-screen canvas for the floating bar
 const BAR_FLOAT = "position:absolute;left:20px;right:20px;bottom:" + (BAR_SEAT - 42) / 2 + "px;margin:0 auto;" +
   "width:fit-content;display:flex;flex-direction:row;flex-wrap:wrap;justify-content:center;align-items:center;" +
-  "gap:2px 12px;padding:6px 10px;background:rgba(26,28,34,0.86);border-radius:20px;" +
-  "font:11px sans-serif;color:#c8d0e0;z-index:3;";
+  "gap:2px 12px;padding:6px 10px;background:color-mix(in srgb,var(--card,#1a1c22) 88%,transparent);border-radius:20px;" +
+  `font:11px sans-serif;color:${FG};z-index:3;`;
 
 // ── widget ────────────────────────────────────────────────────────────────────
 
@@ -224,8 +251,9 @@ export function setupPaintWidget(node: any, o: PaintOpts): PaintHandle | undefin
   // ── DOM ──
   const root = document.createElement("div");
   root.className = "nkd-paint-wrap";
-  root.style.cssText = "display:flex;flex-direction:column;background:#111318;" +
-    "border:1px solid #2a2d36;border-radius:6px;overflow:hidden;width:100%;";
+  root.style.cssText = "display:flex;flex-direction:column;background:var(--background,#111318);" +
+    "border:1px solid var(--border,#2a2d36);border-radius:6px;overflow:hidden;width:100%;";
+  ensurePaintStyles();
   const bar = document.createElement("div");
   bar.style.cssText = BAR_CSS;
   // Which look the toolbar wears: the node's, or the full-screen float's (see expand()).
@@ -239,8 +267,9 @@ export function setupPaintWidget(node: any, o: PaintOpts): PaintHandle | undefin
   function btn(icon: string, title: string, label?: string): HTMLButtonElement {
     const b = document.createElement("button");
     b.style.cssText = BTN; b.title = title;
+    b.className = label ? "nkd-pt-btn nkd-pt-txt" : "nkd-pt-btn";
     allBtns.push(b);
-    b.innerHTML = `${icon ? `<i class="pi ${icon}" style="font-size:11px;color:inherit"></i>` : ""}${label ? `<span>${label}</span>` : ""}`;
+    b.innerHTML = `${icon ? iconSvg(icon) : ""}${label ? `<span>${label}</span>` : ""}`;
     return b;
   }
   // A slider's number, shown full screen (the node's bar has no room for four more columns).
@@ -255,11 +284,11 @@ export function setupPaintWidget(node: any, o: PaintOpts): PaintHandle | undefin
     const inp = document.createElement("input");
     inp.type = "range"; inp.min = String(min); inp.max = String(max); inp.step = String(step);
     inp.value = String(get()); inp.dataset.default = String(get());
-    inp.style.cssText = `width:${width}px;height:12px;margin:0;accent-color:#4ab4ff;`;
+    inp.style.cssText = `width:${width}px;height:12px;margin:0;accent-color:${FG};`;
     inp.addEventListener("input", () => { set(Number(inp.value)); scheduleDraw(); });
     inp.addEventListener("pointerdown", (e) => e.stopPropagation());
     const out = document.createElement("span");
-    out.style.cssText = "display:none;min-width:38px;text-align:right;color:#dcdce0;font-variant-numeric:tabular-nums;";
+    out.style.cssText = `display:none;min-width:38px;text-align:right;color:${FG};font-variant-numeric:tabular-nums;`;
     wrap.append(span, inp, out);
     (wrap as any)._inp = inp;
     allRanges.push(inp);
@@ -267,33 +296,36 @@ export function setupPaintWidget(node: any, o: PaintOpts): PaintHandle | undefin
     return wrap;
   }
 
-  const brushBtn = btn("pi-pencil", "Brush (B)");
-  const eraserBtn = btn("pi-eraser", "Eraser (E). The right button erases with any tool");
-  const lassoBtn = btn("", o.mask
+  const brushBtn = btn("pencil", "Brush (B)");
+  const eraserBtn = btn("eraser", "Eraser (E). The right button erases with any tool");
+  const lassoBtn = btn("lasso", o.mask
     ? "Lasso fill (L): drag to draw a shape, or click corners and close on the first point, double-click or Enter. Alt, the right button or the eraser takes it away."
-    : "Lasso fill (L): drag to draw a shape, or click corners and close on the first point, double-click or Enter. With the eraser or the right button it erases.",
-    "Lasso");
-  const cloneBtn = btn("pi-clone", "Clone (S): Alt+click sets the source, then paint. The offset holds across strokes until the next Alt+click", "Clone");
+    : "Lasso fill (L): drag to draw a shape, or click corners and close on the first point, double-click or Enter. With the eraser or the right button it erases.");
+  const cloneBtn = btn("copy", "Clone (S): Alt+click sets the source, then paint. The offset holds across strokes until the next Alt+click", "Clone");
   const healBtn = btn("", "Heal (J): Clone that blends in. On release the patch keeps the source's texture and takes the light and colour around it", "Heal");
   const colorIn = document.createElement("input");
   colorIn.type = "color"; colorIn.value = P.nkdPaintColor; colorIn.title = "Brush colour (Alt+click picks from the canvas, X swaps black/white)";
-  colorIn.style.cssText = "width:22px;height:22px;padding:0;border:1px solid #3a3d46;border-radius:4px;background:none;cursor:pointer;flex:0 0 auto;";
+  colorIn.style.cssText = "width:22px;height:22px;padding:0;border:1px solid var(--border,#3a3d46);border-radius:4px;background:none;cursor:pointer;flex:0 0 auto;";
   colorIn.addEventListener("input", () => { P.nkdPaintColor = colorIn.value; });
   colorIn.addEventListener("pointerdown", (e) => e.stopPropagation());
   const swatch = (hex: string) => {
     const s = document.createElement("button");
-    s.style.cssText = `width:14px;height:14px;border-radius:3px;border:1px solid #3a3d46;background:${hex};cursor:pointer;padding:0;flex:0 0 auto;`;
+    s.style.cssText = `width:14px;height:14px;border-radius:3px;border:1px solid var(--border,#3a3d46);background:${hex};cursor:pointer;padding:0;flex:0 0 auto;`;
     s.title = hex; s.addEventListener("click", () => setColor(hex));
     return s;
   };
   const whiteSw = swatch("#ffffff"), blackSw = swatch("#000000");
-  const undoBtn = btn("pi-undo", "Undo (Ctrl+Z)");
-  const redoBtn = btn("pi-refresh", "Redo (Ctrl+Shift+Z)");
-  const clearBtn = btn("pi-trash", "Clear the layer", "Clear");
+  const undoBtn = btn("undo", "Undo (Ctrl+Z)");
+  const redoBtn = btn("redo", "Redo (Ctrl+Shift+Z)");
+  const clearBtn = btn("trash", "Clear the layer");
   clearBtn.style.marginLeft = "auto";
-  const expandBtn = btn("pi-window-maximize", "Full-screen view");
-  row1.append(brushBtn, eraserBtn, lassoBtn);
-  if (!o.mask) row1.append(cloneBtn, healBtn, colorIn, whiteSw, blackSw);
+  const expandBtn = btn("expand", "Full-screen view");
+  const seg = document.createElement("span");
+  seg.className = "nkd-pt-seg";
+  seg.append(brushBtn, eraserBtn);
+  if (!o.mask) seg.append(cloneBtn, healBtn);
+  row1.append(seg, lassoBtn);
+  if (!o.mask) row1.append(colorIn, whiteSw, blackSw);
   row1.append(undoBtn, redoBtn, clearBtn, expandBtn);
 
   const sizeR = range("Size", 1, SIZE_MAX, 1, () => P.nkdPaintSize, (v) => { P.nkdPaintSize = v; },
@@ -301,7 +333,7 @@ export function setupPaintWidget(node: any, o: PaintOpts): PaintHandle | undefin
   const opR = range("Opacity", 0.05, 1, 0.01, () => P.nkdPaintOpacity, (v) => { P.nkdPaintOpacity = v; });
   const hardR = range("Hard", 0, 1, 0.01, () => P.nkdPaintHardness, (v) => { P.nkdPaintHardness = v; });
   const baseR = range("Base", 0, 1, 0.01, () => P.nkdPaintBase, (v) => { P.nkdPaintBase = v; });
-  const viewBtn = btn("pi-eye", "View (V): mask over the image, outside dimmed, mask alone. Shift+click or Shift+V hides the mask", "Overlay");
+  const viewBtn = btn("eye", "View (V): mask over the image, outside dimmed, mask alone. Shift+click or Shift+V hides the mask", "Overlay");
   row2.append(sizeR, opR, hardR, o.mask ? viewBtn : baseR);
   const sizeInp: HTMLInputElement = (sizeR as any)._inp;
   const hardInp: HTMLInputElement = (hardR as any)._inp;
@@ -322,6 +354,9 @@ export function setupPaintWidget(node: any, o: PaintOpts): PaintHandle | undefin
   // Redraw whenever the canvas box changes: the modal lays out after it opens.
   const cvObserver = new ResizeObserver(() => scheduleDraw());
   cvObserver.observe(cv);
+  const themeObserver = new MutationObserver(() => scheduleDraw());
+  themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["class", "style", "data-theme"] });
+  themeObserver.observe(document.head, { childList: true, subtree: true, characterData: true });
 
   function setColor(hex: string) {
     P.nkdPaintColor = hex; colorIn.value = hex;
@@ -343,7 +378,7 @@ export function setupPaintWidget(node: any, o: PaintOpts): PaintHandle | undefin
     baseR.style.display = base ? "" : "none";
     if (o.mask) {
       viewBtn.lastElementChild!.textContent = maskHidden ? "Hidden" : VIEW_LABEL[P.nkdMaskView as MaskView];
-      viewBtn.style.cssText = BTN + (maskHidden ? (popped ? "background:#e0a040;color:#0c0d10;" : "border-color:#e0a040;color:#e0a040;") : "");
+      viewBtn.style.cssText = BTN + (maskHidden ? (popped ? "background:var(--warning,#e0a040);color:#0c0d10;" : "border-color:var(--warning,#e0a040);color:var(--warning,#e0a040);") : "");
     }
     cv.style.cursor = altHeld && !o.mask ? (cloning() ? "crosshair" : PIPETTE) : P.nkdPaintLasso ? "crosshair" : "none";
   }
@@ -374,6 +409,7 @@ export function setupPaintWidget(node: any, o: PaintOpts): PaintHandle | undefin
    *  syncToolbar() puts the on-states and the dimming back, so nothing is left half-way. */
   function dressBar(float: boolean) {
     popped = float;
+    seg.classList.toggle("nkd-pt-seg-float", float);
     BTN = float ? BTN_FLOAT : BTN_CSS;
     ON = float ? ON_FLOAT : ON_CSS;
     bar.style.cssText = float ? BAR_FLOAT : BAR_CSS;
@@ -382,7 +418,7 @@ export function setupPaintWidget(node: any, o: PaintOpts): PaintHandle | undefin
     expandBtn.style.display = float ? "none" : "";   // already full screen
     for (const r of allRanges) {
       r.classList.toggle("nkd-ui-range", float);
-      r.style.cssText = float ? "width:96px;" : `width:54px;height:12px;margin:0;accent-color:#4ab4ff;`;
+      r.style.cssText = float ? "width:96px;" : `width:54px;height:12px;margin:0;accent-color:${FG};`;
     }
     for (const r of readouts) r.out.style.display = float ? "inline-block" : "none";
     syncToolbar();
@@ -549,7 +585,7 @@ export function setupPaintWidget(node: any, o: PaintOpts): PaintHandle | undefin
     const bw = Math.round(W * dpr), bh = Math.round(H * dpr);
     if (cv.width !== bw || cv.height !== bh) { cv.width = bw; cv.height = bh; }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = "#111318"; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = cssVar(cv, "--background", "#111318"); ctx.fillRect(0, 0, W, H);
     const lw = L.width * s, lh = L.height * s;
     ctx.save();
     ctx.beginPath(); ctx.rect(ox, oy, lw, lh); ctx.clip();

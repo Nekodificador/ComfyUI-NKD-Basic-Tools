@@ -169,26 +169,7 @@ onBeforeUnmount(cleanup);
 defineExpose({ refreshExternal, forceResize, cleanup });
 </script>
 
+<style scoped src="./nkdWidget.css"></style>
 <style scoped>
-.nkd-root {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  box-sizing: border-box;
-  background: var(--comfy-menu-bg, #1a1c22);
-  border: 1px solid var(--border-color, #2a2d36);
-  border-radius: 6px;
-  overflow: hidden;
-  font: 11px Inter, sans-serif;
-}
-.nkd-root, .nkd-root *, .nkd-root *::before, .nkd-root *::after { box-sizing: border-box; }
 .nkd-canvas { width: 100%; height: auto; display: block; flex: 0 0 auto; }
-.nkd-bar {
-  flex: 0 0 auto;
-  background: var(--comfy-menu-bg, #1a1c22);
-  border-top: 1px solid var(--border-color, #2a2d36);
-}
-.nkd-row { display: flex; align-items: center; gap: 6px; }
-.nkd-row--controls { padding: 5px 8px; }
-.nkd-hint { font-size: 9.5px; color: rgba(255,255,255,0.32); opacity: 0.7; white-space: nowrap; }
 </style>

@@ -13,7 +13,7 @@
 import { app as comfyApp } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
 import { findW, hideWidget, mountDomWidget } from "./domHost";
-import { openNkdModal, nkdFloat, nkdIcon, nkdSep, nkdHelp, type NkdModal, type NkdShortcuts } from "./nkd_modal";
+import { openNkdModal, nkdFloat, nkdIcon, nkdLucide, nkdSep, nkdHelp, type NkdModal, type NkdShortcuts } from "./nkd_modal";
 import { resolveSource, viewUrl } from "./mediaProbe";
 
 const NODE_NAME = "NKDMaskPicker";
@@ -324,15 +324,16 @@ class PickerState {
   }
 }
 
-const BTN = "background:#252830;color:#c8d0e0;border:1px solid #3a3d46;border-radius:4px;" +
-  "font:11px sans-serif;padding:2px 8px;cursor:pointer;height:22px;display:inline-flex;" +
-  "align-items:center;gap:4px;";
-const ON = "border-color:#4ab4ff;color:#4ab4ff;";
+// Same look as Paint's toolbar: borderless, theme colours, a neutral fill when on.
+const BTN = "background:color-mix(in srgb,var(--foreground,#c8d0e0) 7%,transparent);color:var(--foreground,#c8d0e0);" +
+  "border:0;border-radius:6px;font:11px sans-serif;padding:0 7px;cursor:pointer;height:24px;min-width:24px;" +
+  "display:inline-flex;align-items:center;justify-content:center;gap:4px;flex:0 0 auto;";
+const ON = "background:color-mix(in srgb,var(--foreground,#c8d0e0) 18%,transparent);";
 
 function button(icon: string, label: string, onClick: () => void, title = ""): HTMLButtonElement {
   const b = document.createElement("button");
   b.style.cssText = BTN;
-  b.innerHTML = `<i class="pi ${icon}" style="font-size:11px"></i>${label}`;
+  b.innerHTML = nkdLucide(icon, 12) + label;
   b.title = title;
   b.addEventListener("pointerdown", (e) => e.stopPropagation());
   b.onclick = (e) => { e.stopPropagation(); onClick(); };
@@ -379,30 +380,30 @@ function makeView(state: PickerState,
     ? `position:relative;display:flex;flex-direction:column;align-items:center;width:100%;box-sizing:border-box;padding-bottom:${BAR_SEAT}px;`
     : "display:flex;flex-direction:column;gap:6px;width:100%;";
   const bar = document.createElement("div");
-  bar.style.cssText = "display:flex;gap:4px;align-items:center;flex-wrap:nowrap;";
+  bar.style.cssText = "display:flex;gap:4px;align-items:center;flex-wrap:wrap;";
   // One call site for both looks: a labelled bar button on the node, a round icon in a float.
   const mk = (icon: string, label: string, onClick: () => void, title = ""): HTMLButtonElement =>
-    big ? nkdIcon(icon.replace(/^pi-/, ""), title || label, onClick) : button(icon, label, onClick, title);
+    big ? nkdIcon(icon, title || label, onClick) : button(icon, label, onClick, title);
   const paint = (b: HTMLElement, on: boolean, shown = true) => {
     if (big) { b.classList.toggle("on", on); b.style.display = shown ? "" : "none"; }
     else b.style.cssText = BTN + (shown ? "" : "display:none;") + (on ? ON : "");
   };
-  const imgBtn = mk("pi-image", "Image", () => { state.showMask = false; state.redraw(); }, big ? "Show the image" : "");
-  const maskBtn = mk("pi-circle-fill", "Mask", () => { state.showMask = true; state.redraw(); }, big ? "Show the mask" : "");
+  const imgBtn = mk("image", "Image", () => { state.showMask = false; state.redraw(); }, big ? "Show the image" : "");
+  const maskBtn = mk("circle-fill", "Mask", () => { state.showMask = true; state.redraw(); }, big ? "Show the mask" : "");
   const status = document.createElement("span");
   if (big) status.className = "nkd-modal-status";
-  else status.style.cssText = "flex:1;font:11px sans-serif;color:rgba(255,255,255,0.45);white-space:nowrap;" +
+  else status.style.cssText = "flex:1 1 60px;min-width:0;font:11px sans-serif;color:var(--muted-foreground,rgba(255,255,255,0.45));white-space:nowrap;" +
     "overflow:hidden;text-overflow:ellipsis;";
-  const objBtn = mk("pi-plus", "Object", () => { state.current = state.nextGroup(); state.redraw(); },
+  const objBtn = mk("plus", "Object", () => { state.current = state.nextGroup(); state.redraw(); },
     "Start another object: the next points make their own mask");
-  const liveBtn = mk("pi-bolt", "Live", () => {
+  const liveBtn = mk("zap", "Live", () => {
     state.live = !state.live; state.saveLive();
     if (state.live && state.objects().length) state.changed(); else state.redraw();
   }, "Show the mask after every point. Off: only when the workflow runs");
   // Full screen Analyze is spelled out: it is the one button that starts work on the server.
   const analyzeBtn = big
     ? nkdIcon("Analyze", "Find every object in the image", actions.analyze, true)
-    : button("pi-refresh", "Analyze", actions.analyze, "Find every object in the image");
+    : button("refresh-cw", "Analyze", actions.analyze, "Find every object in the image");
   if (big) analyzeBtn.classList.add("run");   // it queues the node: ComfyUI's Run yellow
   // Detail Level, full screen only: four steps, so four buttons rather than a slider. It lives
   // on the node as a widget; changing it here writes that widget and analyzes again, because a
@@ -434,8 +435,8 @@ function makeView(state: PickerState,
       nkdHelp(modal, root, state.pointsOnly() ? KEYS_POINTS : KEYS_OBJECTS));
   } else {
     bar.append(imgBtn, maskBtn, status, objBtn, liveBtn, analyzeBtn,
-      button("pi-times", "", () => state.clear(), "Clear the selection"));
-    if (actions.expand) bar.append(button("pi-expand", "", actions.expand, "Open full screen"));
+      button("x", "", () => state.clear(), "Clear the selection"));
+    if (actions.expand) bar.append(button("expand", "", actions.expand, "Open full screen"));
   }
 
   const canvas = document.createElement("canvas");

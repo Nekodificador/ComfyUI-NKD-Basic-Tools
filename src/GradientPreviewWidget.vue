@@ -21,6 +21,7 @@
 
 <script setup lang="ts">
 import { onMounted, onBeforeUnmount, ref } from "vue";
+import { themeFg, themeBg, onThemeChange } from "./canvasTheme";
 import { buildRampLut, expandStops, parseInterp } from "./rampInterp";
 
 interface Pt { pos: number; color: string }
@@ -267,7 +268,7 @@ function redraw() {
   if (!ctx) return;
   computeFitRect();
   ctx.clearRect(0, 0, BOX_W, BOX_H);
-  ctx.fillStyle = "#111318";
+  ctx.fillStyle = themeBg(1);
   ctx.fillRect(0, 0, BOX_W, BOX_H);
 
   const shape = props.getShape() || "Linear";
@@ -363,7 +364,7 @@ function drawTooltip(at: Vec, text: string) {
   let ty = at[1] - 12 - h;
   if (ty < 2) ty = at[1] + 12; // flip below if too close to the top
   ctx.fillStyle = "rgba(15,18,26,0.88)";
-  ctx.strokeStyle = dragging ? "rgba(255,107,107,0.6)" : "rgba(74,180,255,0.5)";
+  ctx.strokeStyle = "rgba(232,238,248,0.3)";
   ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.moveTo(tx + 4, ty);
@@ -393,7 +394,7 @@ function drawHandle(pos: Vec, which: "p0" | "p1", label: string) {
   ctx.shadowOffsetY = 1;
   ctx.beginPath();
   ctx.arc(pos[0], pos[1], r, 0, Math.PI * 2);
-  ctx.fillStyle = which === "p0" ? "#4ab4ff" : "#ffd166";
+  ctx.fillStyle = "#e8eef8";
   ctx.fill();
   ctx.restore();
   ctx.lineWidth = 1.5;
@@ -554,63 +555,12 @@ onMounted(() => {
   syncCanvasSize();
 });
 onBeforeUnmount(cleanup);
+onBeforeUnmount(onThemeChange(() => redraw()));
 
 defineExpose({ serialise, deserialise, refreshExternal, forceResize, cleanup, setSentImage });
 </script>
 
+<style scoped src="./nkdWidget.css"></style>
 <style scoped>
-.nkd-root {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  box-sizing: border-box;
-  background: var(--comfy-menu-bg, #1a1c22);
-  border: 1px solid var(--border-color, #2a2d36);
-  border-radius: 6px;
-  overflow: hidden;
-  font: 11px Inter, sans-serif;
-}
-.nkd-root, .nkd-root *, .nkd-root *::before, .nkd-root *::after {
-  box-sizing: border-box;
-}
-.nkd-canvas {
-  width: 100%;
-  aspect-ratio: 320 / 210;
-  height: auto;
-  display: block;
-  cursor: default;
-  flex: 0 0 auto;
-}
-.nkd-bar {
-  flex: 0 0 auto;
-  background: var(--comfy-menu-bg, #1a1c22);
-  border-top: 1px solid var(--border-color, #2a2d36);
-}
-.nkd-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.nkd-row--controls { padding: 5px 8px; }
-.nkd-spacer { flex: 1 1 auto; }
-.nkd-hint {
-  font-size: 9.5px;
-  color: rgba(255,255,255,0.32);
-  opacity: 0.7;
-  white-space: nowrap;
-}
-.nkd-btn {
-  background: var(--comfy-input-bg, #252830);
-  border: 1px solid var(--border-color, #3a3d46);
-  color: var(--input-text, rgba(255,255,255,0.65));
-  border-radius: 5px;
-  padding: 2px 8px;
-  font-size: 11px;
-  cursor: pointer;
-  transition: border-color 0.12s, color 0.12s, background 0.12s;
-}
-.nkd-btn:hover {
-  border-color: #4ab4ff;
-  color: rgba(255,255,255,0.95);
-}
+.nkd-canvas { width: 100%; aspect-ratio: 320 / 210; height: auto; display: block; cursor: default; flex: 0 0 auto; }
 </style>
