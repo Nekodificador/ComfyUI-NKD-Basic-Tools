@@ -11,6 +11,7 @@ from .nkd_gradient_generate import NKDGradientGenerate
 from .nkd_curves import NKDCurves
 from .nkd_film_grain import NKDFilmGrain
 from .nkd_noise import NKDNoise
+from .nkd_solid_color import NKDSolidColor
 from .nkd_frequency import NKDFrequencySeparate, NKDFrequencyCombine
 from .nkd_color_warp import NKDColorWarp
 from .nkd_mask_ops import NKDMaskOps, NKDMaskOpsLean
@@ -70,6 +71,7 @@ class NKDBasicToolsExtension(ComfyExtension):
             NKDCurves,
             NKDFilmGrain,
             NKDNoise,
+            NKDSolidColor,
             NKDFrequencySeparate,
             NKDFrequencyCombine,
             NKDColorWarp,
@@ -122,6 +124,7 @@ NODE_CLASS_MAPPINGS = {
     "NKDCurves": NKDCurves,
     "NKDFilmGrain": NKDFilmGrain,
     "NKDNoise": NKDNoise,
+    "NKDSolidColor": NKDSolidColor,
     "NKDFrequencySeparate": NKDFrequencySeparate,
     "NKDFrequencyCombine": NKDFrequencyCombine,
     "NKDColorWarp": NKDColorWarp,
@@ -161,6 +164,7 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "NKDCurves": "😺NKD Curves",
     "NKDFilmGrain": "😺NKD Film Grain",
     "NKDNoise": "😺NKD Noise",
+    "NKDSolidColor": "😺NKD Solid Color",
     "NKDFrequencySeparate": "😺NKD Frequency Separate",
     "NKDFrequencyCombine": "😺NKD Frequency Combine",
     "NKDColorWarp": "😺NKD Color Warp",
