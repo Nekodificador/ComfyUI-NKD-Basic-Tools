@@ -18,6 +18,8 @@ import { findW, hideWidget, mountDomWidget } from "./domHost";
 import { checker } from "./paint";
 import { FINE_GAIN } from "./fine_drag";
 import { blendFrame, isBlended } from "./merge_blend";
+import { themeFg, themeBg, onThemeChange } from "./canvasTheme";
+import { nkdLucide } from "./nkd_modal";
 
 const NODE_NAME = "NKDMerge";
 const EXT_NAME = "NKD.BasicTools.Merge";
@@ -63,10 +65,32 @@ const HANDLE_HIT = 9;
 const ROTATE_OFFSET = 20;      // canvas px above the foreground's top edge
 const SNAP_PX = 8;             // canvas px within which an edge or centre sticks
 
+// The handles sit on the picture, so they stay light; the backdrop follows the theme.
+// Snap guides keep their colour: they mean "this edge is locked".
 const C = {
-  bg: "#111318", frame: "rgba(255,255,255,0.35)", dim: "rgba(0,0,0,0.55)",
-  box: "#4ab4ff", hover: "#ffd166", guide: "#ff6b6b",
+  get bg() { return themeBg(1); }, get frame() { return themeFg(0.35); }, dim: "rgba(0,0,0,0.55)",
+  box: "rgba(232,238,248,0.85)", hover: "#ffffff", guide: "#ff6b6b",
 };
+
+// Same look as Sigmas Curve: no frame, theme colours, borderless controls with a soft fill.
+const CSS = `
+.nkd-merge { display: flex; flex-direction: column; width: 100%; overflow: hidden; border-radius: 8px;
+  background: var(--background); color: var(--foreground); font: 11px var(--font-family, Inter, sans-serif); }
+.nkd-merge .nkd-mg-toggle { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%;
+  border: 0; background: transparent; color: var(--muted-foreground); font: inherit; cursor: pointer; }
+.nkd-merge .nkd-mg-toggle:hover { color: var(--foreground); }
+.nkd-merge .nkd-mg-bar, .nkd-merge .nkd-mg-transport { display: flex; align-items: center; gap: 6px; padding: 0 8px; }
+.nkd-merge .nkd-mg-label { color: var(--muted-foreground); flex: 0 0 auto; }
+.nkd-merge .nkd-mg-field { width: 46px; height: 22px; padding: 0 4px; border: 0; border-radius: 6px; flex: 0 0 auto;
+  background: color-mix(in srgb, var(--foreground) 7%, transparent); color: var(--foreground); font: inherit; outline: none; }
+.nkd-merge .nkd-mg-field:focus { box-shadow: inset 0 0 0 1px var(--ring); }
+.nkd-merge .nkd-mg-btn { height: 22px; padding: 0 8px; border: 0; border-radius: 6px; flex: 0 0 auto; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: color-mix(in srgb, var(--foreground) 7%, transparent); color: var(--foreground); font: inherit; }
+.nkd-merge .nkd-mg-btn:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent); }
+.nkd-merge .nkd-mg-scrub { flex: 1; accent-color: var(--foreground); }
+`;
+let cssInjected = false;
 
 function parseT(json: string): T {
   try {
@@ -130,35 +154,34 @@ function setupMergeWidget(node: any): void {
   const src = () => sources.get(String(node.id)) ?? null;
 
   // ── DOM ────────────────────────────────────────────────────────────────────
+  if (!cssInjected) {
+    const s = document.createElement("style");
+    s.textContent = CSS;
+    document.head.appendChild(s);
+    cssInjected = true;
+  }
   const root = document.createElement("div");
-  root.style.cssText = "display:flex;flex-direction:column;background:#111318;" +
-    "border:1px solid #2a2d36;border-radius:6px;overflow:hidden;width:100%;";
+  root.className = "nkd-merge";
   const bar = document.createElement("div");
-  bar.style.cssText = `display:flex;align-items:center;gap:6px;height:${BAR_H}px;` +
-    "padding:0 8px;background:#1a1c22;border-bottom:1px solid #2a2d36;" +
-    "font:11px sans-serif;color:#c8d0e0;";
-  const fieldCss = "width:46px;background:#252830;color:#c8d0e0;border:1px solid #3a3d46;" +
-    "border-radius:4px;font:11px sans-serif;padding:2px 3px;flex:0 0 auto;";
-  const btnCss = "background:#252830;color:#c8d0e0;border:1px solid #3a3d46;" +
-    "border-radius:4px;font:11px sans-serif;padding:2px 7px;cursor:pointer;flex:0 0 auto;";
+  bar.className = "nkd-mg-bar";
+  bar.style.height = `${BAR_H}px`;
   // Preview on/off: view-only state, so it lives in properties (like Crop's aspect), not in
   // an execute() input. Folded, the node is just the bar: the numbers still work.
   node.properties.nkdMergePreview = node.properties.nkdMergePreview ?? true;
   const showing = () => node.properties.nkdMergePreview !== false;
   const toggleBtn = document.createElement("button");
-  toggleBtn.style.cssText = "display:flex;align-items:center;justify-content:center;gap:6px;" +
-    `width:100%;height:${TOGGLE_H}px;background:#1a1c22;color:#c8d0e0;border:0;` +
-    "border-bottom:1px solid #2a2d36;font:11px sans-serif;cursor:pointer;";
-  const toggleIcon = document.createElement("i");
-  toggleIcon.style.cssText = "font-size:10px;color:inherit;";
+  toggleBtn.className = "nkd-mg-toggle";
+  toggleBtn.style.height = `${TOGGLE_H}px`;
+  const toggleIcon = document.createElement("span");
+  toggleIcon.style.display = "inline-flex";
   const toggleText = document.createElement("span");
   toggleBtn.append(toggleIcon, toggleText);
   const field = (label: string, title: string) => {
     const l = document.createElement("span");
     l.textContent = label; l.title = title;
-    l.style.cssText = "opacity:0.6;flex:0 0 auto;";
+    l.className = "nkd-mg-label";
     const i = document.createElement("input");
-    i.type = "number"; i.title = title; i.style.cssText = fieldCss;
+    i.type = "number"; i.title = title; i.className = "nkd-mg-field";
     bar.append(l, i);
     return i;
   };
@@ -167,21 +190,21 @@ function setupMergeWidget(node: any): void {
   const sIn = field("%", "Scale, on top of what `fit` sets");
   const aIn = field("°", "Rotation, clockwise");
   const centerBtn = document.createElement("button");
-  centerBtn.textContent = "Center"; centerBtn.style.cssText = btnCss + "margin-left:auto;";
+  centerBtn.textContent = "Center"; centerBtn.className = "nkd-mg-btn"; centerBtn.style.marginLeft = "auto";
   const resetBtn = document.createElement("button");
-  resetBtn.textContent = "Reset"; resetBtn.style.cssText = btnCss;
+  resetBtn.textContent = "Reset"; resetBtn.className = "nkd-mg-btn";
   bar.append(centerBtn, resetBtn);
 
   const canvas = document.createElement("canvas");
   canvas.style.cssText = "display:block;width:100%;cursor:default;touch-action:none;";
 
   const transport = document.createElement("div");
-  transport.style.cssText = "display:none;align-items:center;gap:6px;height:26px;" +
-    "padding:0 8px;background:#1a1c22;border-top:1px solid #2a2d36;";
+  transport.className = "nkd-mg-transport";
+  transport.style.cssText = `display:none;height:${TRANSPORT_H}px;`;
   const playBtn = document.createElement("button");
-  playBtn.textContent = "▶"; playBtn.style.cssText = btnCss + "width:26px;padding:2px 0;";
+  playBtn.innerHTML = nkdLucide("play", 12); playBtn.title = "Play"; playBtn.className = "nkd-mg-btn"; playBtn.style.cssText = "width:26px;padding:0;";
   const scrub = document.createElement("input");
-  scrub.type = "range"; scrub.min = "0"; scrub.value = "0"; scrub.style.cssText = "flex:1;";
+  scrub.type = "range"; scrub.min = "0"; scrub.value = "0"; scrub.className = "nkd-mg-scrub";
   transport.append(playBtn, scrub);
   root.append(toggleBtn, bar, canvas, transport);
 
@@ -264,7 +287,7 @@ function setupMergeWidget(node: any): void {
     ctx.fillRect(0, 0, cw, ch);
     const s = src();
     if (!s) {
-      ctx.fillStyle = "rgba(255,255,255,0.45)";
+      ctx.fillStyle = themeFg(0.45);
       ctx.font = "11px sans-serif"; ctx.textAlign = "center";
       ctx.fillText("Run once to place the foreground", cw / 2, ch / 2);
       return;
@@ -515,7 +538,7 @@ function setupMergeWidget(node: any): void {
   }
   function applyPreview() {
     const on = showing();
-    toggleIcon.className = on ? "pi pi-chevron-up" : "pi pi-chevron-down";
+    toggleIcon.innerHTML = nkdLucide(on ? "chevron-up" : "chevron-down", 13);
     toggleText.textContent = on ? "Hide preview" : "Show preview";
     canvas.style.display = on ? "block" : "none";
     if (!on && playing) playBtn.click();
@@ -530,8 +553,8 @@ function setupMergeWidget(node: any): void {
 
   scrub.addEventListener("input", () => { frame = parseInt(scrub.value, 10) || 0; scheduleDraw(); });
   playBtn.onclick = () => {
-    if (playing) { clearInterval(playing); playing = 0; playBtn.textContent = "▶"; return; }
-    playBtn.textContent = "❚❚";
+    if (playing) { clearInterval(playing); playing = 0; playBtn.innerHTML = nkdLucide("play", 12); playBtn.title = "Play"; return; }
+    playBtn.innerHTML = nkdLucide("pause", 12); playBtn.title = "Pause";
     playing = window.setInterval(() => {
       const n = parseInt(scrub.max, 10) + 1;
       frame = (frame + 1) % n;
@@ -582,9 +605,11 @@ function setupMergeWidget(node: any): void {
     applyPreview();
     void fetchSource(String(node.id));
   };
+  const offTheme = onThemeChange(() => scheduleDraw());
   const origRemoved = node.onRemoved;
   node.onRemoved = function (this: any, ...args: any[]) {
     if (playing) clearInterval(playing);
+    offTheme();
     live.delete(node);
     origRemoved?.apply(this, args);
   };
