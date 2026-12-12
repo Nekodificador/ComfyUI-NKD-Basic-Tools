@@ -17,6 +17,7 @@
       @dragover.prevent="onDragOver"
       @drop.prevent="onDrop"
       @click="onEditorClick"
+      @dblclick="onEditorDblClick"
       @contextmenu.stop
       @mousemove="onEditorHover"
     ></div>
@@ -853,16 +854,45 @@ function setSyntax(id: string | undefined, fromUser = false) {
   refreshHighlights();
 }
 
+function highlightAt(x: number, y: number) {
+  return ownRanges.find(({ range }) => Array.from(range.getClientRects()).some((b) =>
+    x >= b.left && x <= b.right && y >= b.top && y <= b.bottom));
+}
+
+// Model references, the ones a double-click can swap (not dialogue, tags or sections).
+const SWAPPABLE = new Set<Kind>(["picture", "video", "audio", "subject", "object", "bad"]);
+// Every reference carries its number; a "bad" without one is an unclosed <d>.
+const swappable = (hit: { range: Range; match: Match } | undefined) =>
+  !!hit && SWAPPABLE.has(hit.match.kind) && /\d/.test(hit.range.toString());
+
 // Highlights carry no title, so the tooltip follows the token under the mouse.
 function onEditorHover(e: MouseEvent) {
   const el = editor.value;
   if (!el) return;
-  let note = "";
-  const { clientX: x, clientY: y } = e;
-  const hit = ownRanges.find(({ range }) => Array.from(range.getClientRects()).some((b) =>
-    x >= b.left && x <= b.right && y >= b.top && y <= b.bottom));
-  if (hit) note = hit.match.note;
+  const hit = highlightAt(e.clientX, e.clientY);
+  let note = hit?.match.note ?? "";
+  if (swappable(hit)) note += " · double-click to swap";
   if (el.title !== note) el.title = note;
+}
+
+// Double-clicking a model reference selects all of it and lists the others to swap it for;
+// the pick goes through acPick like a typed completion, so the reference stays plain text.
+function onEditorDblClick(e: MouseEvent) {
+  const hit = highlightAt(e.clientX, e.clientY);
+  if (!hit || !swappable(hit)) return;
+  e.preventDefault();
+  const current = hit.range.toString().toLowerCase();
+  const items: AcItem[] = completions(profileById(syntax.value), "")
+    .filter((c) => SWAPPABLE.has(c.kind))
+    .sort((a, b) => Number(b.kind === hit.match.kind) - Number(a.kind === hit.match.kind)) // same kind first
+    .map((c) => ({ ...c, name: c.text, connected: true }));
+  if (!items.length) return;
+  const sel = window.getSelection();
+  sel?.removeAllRanges();
+  sel?.addRange(hit.range.cloneRange());
+  saveSelection();
+  openMenu(items, hit.range.cloneRange());
+  acMenu.idx = Math.max(0, items.findIndex((c) => c.text!.toLowerCase() === current));
 }
 
 function cleanup() {
