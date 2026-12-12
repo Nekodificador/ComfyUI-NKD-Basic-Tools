@@ -7616,6 +7616,7 @@ const _hoisted_12 = {
   key: 0,
   class: "nkd-pvar-lib-empty"
 };
+const CHIP_HINT = "Click: swap variable · Shift+click: normal → random 🎲 → cycle 🔁 · drag to move";
 const _sfc_main$7 = /* @__PURE__ */ defineComponent({
   __name: "PromptVariablesWidget",
   props: {
@@ -7660,7 +7661,9 @@ const _sfc_main$7 = /* @__PURE__ */ defineComponent({
       open: false,
       items: [],
       idx: 0,
-      anchorRange: null
+      anchorRange: null,
+      swap: null
+      // the chip a pick replaces, when opened from a chip
     });
     const TOKEN_RE = /\{(variable_\d+|@[\p{L}\p{N}_-]{1,40})(:[rc])?\}/gu;
     const NEXT_MODE = { "": "r", r: "c", c: "" };
@@ -7692,7 +7695,7 @@ const _sfc_main$7 = /* @__PURE__ */ defineComponent({
       span.contentEditable = "false";
       span.dataset.var = name;
       applyMode(span, mode);
-      span.title = "Shift+click: normal → random 🎲 → cycle 🔁 · drag to move";
+      span.title = CHIP_HINT;
       span.draggable = true;
       span.addEventListener("dragstart", (e) => {
         var _a;
@@ -7746,18 +7749,23 @@ const _sfc_main$7 = /* @__PURE__ */ defineComponent({
       draggedChip = null;
       emitChange();
     }
-    function renderText(text) {
+    function textToFragment(text) {
       var _a;
+      const frag = document.createDocumentFragment();
+      let last = 0;
+      for (const m of text.matchAll(TOKEN_RE)) {
+        if (m.index > last) frag.appendChild(document.createTextNode(text.slice(last, m.index)));
+        frag.appendChild(chipEl(m[1], ((_a = m[2]) == null ? void 0 : _a.slice(1)) ?? ""));
+        last = m.index + m[0].length;
+      }
+      if (last < text.length) frag.appendChild(document.createTextNode(text.slice(last)));
+      return frag;
+    }
+    function renderText(text) {
       const el = editor.value;
       if (!el) return;
       el.textContent = "";
-      let last = 0;
-      for (const m of text.matchAll(TOKEN_RE)) {
-        if (m.index > last) el.appendChild(document.createTextNode(text.slice(last, m.index)));
-        el.appendChild(chipEl(m[1], ((_a = m[2]) == null ? void 0 : _a.slice(1)) ?? ""));
-        last = m.index + m[0].length;
-      }
-      if (last < text.length) el.appendChild(document.createTextNode(text.slice(last)));
+      el.appendChild(textToFragment(text));
       if (text.endsWith("\n")) addTail();
       refreshHighlights();
     }
@@ -7778,8 +7786,7 @@ const _sfc_main$7 = /* @__PURE__ */ defineComponent({
       }
       return !next;
     }
-    function serialise2() {
-      const el = editor.value;
+    function serialise2(el = editor.value) {
       if (!el) return "";
       let out = "";
       const walk = (node) => {
@@ -7960,17 +7967,29 @@ const _sfc_main$7 = /* @__PURE__ */ defineComponent({
       openMenu(filtered, anchor);
     }
     function positionAcMenu() {
+      var _a;
       const menu = acMenuEl.value;
       const el = editor.value;
       if (!menu || !el) return;
       const sel = window.getSelection();
-      if (!sel || sel.rangeCount === 0) return;
-      const rect = sel.getRangeAt(0).getBoundingClientRect();
+      if (!acMenu.swap && (!sel || sel.rangeCount === 0)) return;
+      const rect = ((_a = acMenu.swap) == null ? void 0 : _a.getBoundingClientRect()) ?? sel.getRangeAt(0).getBoundingClientRect();
       const editorRect = el.getBoundingClientRect();
-      menu.style.left = `${rect.left - editorRect.left}px`;
-      menu.style.top = `${rect.bottom - editorRect.top + 4}px`;
+      const k = el.offsetWidth / (editorRect.width || 1);
+      menu.style.left = `${(rect.left - editorRect.left) * k}px`;
+      menu.style.top = `${(rect.bottom - editorRect.top) * k + 4}px`;
     }
     function acPick(item) {
+      const old = acMenu.swap;
+      if (old) {
+        if (old.isConnected && item.name !== old.dataset.var) {
+          adoptSaved(item.name);
+          old.replaceWith(chipEl(item.name, old.dataset.mode ?? ""));
+          emitChange();
+        }
+        acClose();
+        return;
+      }
       if (acMenu.anchorRange) {
         const sel = window.getSelection();
         sel == null ? void 0 : sel.removeAllRanges();
@@ -8006,6 +8025,7 @@ const _sfc_main$7 = /* @__PURE__ */ defineComponent({
       acMenu.open = false;
       acMenu.items = [];
       acMenu.anchorRange = null;
+      acMenu.swap = null;
     }
     function onBlur() {
       saveSelection2();
@@ -8014,19 +8034,54 @@ const _sfc_main$7 = /* @__PURE__ */ defineComponent({
     function onPaste(e) {
       var _a;
       const text = ((_a = e.clipboardData) == null ? void 0 : _a.getData("text/plain")) ?? "";
-      if (text) {
-        insertAtCursor(document.createTextNode(text));
-        emitChange();
-      }
+      if (!text) return;
+      const frag = textToFragment(text);
+      for (const m of text.matchAll(TOKEN_RE)) adoptSaved(m[1]);
+      const end = frag.lastChild;
+      insertAtCursor(frag, end);
+      if (text.endsWith("\n") && isLast(end)) addTail();
+      emitChange();
+    }
+    function onCopy(e) {
+      const sel = window.getSelection();
+      if (!sel || sel.rangeCount === 0 || sel.isCollapsed || !e.clipboardData) return;
+      e.preventDefault();
+      e.clipboardData.setData("text/plain", serialise2(sel.getRangeAt(0).cloneContents()));
+    }
+    function onCut(e) {
+      const sel = window.getSelection();
+      if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return;
+      onCopy(e);
+      sel.getRangeAt(0).deleteContents();
+      saveSelection2();
+      emitChange();
     }
     function onEditorClick(e) {
       var _a, _b;
       const chip = (_b = (_a = e.target) == null ? void 0 : _a.closest) == null ? void 0 : _b.call(_a, ".nkd-pvar-chip");
-      if (!chip || !e.shiftKey) return;
+      if (!chip) return;
       e.preventDefault();
       e.stopPropagation();
-      applyMode(chip, NEXT_MODE[chip.dataset.mode ?? ""]);
-      emitChange();
+      if (e.shiftKey) {
+        applyMode(chip, NEXT_MODE[chip.dataset.mode ?? ""]);
+        emitChange();
+        return;
+      }
+      openSwap(chip);
+    }
+    function openSwap(chip) {
+      var _a;
+      const items = [...vars.value, ...savedVars()];
+      if (!items.some((v) => v.name === chip.dataset.var)) {
+        items.unshift({ name: chip.dataset.var, label: labelFor(chip.dataset.var), connected: false });
+      }
+      (_a = editor.value) == null ? void 0 : _a.focus({ preventScroll: true });
+      acMenu.items = items;
+      acMenu.idx = Math.max(0, items.findIndex((v) => v.name === chip.dataset.var));
+      acMenu.anchorRange = null;
+      acMenu.swap = chip;
+      acMenu.open = true;
+      nextTick(positionAcMenu);
     }
     function saveSelection2() {
       var _a;
@@ -8035,7 +8090,7 @@ const _sfc_main$7 = /* @__PURE__ */ defineComponent({
         savedRange = sel.getRangeAt(0).cloneRange();
       }
     }
-    function insertAtCursor(node) {
+    function insertAtCursor(node, end = node) {
       const el = editor.value;
       if (!el) return;
       el.focus();
@@ -8049,7 +8104,7 @@ const _sfc_main$7 = /* @__PURE__ */ defineComponent({
       }
       range.deleteContents();
       range.insertNode(node);
-      range.setStartAfter(node);
+      range.setStartAfter(end);
       range.collapse(true);
       sel == null ? void 0 : sel.removeAllRanges();
       sel == null ? void 0 : sel.addRange(range);
@@ -8088,7 +8143,7 @@ const _sfc_main$7 = /* @__PURE__ */ defineComponent({
       chip.classList.toggle("nkd-pvar-chip-off", value === void 0);
       chip.title = value === void 0 ? "Saved variable not found in this node or your library" : `${value}
 
-Shift+click: normal → random 🎲 → cycle 🔁 · drag to move`;
+${CHIP_HINT}`;
     }
     function refreshSavedChips() {
       var _a;
@@ -8250,11 +8305,11 @@ Shift+click: normal → random 🎲 → cycle 🔁 · drag to move`;
         ref_key: "root",
         ref: root,
         class: "nkd-pvar",
-        onMousedown: _cache[10] || (_cache[10] = withModifiers(() => {
+        onMousedown: _cache[8] || (_cache[8] = withModifiers(() => {
         }, ["stop"])),
-        onMouseup: _cache[11] || (_cache[11] = withModifiers(() => {
+        onMouseup: _cache[9] || (_cache[9] = withModifiers(() => {
         }, ["stop"])),
-        onMousemove: _cache[12] || (_cache[12] = withModifiers(() => {
+        onMousemove: _cache[10] || (_cache[10] = withModifiers(() => {
         }, ["stop"]))
       }, [
         createBaseVNode("div", {
@@ -8267,17 +8322,15 @@ Shift+click: normal → random 🎲 → cycle 🔁 · drag to move`;
           onInput,
           onKeydown,
           onPaste: withModifiers(onPaste, ["prevent", "stop"]),
-          onCopy: _cache[0] || (_cache[0] = withModifiers(() => {
-          }, ["stop"])),
-          onCut: _cache[1] || (_cache[1] = withModifiers(() => {
-          }, ["stop"])),
+          onCopy: withModifiers(onCopy, ["stop"]),
+          onCut: withModifiers(onCut, ["stop"]),
           onBlur,
           onKeyup: saveSelection2,
           onMouseup: saveSelection2,
           onDragover: withModifiers(onDragOver, ["prevent"]),
           onDrop: withModifiers(onDrop, ["prevent"]),
           onClick: onEditorClick,
-          onContextmenu: _cache[2] || (_cache[2] = withModifiers(() => {
+          onContextmenu: _cache[0] || (_cache[0] = withModifiers(() => {
           }, ["stop"])),
           onMousemove: onEditorHover
         }, null, 40, _hoisted_1$7),
@@ -8286,7 +8339,7 @@ Shift+click: normal → random 🎲 → cycle 🔁 · drag to move`;
           ref_key: "acMenuEl",
           ref: acMenuEl,
           class: "nkd-pvar-ac",
-          onMousedown: _cache[3] || (_cache[3] = withModifiers(() => {
+          onMousedown: _cache[1] || (_cache[1] = withModifiers(() => {
           }, ["prevent"]))
         }, [
           (openBlock(true), createElementBlock(Fragment, null, renderList(acMenu.items, (item, i) => {
@@ -8319,10 +8372,10 @@ Shift+click: normal → random 🎲 → cycle 🔁 · drag to move`;
             class: "nkd-pvar-syntax",
             value: syntax.value,
             title: "Highlight the reference syntax of the model this prompt is for",
-            onChange: _cache[4] || (_cache[4] = ($event) => setSyntax($event.target.value, true)),
-            onMousedown: _cache[5] || (_cache[5] = withModifiers(() => {
+            onChange: _cache[2] || (_cache[2] = ($event) => setSyntax($event.target.value, true)),
+            onMousedown: _cache[3] || (_cache[3] = withModifiers(() => {
             }, ["stop"])),
-            onKeydown: _cache[6] || (_cache[6] = withModifiers(() => {
+            onKeydown: _cache[4] || (_cache[4] = withModifiers(() => {
             }, ["stop"]))
           }, [
             (openBlock(true), createElementBlock(Fragment, null, renderList(unref(PROFILES), (p2) => {
@@ -8345,11 +8398,11 @@ Shift+click: normal → random 🎲 → cycle 🔁 · drag to move`;
           createBaseVNode("div", {
             class: "nkd-pvar-lib nkd-ui",
             onKeydown: onPanelKeydown,
-            onPaste: _cache[7] || (_cache[7] = withModifiers(() => {
+            onPaste: _cache[5] || (_cache[5] = withModifiers(() => {
             }, ["stop"])),
-            onCopy: _cache[8] || (_cache[8] = withModifiers(() => {
+            onCopy: _cache[6] || (_cache[6] = withModifiers(() => {
             }, ["stop"])),
-            onCut: _cache[9] || (_cache[9] = withModifiers(() => {
+            onCut: _cache[7] || (_cache[7] = withModifiers(() => {
             }, ["stop"]))
           }, [
             (openBlock(true), createElementBlock(Fragment, null, renderList(unref(library).items, (item) => {
@@ -8358,7 +8411,7 @@ Shift+click: normal → random 🎲 → cycle 🔁 · drag to move`;
                 class: "nkd-pvar-lib-row"
               }, [
                 createBaseVNode("div", _hoisted_7$2, [
-                  _cache[13] || (_cache[13] = createBaseVNode("span", { class: "nkd-pvar-lib-at" }, "@", -1)),
+                  _cache[11] || (_cache[11] = createBaseVNode("span", { class: "nkd-pvar-lib-at" }, "@", -1)),
                   createBaseVNode("input", {
                     class: "nkd-pvar-lib-name",
                     value: item.name,
@@ -8414,7 +8467,7 @@ const _export_sfc = (sfc, props) => {
   }
   return target;
 };
-const PromptVariablesWidget = /* @__PURE__ */ _export_sfc(_sfc_main$7, [["__scopeId", "data-v-77502e31"]]);
+const PromptVariablesWidget = /* @__PURE__ */ _export_sfc(_sfc_main$7, [["__scopeId", "data-v-ea3d44e8"]]);
 const MODES = ["smooth", "bezier", "steps"];
 function midWarp(f, mid) {
   const m = Math.min(0.95, Math.max(0.05, mid ?? 0.5));
@@ -26238,7 +26291,7 @@ console.log("[NKD Basic Tools] spline editors + color warp loaded (window.NKD_DE
       var elementStyle = document.createElement("style");
       elementStyle.appendChild(document.createTextNode(`/* Same look as Sigmas Curve: theme colours, borderless controls with a soft fill. Colour stays\r
    only where it names something: the kind of chip, the syntax highlight. */
-.nkd-pvar[data-v-77502e31] {\r
+.nkd-pvar[data-v-ea3d44e8] {\r
   position: relative;\r
   display: flex;\r
   flex-direction: column;\r
@@ -26247,7 +26300,7 @@ console.log("[NKD Basic Tools] spline editors + color warp loaded (window.NKD_DE
   padding: 2px;\r
   color: var(--foreground);
 }
-.nkd-pvar-editor[data-v-77502e31] {\r
+.nkd-pvar-editor[data-v-ea3d44e8] {\r
   height: 150px;\r
   min-height: 90px;\r
   overflow-y: auto;\r
@@ -26261,30 +26314,30 @@ console.log("[NKD Basic Tools] spline editors + color warp loaded (window.NKD_DE
   word-break: break-word;\r
   outline: none;
 }
-.nkd-pvar.fill[data-v-77502e31] {\r
+.nkd-pvar.fill[data-v-ea3d44e8] {\r
   flex: 1 1 auto;\r
   min-height: 0;
 }
-.nkd-pvar.fill .nkd-pvar-editor[data-v-77502e31] {\r
+.nkd-pvar.fill .nkd-pvar-editor[data-v-ea3d44e8] {\r
   flex: 1 1 0;\r
   height: auto;
 }
-.nkd-pvar-editor[data-v-77502e31]:focus { box-shadow: inset 0 0 0 1px var(--ring);
+.nkd-pvar-editor[data-v-ea3d44e8]:focus { box-shadow: inset 0 0 0 1px var(--ring);
 }
-.nkd-pvar-editor[data-v-77502e31]:empty::before {\r
+.nkd-pvar-editor[data-v-ea3d44e8]:empty::before {\r
   content: attr(data-placeholder);\r
   color: var(--muted-foreground);\r
   pointer-events: none;
 }
-.nkd-pvar-bar[data-v-77502e31] {\r
+.nkd-pvar-bar[data-v-ea3d44e8] {\r
   display: flex;\r
   flex-wrap: wrap;\r
   align-items: center;\r
   gap: 4px;\r
   flex: 0 0 auto;
 }
-.nkd-pvar-add[data-v-77502e31],\r
-.nkd-pvar-syntax[data-v-77502e31] {\r
+.nkd-pvar-add[data-v-ea3d44e8],\r
+.nkd-pvar-syntax[data-v-ea3d44e8] {\r
   border: 0;\r
   border-radius: 6px;\r
   padding: 3px 8px;\r
@@ -26294,20 +26347,20 @@ console.log("[NKD Basic Tools] spline editors + color warp loaded (window.NKD_DE
   cursor: pointer;\r
   outline: none;
 }
-.nkd-pvar-add[data-v-77502e31]:hover,\r
-.nkd-pvar-syntax[data-v-77502e31]:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent);
+.nkd-pvar-add[data-v-ea3d44e8]:hover,\r
+.nkd-pvar-syntax[data-v-ea3d44e8]:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent);
 }
-.nkd-pvar-add[data-v-77502e31]:not(.connected):not(.nkd-pvar-lib-toggle) { color: var(--muted-foreground);
+.nkd-pvar-add[data-v-ea3d44e8]:not(.connected):not(.nkd-pvar-lib-toggle) { color: var(--muted-foreground);
 }
-.nkd-pvar-syntax[data-v-77502e31] { margin-left: auto; max-width: 150px;
+.nkd-pvar-syntax[data-v-ea3d44e8] { margin-left: auto; max-width: 150px;
 }
-.nkd-pvar-syntax option[data-v-77502e31] { background: var(--background); color: var(--foreground);
+.nkd-pvar-syntax option[data-v-ea3d44e8] { background: var(--background); color: var(--foreground);
 }
-.nkd-pvar-lib-toggle.active[data-v-77502e31] { background: color-mix(in srgb, var(--foreground) 16%, transparent);
+.nkd-pvar-lib-toggle.active[data-v-ea3d44e8] { background: color-mix(in srgb, var(--foreground) 16%, transparent);
 }\r
 /* The library is a list of cards from the shared editor kit (.nkd-ui-*, nkd_modal.ts): one\r
    per saved variable, its name and actions in the head, its value underneath. */
-.nkd-pvar-lib[data-v-77502e31] {\r
+.nkd-pvar-lib[data-v-ea3d44e8] {\r
   display: flex;\r
   flex-direction: column;\r
   gap: 8px;\r
@@ -26318,7 +26371,7 @@ console.log("[NKD Basic Tools] spline editors + color warp loaded (window.NKD_DE
   box-sizing: border-box;\r
   background: var(--card);
 }
-.nkd-pvar-lib-row[data-v-77502e31] {\r
+.nkd-pvar-lib-row[data-v-ea3d44e8] {\r
   display: flex;\r
   flex-direction: column;\r
   gap: 8px;\r
@@ -26327,18 +26380,18 @@ console.log("[NKD Basic Tools] spline editors + color warp loaded (window.NKD_DE
   background: color-mix(in srgb, var(--foreground) 4%, var(--card));\r
   border-radius: 12px;
 }
-.nkd-pvar-lib-head[data-v-77502e31] {\r
+.nkd-pvar-lib-head[data-v-ea3d44e8] {\r
   display: flex;\r
   align-items: center;\r
   gap: 4px;
 }
-.nkd-pvar-lib-at[data-v-77502e31] {\r
+.nkd-pvar-lib-at[data-v-ea3d44e8] {\r
   color: color-mix(in srgb, #b48cff 60%, var(--foreground));\r
   font-size: 13px;\r
   font-weight: 600;
 }
-.nkd-pvar-lib-name[data-v-77502e31],\r
-.nkd-pvar-lib-value[data-v-77502e31] {\r
+.nkd-pvar-lib-name[data-v-ea3d44e8],\r
+.nkd-pvar-lib-value[data-v-ea3d44e8] {\r
   background: var(--input);\r
   border: 1px solid transparent;\r
   border-radius: 6px;\r
@@ -26346,7 +26399,7 @@ console.log("[NKD Basic Tools] spline editors + color warp loaded (window.NKD_DE
   font-family: inherit;\r
   outline: none;
 }
-.nkd-pvar-lib-name[data-v-77502e31] {\r
+.nkd-pvar-lib-name[data-v-ea3d44e8] {\r
   flex: 1 1 auto;\r
   min-width: 0;\r
   height: 24px;\r
@@ -26355,28 +26408,28 @@ console.log("[NKD Basic Tools] spline editors + color warp loaded (window.NKD_DE
   font-weight: 600;\r
   background: transparent;
 }
-.nkd-pvar-lib-name[data-v-77502e31]:hover { background: var(--input);
+.nkd-pvar-lib-name[data-v-ea3d44e8]:hover { background: var(--input);
 }
-.nkd-pvar-lib-value[data-v-77502e31] {\r
+.nkd-pvar-lib-value[data-v-ea3d44e8] {\r
   resize: vertical;\r
   min-height: 40px;\r
   padding: 6px 8px;\r
   font-size: 12px;\r
   line-height: 1.45;
 }
-.nkd-pvar-lib-name[data-v-77502e31]:focus,\r
-.nkd-pvar-lib-value[data-v-77502e31]:focus {\r
+.nkd-pvar-lib-name[data-v-ea3d44e8]:focus,\r
+.nkd-pvar-lib-value[data-v-ea3d44e8]:focus {\r
   border-color: var(--ring);\r
   background: var(--input);
 }
-.nkd-pvar-lib-name.nkd-pvar-lib-bad[data-v-77502e31] { border-color: var(--destructive);
+.nkd-pvar-lib-name.nkd-pvar-lib-bad[data-v-ea3d44e8] { border-color: var(--destructive);
 }
-.nkd-pvar-lib-empty[data-v-77502e31] {\r
+.nkd-pvar-lib-empty[data-v-ea3d44e8] {\r
   color: var(--muted-foreground);\r
   font-size: 12px;\r
   padding: 8px 4px;
 }
-.nkd-pvar-ac[data-v-77502e31] {\r
+.nkd-pvar-ac[data-v-ea3d44e8] {\r
   position: absolute;\r
   z-index: 100;\r
   background: var(--popover, var(--background));\r
@@ -26387,7 +26440,7 @@ console.log("[NKD Basic Tools] spline editors + color warp loaded (window.NKD_DE
   overflow-y: auto;\r
   box-shadow: var(--shadow-lg);
 }
-.nkd-pvar-ac-item[data-v-77502e31] {\r
+.nkd-pvar-ac-item[data-v-ea3d44e8] {\r
   display: flex;\r
   align-items: center;\r
   gap: 6px;\r
@@ -26398,28 +26451,28 @@ console.log("[NKD Basic Tools] spline editors + color warp loaded (window.NKD_DE
   cursor: pointer;\r
   white-space: nowrap;
 }
-.nkd-pvar-ac-item[data-v-77502e31]:hover,\r
-.nkd-pvar-ac-item.active[data-v-77502e31] { background: color-mix(in srgb, var(--foreground) 12%, transparent);
+.nkd-pvar-ac-item[data-v-ea3d44e8]:hover,\r
+.nkd-pvar-ac-item.active[data-v-ea3d44e8] { background: color-mix(in srgb, var(--foreground) 12%, transparent);
 }
-.nkd-pvar-ac-kind[data-v-77502e31] {\r
+.nkd-pvar-ac-kind[data-v-ea3d44e8] {\r
   width: 7px;\r
   height: 7px;\r
   border-radius: 2px;\r
   flex: 0 0 auto;\r
   background: #8fbcd8;
 }
-.nkd-pvar-k-video[data-v-77502e31] { background: #b7a3d4;
+.nkd-pvar-k-video[data-v-ea3d44e8] { background: #b7a3d4;
 }
-.nkd-pvar-k-audio[data-v-77502e31] { background: #9cc6a6;
+.nkd-pvar-k-audio[data-v-ea3d44e8] { background: #9cc6a6;
 }
-.nkd-pvar-k-subject[data-v-77502e31] { background: #d4ad85;
+.nkd-pvar-k-subject[data-v-ea3d44e8] { background: #d4ad85;
 }
-.nkd-pvar-k-object[data-v-77502e31] { background: #d2c38e;
+.nkd-pvar-k-object[data-v-ea3d44e8] { background: #d2c38e;
 }
-.nkd-pvar-k-dialogue[data-v-77502e31],\r
-.nkd-pvar-k-tag[data-v-77502e31] { background: #cf9db6;
+.nkd-pvar-k-dialogue[data-v-ea3d44e8],\r
+.nkd-pvar-k-tag[data-v-ea3d44e8] { background: #cf9db6;
 }
-.nkd-pvar-dot-off[data-v-77502e31] {\r
+.nkd-pvar-dot-off[data-v-ea3d44e8] {\r
   background: transparent !important;\r
   box-shadow: inset 0 0 0 1.5px var(--muted-foreground);
 }\r
