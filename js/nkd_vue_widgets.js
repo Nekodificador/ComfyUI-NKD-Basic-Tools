@@ -8410,7 +8410,7 @@ const _export_sfc = (sfc, props) => {
   }
   return target;
 };
-const PromptVariablesWidget = /* @__PURE__ */ _export_sfc(_sfc_main$7, [["__scopeId", "data-v-ceaa9baa"]]);
+const PromptVariablesWidget = /* @__PURE__ */ _export_sfc(_sfc_main$7, [["__scopeId", "data-v-77502e31"]]);
 const MODES = ["smooth", "bezier", "steps"];
 function midWarp(f, mid) {
   const m = Math.min(0.95, Math.max(0.05, mid ?? 0.5));
@@ -9104,7 +9104,7 @@ const _sfc_main$6 = /* @__PURE__ */ defineComponent({
     };
   }
 });
-const ColorRampWidget = /* @__PURE__ */ _export_sfc(_sfc_main$6, [["__scopeId", "data-v-0627425c"]]);
+const ColorRampWidget = /* @__PURE__ */ _export_sfc(_sfc_main$6, [["__scopeId", "data-v-e7496a44"]]);
 const _hoisted_1$5 = { class: "nkd-bar" };
 const _hoisted_2$5 = { class: "nkd-row nkd-row--controls" };
 const _hoisted_3$5 = { class: "nkd-hint" };
@@ -9621,7 +9621,7 @@ const _sfc_main$5 = /* @__PURE__ */ defineComponent({
     };
   }
 });
-const GradientPreviewWidget = /* @__PURE__ */ _export_sfc(_sfc_main$5, [["__scopeId", "data-v-50437f64"]]);
+const GradientPreviewWidget = /* @__PURE__ */ _export_sfc(_sfc_main$5, [["__scopeId", "data-v-f4056c5f"]]);
 const _hoisted_1$4 = { class: "nkd-root" };
 const _hoisted_2$4 = { class: "nkd-bar" };
 const _hoisted_3$4 = { class: "nkd-row nkd-row--controls" };
@@ -9895,7 +9895,7 @@ const _sfc_main$4 = /* @__PURE__ */ defineComponent({
     };
   }
 });
-const GradientMapPreviewWidget = /* @__PURE__ */ _export_sfc(_sfc_main$4, [["__scopeId", "data-v-04a33ae6"]]);
+const GradientMapPreviewWidget = /* @__PURE__ */ _export_sfc(_sfc_main$4, [["__scopeId", "data-v-a4e65768"]]);
 const _hoisted_1$3 = { class: "nkd-root" };
 const _hoisted_2$3 = { class: "nkd-bar" };
 const _hoisted_3$3 = { class: "nkd-row nkd-row--controls" };
@@ -10069,7 +10069,7 @@ const _sfc_main$3 = /* @__PURE__ */ defineComponent({
     };
   }
 });
-const NoisePreviewWidget = /* @__PURE__ */ _export_sfc(_sfc_main$3, [["__scopeId", "data-v-076ed8e6"]]);
+const NoisePreviewWidget = /* @__PURE__ */ _export_sfc(_sfc_main$3, [["__scopeId", "data-v-498a1541"]]);
 const EPS = 1e-6;
 const LUMA_R$1 = 0.2126, LUMA_G$1 = 0.7152, LUMA_B$1 = 0.0722;
 function srgbToLinear$1(v) {
@@ -10563,7 +10563,7 @@ const _sfc_main$2 = /* @__PURE__ */ defineComponent({
     };
   }
 });
-const FrequencyPreviewWidget = /* @__PURE__ */ _export_sfc(_sfc_main$2, [["__scopeId", "data-v-0d841561"]]);
+const FrequencyPreviewWidget = /* @__PURE__ */ _export_sfc(_sfc_main$2, [["__scopeId", "data-v-a471c7b4"]]);
 const SPLINE_DEGREE = 3;
 const SPLINE_SAMPLES = 500;
 function bsplineTable(pts) {
@@ -11232,7 +11232,7 @@ const _sfc_main$1 = /* @__PURE__ */ defineComponent({
     };
   }
 });
-const CurvesWidget = /* @__PURE__ */ _export_sfc(_sfc_main$1, [["__scopeId", "data-v-4e540c0d"]]);
+const CurvesWidget = /* @__PURE__ */ _export_sfc(_sfc_main$1, [["__scopeId", "data-v-1023ddc0"]]);
 const _hoisted_1 = { class: "nkd-bar" };
 const _hoisted_2 = { class: "nkd-row" };
 const _hoisted_3 = {
@@ -11750,7 +11750,7 @@ const _sfc_main = /* @__PURE__ */ defineComponent({
     };
   }
 });
-const EventCurveWidget = /* @__PURE__ */ _export_sfc(_sfc_main, [["__scopeId", "data-v-1ae0cb7d"]]);
+const EventCurveWidget = /* @__PURE__ */ _export_sfc(_sfc_main, [["__scopeId", "data-v-407de9d1"]]);
 const _M1 = [
   [0.4122214708, 0.5363325363, 0.0514459929],
   [0.2119034982, 0.6806995451, 0.1073969566],
@@ -21975,16 +21975,36 @@ const VALUE_W = 38;
 const MIN_W$1 = 340;
 const W_MIN = -1, W_MAX = 2;
 const C$1 = {
-  bg: "#111318",
-  row: "rgba(255,255,255,0.03)",
-  track: "rgba(255,255,255,0.09)",
-  zero: "rgba(255,255,255,0.20)",
-  label: "#c8d0e0",
-  labelOff: "rgba(255,255,255,0.28)",
-  sel: "rgba(74,180,255,0.16)",
-  selEdge: "#4ab4ff",
-  handle: "#e8edf5",
-  hint: "rgba(255,255,255,0.35)"
+  get bg() {
+    return themeBg(1);
+  },
+  get row() {
+    return themeFg(0.03);
+  },
+  get track() {
+    return themeFg(0.09);
+  },
+  get zero() {
+    return themeFg(0.2);
+  },
+  get label() {
+    return themeFg(0.9);
+  },
+  get labelOff() {
+    return themeFg(0.28);
+  },
+  get sel() {
+    return themeFg(0.1);
+  },
+  get selEdge() {
+    return themeFg(0.6);
+  },
+  get handle() {
+    return themeFg(1);
+  },
+  get hint() {
+    return themeFg(0.35);
+  }
 };
 function setup$3(node) {
   const blocksW = findW(node, "blocks");
@@ -22050,9 +22070,6 @@ function setup$3(node) {
   });
   const presetRow = document.createElement("div");
   presetRow.className = "nkd-row nkd-row--presets";
-  const presetLabel = document.createElement("span");
-  presetLabel.className = "nkd-label";
-  presetLabel.textContent = "Preset";
   const dial = document.createElement("select");
   dial.className = "nkd-select nkd-select--preset";
   let presets = [];
@@ -22081,12 +22098,12 @@ function setup$3(node) {
     delBtn.disabled = !picked;
     commit();
   };
-  saveBtn.className = "nkd-btn nkd-btn--preset";
-  saveBtn.textContent = "Save";
-  saveBtn.title = "Save the current block setup as a preset";
-  delBtn.className = "nkd-btn nkd-btn--preset";
-  delBtn.textContent = "Delete";
-  delBtn.title = "Delete the selected preset";
+  saveBtn.className = "nkd-ib";
+  saveBtn.innerHTML = nkdLucide("save", 14);
+  saveBtn.title = saveBtn.ariaLabel = "Save the current block setup as a preset";
+  delBtn.className = "nkd-ib";
+  delBtn.innerHTML = nkdLucide("trash", 14);
+  delBtn.title = delBtn.ariaLabel = "Delete the selected preset";
   saveBtn.onclick = async (e) => {
     e.stopPropagation();
     const raw = window.prompt("Preset name (1-64 chars: letters, numbers, spaces, -_().):", picked);
@@ -22193,7 +22210,7 @@ No: only the block shape is saved, and you set the strength on the loader.`
       bakeBtn.disabled = false;
     }
   };
-  presetRow.append(presetLabel, dial, saveBtn, delBtn, bakeBtn);
+  presetRow.append(dial, saveBtn, delBtn, bakeBtn);
   async function loadPresets() {
     try {
       const res = await api.fetchApi("/nkd/lora/presets");
@@ -22209,7 +22226,7 @@ No: only the block shape is saved, and you set the strength on the loader.`
     dial.innerHTML = "";
     const head = document.createElement("option");
     head.value = "";
-    head.textContent = "— Select —";
+    head.textContent = "Presets";
     dial.appendChild(head);
     if (groups.length > 1) {
       const g = document.createElement("optgroup");
@@ -22306,11 +22323,11 @@ No: only the block shape is saved, and you set the strength on the loader.`
         ctx.fillRect(0, y, w, ROW_H);
       }
       if (hover === i) {
-        ctx.fillStyle = "rgba(255,255,255,0.04)";
+        ctx.fillStyle = themeFg(0.04);
         ctx.fillRect(0, y, w, ROW_H);
       }
       const cy = mid - CB / 2;
-      ctx.strokeStyle = r.on ? impactColor(r.score) : "rgba(255,255,255,0.22)";
+      ctx.strokeStyle = r.on ? impactColor(r.score) : themeFg(0.22);
       ctx.lineWidth = 1;
       ctx.strokeRect(PAD + 0.5, cy + 0.5, CB - 1, CB - 1);
       if (r.on) {
@@ -22330,11 +22347,11 @@ No: only the block shape is saved, and you set the strength on the loader.`
       ctx.fillStyle = C$1.zero;
       ctx.fillRect(zeroX - 0.5, mid - 5, 1, 10);
       const hx = sx + (Math.max(W_MIN, Math.min(W_MAX, r.weight)) - W_MIN) / (W_MAX - W_MIN) * sw;
-      ctx.fillStyle = r.on ? impactColor(r.score) : "rgba(255,255,255,0.25)";
+      ctx.fillStyle = r.on ? impactColor(r.score) : themeFg(0.25);
       ctx.fillRect(Math.min(zeroX, hx), mid - 2, Math.abs(hx - zeroX), 4);
       ctx.beginPath();
       ctx.arc(hx, mid, 4, 0, Math.PI * 2);
-      ctx.fillStyle = r.on ? C$1.handle : "rgba(255,255,255,0.3)";
+      ctx.fillStyle = r.on ? C$1.handle : themeFg(0.3);
       ctx.fill();
       ctx.fillStyle = r.on ? C$1.label : C$1.labelOff;
       ctx.font = "10px sans-serif";
@@ -22353,7 +22370,7 @@ No: only the block shape is saved, and you set the strength on the loader.`
   function commit() {
     if (blocksW && rows.length) blocksW.value = serialise(rows, threshold);
     const on = rows.filter((r) => r.on).length;
-    info.textContent = rows.length ? `${on}/${rows.length} on` + (selection.size ? ` · ${selection.size} selected` : "") : "";
+    info.textContent = rows.length ? `${on}/${rows.length} on` + (selection.size ? `, ${selection.size} selected` : "") : "";
     noteEl.textContent = note;
     noteEl.hidden = !note;
     slider.value = String(threshold ?? 0);
@@ -22591,11 +22608,13 @@ No: only the block shape is saved, and you set the strength on the loader.`
     commit();
   };
   api.addEventListener("executed", onExecuted);
+  const offTheme = onThemeChange(() => draw());
   const detachFine = attachFineRange(root);
   const origRemoved = node.onRemoved;
   node.onRemoved = function(...args) {
     openPanels.delete(loadPresets);
     api.removeEventListener("executed", onExecuted);
+    offTheme();
     detachFine();
     mounted == null ? void 0 : mounted.release();
     return origRemoved == null ? void 0 : origRemoved.apply(this, args);
@@ -22611,113 +22630,72 @@ No: only the block shape is saved, and you set the strength on the loader.`
 const CSS$1 = `
 .nkd-lorablocks {
   display: flex; flex-direction: column; width: 100%;
-  background: var(--comfy-menu-bg, #111318);
+  background: var(--background);
   border-radius: 8px; overflow: hidden;
-  font-family: var(--font-family, "Inter", sans-serif);
-  font-size: 11px; color: var(--fg-color, #c8d0e0); user-select: none;
+  font: 11px var(--font-family, Inter, sans-serif);
+  color: var(--foreground); user-select: none;
 }
-.nkd-lorablocks, .nkd-lorablocks *, .nkd-lorablocks *::before, .nkd-lorablocks *::after {
-  box-sizing: border-box;
-}
+.nkd-lorablocks, .nkd-lorablocks *, .nkd-lorablocks *::before, .nkd-lorablocks *::after { box-sizing: border-box; }
 
-.nkd-lorablocks .nkd-bar {
-  display: flex; flex-direction: column;
-  background: var(--comfy-menu-bg, #1a1c22);
-  border-bottom: 1px solid var(--border-color, #2a2d36);
-  min-width: 0;
-}
-.nkd-lorablocks .nkd-row { display: flex; align-items: center; gap: 4px; min-width: 0; }
-.nkd-lorablocks .nkd-row--controls { padding: 5px 8px 3px; flex-wrap: wrap; }
-.nkd-lorablocks .nkd-row--filter {
-  padding: 3px 8px 5px; gap: 6px;
-  border-top: 1px solid var(--border-color, rgba(255,255,255,0.06));
-}
+.nkd-lorablocks .nkd-bar { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; min-width: 0; }
+.nkd-lorablocks .nkd-row { display: flex; align-items: center; gap: 4px; min-width: 0; min-height: 24px; }
+.nkd-lorablocks .nkd-row--controls { flex-wrap: wrap; }
+.nkd-lorablocks .nkd-row--filter { gap: 6px; }
+.nkd-lorablocks .nkd-row--note { min-height: 0; }
 
 .nkd-lorablocks .nkd-btn, .nkd-lorablocks .nkd-select {
-  font-size: 11px; font-family: var(--font-family, sans-serif);
-  background: var(--comfy-input-bg, #252830);
-  border: 1px solid var(--border-color, #3a3d46);
-  color: var(--input-text, rgba(255,255,255,0.65));
-  border-radius: 5px; padding: 2px 8px; cursor: pointer;
-  line-height: 1.5; white-space: nowrap; flex-shrink: 0; outline: none;
-  transition: border-color 0.12s, color 0.12s, background 0.12s;
+  border: 0; border-radius: 6px; padding: 3px 8px;
+  background: color-mix(in srgb, var(--foreground) 7%, transparent); color: var(--foreground);
+  font: inherit; white-space: nowrap; flex-shrink: 0; cursor: pointer; outline: none;
 }
-.nkd-lorablocks .nkd-btn:hover:not(:disabled),
-.nkd-lorablocks .nkd-select:hover, .nkd-lorablocks .nkd-select:focus {
-  border-color: var(--p-primary-color, #4ab4ff);
-  color: var(--fg-color, rgba(255,255,255,0.95));
+.nkd-lorablocks .nkd-btn:hover:not(:disabled), .nkd-lorablocks .nkd-select:hover {
+  background: color-mix(in srgb, var(--foreground) 12%, transparent);
 }
-.nkd-lorablocks .nkd-btn:disabled, .nkd-lorablocks .nkd-select:disabled {
-  opacity: 0.35; cursor: not-allowed;
-}
+.nkd-lorablocks .nkd-btn:disabled, .nkd-lorablocks .nkd-select:disabled { opacity: 0.35; cursor: not-allowed; }
+.nkd-lorablocks .nkd-select option, .nkd-lorablocks .nkd-select optgroup { background: var(--background); color: var(--foreground); }
 .nkd-lorablocks .nkd-select--preset { flex: 1 1 auto; min-width: 0; max-width: 240px; }
-.nkd-lorablocks .nkd-btn--preset { padding: 2px 8px; }
-.nkd-lorablocks .nkd-row--presets {
-  padding: 3px 8px;
-  border-top: 1px solid var(--border-color, rgba(255,255,255,0.06));
+.nkd-lorablocks .nkd-ib {
+  width: 24px; height: 24px; padding: 0; display: flex; align-items: center; justify-content: center;
+  border: 0; border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; flex-shrink: 0;
 }
+.nkd-lorablocks .nkd-ib:hover:not(:disabled) { background: color-mix(in srgb, var(--foreground) 8%, transparent); }
+.nkd-lorablocks .nkd-ib:disabled { opacity: 0.35; cursor: not-allowed; }
 
-.nkd-lorablocks .nkd-label {
-  font-size: 10px; color: var(--descrip-text, rgba(255,255,255,0.45));
-  white-space: nowrap; flex-shrink: 0;
-}
+.nkd-lorablocks .nkd-label { color: var(--muted-foreground); white-space: nowrap; flex-shrink: 0; }
 .nkd-lorablocks .nkd-info {
-  font-size: 10px; font-family: monospace;
-  color: var(--descrip-text, rgba(180,210,255,0.65));
+  font: 10px monospace; color: var(--muted-foreground);
   white-space: nowrap; font-variant-numeric: tabular-nums; margin-left: auto;
 }
 
-/* Slider: the pack paints its own track so the fill reads the same in every
-   browser — accent-color alone renders differently per engine. */
+/* Slider: the pack paints its own track so the fill reads the same in every browser. */
 .nkd-lorablocks .nkd-slider {
   flex: 1; min-width: 60px; height: 14px; margin: 0;
-  background: transparent; cursor: pointer;
-  -webkit-appearance: none; appearance: none;
+  background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none;
 }
 .nkd-lorablocks .nkd-slider::-webkit-slider-runnable-track {
   height: 5px; border-radius: 3px;
-  background: linear-gradient(to right,
-    var(--p-primary-color, #4ab4ff) 0 var(--nkd-fill, 0%),
-    var(--comfy-input-bg, #252830) var(--nkd-fill, 0%) 100%);
+  background: linear-gradient(to right, var(--foreground) 0 var(--nkd-fill, 0%),
+    color-mix(in srgb, var(--foreground) 16%, transparent) var(--nkd-fill, 0%) 100%);
 }
 .nkd-lorablocks .nkd-slider::-webkit-slider-thumb {
   -webkit-appearance: none; appearance: none; margin-top: -4px;
   width: 13px; height: 13px; border-radius: 50%;
-  background: var(--fg-color, #e5e7eb);
-  border: 1px solid var(--border-color, #1f2937);
-  box-shadow: 0 1px 2px rgba(0,0,0,0.4);
+  background: var(--foreground); border: 1px solid var(--border); box-shadow: var(--shadow-sm);
 }
-.nkd-lorablocks .nkd-slider::-moz-range-track {
-  height: 5px; border-radius: 3px; background: var(--comfy-input-bg, #252830);
-}
-.nkd-lorablocks .nkd-slider::-moz-range-progress {
-  height: 5px; border-radius: 3px; background: var(--p-primary-color, #4ab4ff);
-}
+.nkd-lorablocks .nkd-slider::-moz-range-track { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--foreground) 16%, transparent); }
+.nkd-lorablocks .nkd-slider::-moz-range-progress { height: 5px; border-radius: 3px; background: var(--foreground); }
 .nkd-lorablocks .nkd-slider::-moz-range-thumb {
-  width: 13px; height: 13px; border-radius: 50%;
-  background: var(--fg-color, #e5e7eb);
-  border: 1px solid var(--border-color, #1f2937);
+  width: 13px; height: 13px; border-radius: 50%; background: var(--foreground); border: 1px solid var(--border);
 }
 
-.nkd-lorablocks .nkd-lb-thr {
-  margin-left: 0; min-width: 22px; text-align: right;
-  color: var(--p-primary-color, #4ab4ff);
-}
+.nkd-lorablocks .nkd-lb-thr { margin-left: 0; min-width: 22px; text-align: right; color: var(--foreground); }
 /* No threshold in force: the dial reads 0 but nothing is filtered by it. */
-.nkd-lorablocks .nkd-row--filter.nkd-lb-idle .nkd-lb-thr { color: rgba(255,255,255,0.3); }
-.nkd-lorablocks .nkd-row--filter.nkd-lb-idle .nkd-slider::-webkit-slider-thumb {
-  background: rgba(255,255,255,0.35);
-}
+.nkd-lorablocks .nkd-row--filter.nkd-lb-idle .nkd-lb-thr { color: var(--muted-foreground); }
+.nkd-lorablocks .nkd-row--filter.nkd-lb-idle .nkd-slider::-webkit-slider-thumb { background: var(--muted-foreground); }
 
-.nkd-lorablocks .nkd-row--note {
-  padding: 2px 8px 4px;
-  border-top: 1px solid var(--border-color, rgba(255,255,255,0.06));
-}
 .nkd-lorablocks .nkd-lb-note { margin-left: 0; overflow: hidden; text-overflow: ellipsis; }
 
-.nkd-lorablocks .nkd-canvas {
-  display: block; width: 100%; cursor: default; touch-action: none;
-}
+.nkd-lorablocks .nkd-canvas { display: block; width: 100%; cursor: default; touch-action: none; }
 `;
 function registerLoraControl() {
   const style = document.createElement("style");
@@ -26218,193 +26196,193 @@ console.log("[NKD Basic Tools] spline editors + color warp loaded (window.NKD_DE
   try {
     if (typeof document != "undefined") {
       var elementStyle = document.createElement("style");
-      elementStyle.appendChild(document.createTextNode(`/* Same look as Sigmas Curve: theme colours, borderless controls with a soft fill. Colour stays
+      elementStyle.appendChild(document.createTextNode(`/* Same look as Sigmas Curve: theme colours, borderless controls with a soft fill. Colour stays\r
    only where it names something: the kind of chip, the syntax highlight. */
-.nkd-pvar[data-v-ceaa9baa] {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  box-sizing: border-box;
-  padding: 2px;
+.nkd-pvar[data-v-77502e31] {\r
+  position: relative;\r
+  display: flex;\r
+  flex-direction: column;\r
+  gap: 6px;\r
+  box-sizing: border-box;\r
+  padding: 2px;\r
   color: var(--foreground);
 }
-.nkd-pvar-editor[data-v-ceaa9baa] {
-  height: 150px;
-  min-height: 90px;
-  overflow-y: auto;
-  background: var(--input);
-  border-radius: 8px;
-  padding: 6px 8px;
-  color: var(--foreground);
-  font-size: 12px;
-  line-height: 1.55;
-  white-space: pre-wrap;
-  word-break: break-word;
+.nkd-pvar-editor[data-v-77502e31] {\r
+  height: 150px;\r
+  min-height: 90px;\r
+  overflow-y: auto;\r
+  background: var(--input);\r
+  border-radius: 8px;\r
+  padding: 6px 8px;\r
+  color: var(--foreground);\r
+  font-size: 12px;\r
+  line-height: 1.55;\r
+  white-space: pre-wrap;\r
+  word-break: break-word;\r
   outline: none;
 }
-.nkd-pvar.fill[data-v-ceaa9baa] {
-  flex: 1 1 auto;
+.nkd-pvar.fill[data-v-77502e31] {\r
+  flex: 1 1 auto;\r
   min-height: 0;
 }
-.nkd-pvar.fill .nkd-pvar-editor[data-v-ceaa9baa] {
-  flex: 1 1 0;
+.nkd-pvar.fill .nkd-pvar-editor[data-v-77502e31] {\r
+  flex: 1 1 0;\r
   height: auto;
 }
-.nkd-pvar-editor[data-v-ceaa9baa]:focus { box-shadow: inset 0 0 0 1px var(--ring);
+.nkd-pvar-editor[data-v-77502e31]:focus { box-shadow: inset 0 0 0 1px var(--ring);
 }
-.nkd-pvar-editor[data-v-ceaa9baa]:empty::before {
-  content: attr(data-placeholder);
-  color: var(--muted-foreground);
+.nkd-pvar-editor[data-v-77502e31]:empty::before {\r
+  content: attr(data-placeholder);\r
+  color: var(--muted-foreground);\r
   pointer-events: none;
 }
-.nkd-pvar-bar[data-v-ceaa9baa] {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
+.nkd-pvar-bar[data-v-77502e31] {\r
+  display: flex;\r
+  flex-wrap: wrap;\r
+  align-items: center;\r
+  gap: 4px;\r
   flex: 0 0 auto;
 }
-.nkd-pvar-add[data-v-ceaa9baa],
-.nkd-pvar-syntax[data-v-ceaa9baa] {
-  border: 0;
-  border-radius: 6px;
-  padding: 3px 8px;
-  background: color-mix(in srgb, var(--foreground) 7%, transparent);
-  color: var(--foreground);
-  font-size: 11px;
-  cursor: pointer;
+.nkd-pvar-add[data-v-77502e31],\r
+.nkd-pvar-syntax[data-v-77502e31] {\r
+  border: 0;\r
+  border-radius: 6px;\r
+  padding: 3px 8px;\r
+  background: color-mix(in srgb, var(--foreground) 7%, transparent);\r
+  color: var(--foreground);\r
+  font-size: 11px;\r
+  cursor: pointer;\r
   outline: none;
 }
-.nkd-pvar-add[data-v-ceaa9baa]:hover,
-.nkd-pvar-syntax[data-v-ceaa9baa]:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent);
+.nkd-pvar-add[data-v-77502e31]:hover,\r
+.nkd-pvar-syntax[data-v-77502e31]:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent);
 }
-.nkd-pvar-add[data-v-ceaa9baa]:not(.connected):not(.nkd-pvar-lib-toggle) { color: var(--muted-foreground);
+.nkd-pvar-add[data-v-77502e31]:not(.connected):not(.nkd-pvar-lib-toggle) { color: var(--muted-foreground);
 }
-.nkd-pvar-syntax[data-v-ceaa9baa] { margin-left: auto; max-width: 150px;
+.nkd-pvar-syntax[data-v-77502e31] { margin-left: auto; max-width: 150px;
 }
-.nkd-pvar-syntax option[data-v-ceaa9baa] { background: var(--background); color: var(--foreground);
+.nkd-pvar-syntax option[data-v-77502e31] { background: var(--background); color: var(--foreground);
 }
-.nkd-pvar-lib-toggle.active[data-v-ceaa9baa] { background: color-mix(in srgb, var(--foreground) 16%, transparent);
-}
-/* The library is a list of cards from the shared editor kit (.nkd-ui-*, nkd_modal.ts): one
+.nkd-pvar-lib-toggle.active[data-v-77502e31] { background: color-mix(in srgb, var(--foreground) 16%, transparent);
+}\r
+/* The library is a list of cards from the shared editor kit (.nkd-ui-*, nkd_modal.ts): one\r
    per saved variable, its name and actions in the head, its value underneath. */
-.nkd-pvar-lib[data-v-ceaa9baa] {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow-y: auto;
-  padding: 8px;
-  box-sizing: border-box;
+.nkd-pvar-lib[data-v-77502e31] {\r
+  display: flex;\r
+  flex-direction: column;\r
+  gap: 8px;\r
+  flex: 1 1 auto;\r
+  min-width: 0;\r
+  overflow-y: auto;\r
+  padding: 8px;\r
+  box-sizing: border-box;\r
   background: var(--card);
 }
-.nkd-pvar-lib-row[data-v-ceaa9baa] {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  flex: 0 0 auto;
-  padding: 10px 12px 12px;
-  background: color-mix(in srgb, var(--foreground) 4%, var(--card));
+.nkd-pvar-lib-row[data-v-77502e31] {\r
+  display: flex;\r
+  flex-direction: column;\r
+  gap: 8px;\r
+  flex: 0 0 auto;\r
+  padding: 10px 12px 12px;\r
+  background: color-mix(in srgb, var(--foreground) 4%, var(--card));\r
   border-radius: 12px;
 }
-.nkd-pvar-lib-head[data-v-ceaa9baa] {
-  display: flex;
-  align-items: center;
+.nkd-pvar-lib-head[data-v-77502e31] {\r
+  display: flex;\r
+  align-items: center;\r
   gap: 4px;
 }
-.nkd-pvar-lib-at[data-v-ceaa9baa] {
-  color: color-mix(in srgb, #b48cff 60%, var(--foreground));
-  font-size: 13px;
+.nkd-pvar-lib-at[data-v-77502e31] {\r
+  color: color-mix(in srgb, #b48cff 60%, var(--foreground));\r
+  font-size: 13px;\r
   font-weight: 600;
 }
-.nkd-pvar-lib-name[data-v-ceaa9baa],
-.nkd-pvar-lib-value[data-v-ceaa9baa] {
-  background: var(--input);
-  border: 1px solid transparent;
-  border-radius: 6px;
-  color: var(--foreground);
-  font-family: inherit;
+.nkd-pvar-lib-name[data-v-77502e31],\r
+.nkd-pvar-lib-value[data-v-77502e31] {\r
+  background: var(--input);\r
+  border: 1px solid transparent;\r
+  border-radius: 6px;\r
+  color: var(--foreground);\r
+  font-family: inherit;\r
   outline: none;
 }
-.nkd-pvar-lib-name[data-v-ceaa9baa] {
-  flex: 1 1 auto;
-  min-width: 0;
-  height: 24px;
-  padding: 0 8px;
-  font-size: 13px;
-  font-weight: 600;
+.nkd-pvar-lib-name[data-v-77502e31] {\r
+  flex: 1 1 auto;\r
+  min-width: 0;\r
+  height: 24px;\r
+  padding: 0 8px;\r
+  font-size: 13px;\r
+  font-weight: 600;\r
   background: transparent;
 }
-.nkd-pvar-lib-name[data-v-ceaa9baa]:hover { background: var(--input);
+.nkd-pvar-lib-name[data-v-77502e31]:hover { background: var(--input);
 }
-.nkd-pvar-lib-value[data-v-ceaa9baa] {
-  resize: vertical;
-  min-height: 40px;
-  padding: 6px 8px;
-  font-size: 12px;
+.nkd-pvar-lib-value[data-v-77502e31] {\r
+  resize: vertical;\r
+  min-height: 40px;\r
+  padding: 6px 8px;\r
+  font-size: 12px;\r
   line-height: 1.45;
 }
-.nkd-pvar-lib-name[data-v-ceaa9baa]:focus,
-.nkd-pvar-lib-value[data-v-ceaa9baa]:focus {
-  border-color: var(--ring);
+.nkd-pvar-lib-name[data-v-77502e31]:focus,\r
+.nkd-pvar-lib-value[data-v-77502e31]:focus {\r
+  border-color: var(--ring);\r
   background: var(--input);
 }
-.nkd-pvar-lib-name.nkd-pvar-lib-bad[data-v-ceaa9baa] { border-color: var(--destructive);
+.nkd-pvar-lib-name.nkd-pvar-lib-bad[data-v-77502e31] { border-color: var(--destructive);
 }
-.nkd-pvar-lib-empty[data-v-ceaa9baa] {
-  color: var(--muted-foreground);
-  font-size: 12px;
+.nkd-pvar-lib-empty[data-v-77502e31] {\r
+  color: var(--muted-foreground);\r
+  font-size: 12px;\r
   padding: 8px 4px;
 }
-.nkd-pvar-ac[data-v-ceaa9baa] {
-  position: absolute;
-  z-index: 100;
-  background: var(--popover, var(--background));
-  border-radius: 8px;
-  padding: 3px;
-  min-width: 120px;
-  max-height: 160px;
-  overflow-y: auto;
+.nkd-pvar-ac[data-v-77502e31] {\r
+  position: absolute;\r
+  z-index: 100;\r
+  background: var(--popover, var(--background));\r
+  border-radius: 8px;\r
+  padding: 3px;\r
+  min-width: 120px;\r
+  max-height: 160px;\r
+  overflow-y: auto;\r
   box-shadow: var(--shadow-lg);
 }
-.nkd-pvar-ac-item[data-v-ceaa9baa] {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 8px;
-  border-radius: 5px;
-  font-size: 11px;
-  color: var(--foreground);
-  cursor: pointer;
+.nkd-pvar-ac-item[data-v-77502e31] {\r
+  display: flex;\r
+  align-items: center;\r
+  gap: 6px;\r
+  padding: 4px 8px;\r
+  border-radius: 5px;\r
+  font-size: 11px;\r
+  color: var(--foreground);\r
+  cursor: pointer;\r
   white-space: nowrap;
 }
-.nkd-pvar-ac-item[data-v-ceaa9baa]:hover,
-.nkd-pvar-ac-item.active[data-v-ceaa9baa] { background: color-mix(in srgb, var(--foreground) 12%, transparent);
+.nkd-pvar-ac-item[data-v-77502e31]:hover,\r
+.nkd-pvar-ac-item.active[data-v-77502e31] { background: color-mix(in srgb, var(--foreground) 12%, transparent);
 }
-.nkd-pvar-ac-kind[data-v-ceaa9baa] {
-  width: 7px;
-  height: 7px;
-  border-radius: 2px;
-  flex: 0 0 auto;
+.nkd-pvar-ac-kind[data-v-77502e31] {\r
+  width: 7px;\r
+  height: 7px;\r
+  border-radius: 2px;\r
+  flex: 0 0 auto;\r
   background: #8fbcd8;
 }
-.nkd-pvar-k-video[data-v-ceaa9baa] { background: #b7a3d4;
+.nkd-pvar-k-video[data-v-77502e31] { background: #b7a3d4;
 }
-.nkd-pvar-k-audio[data-v-ceaa9baa] { background: #9cc6a6;
+.nkd-pvar-k-audio[data-v-77502e31] { background: #9cc6a6;
 }
-.nkd-pvar-k-subject[data-v-ceaa9baa] { background: #d4ad85;
+.nkd-pvar-k-subject[data-v-77502e31] { background: #d4ad85;
 }
-.nkd-pvar-k-object[data-v-ceaa9baa] { background: #d2c38e;
+.nkd-pvar-k-object[data-v-77502e31] { background: #d2c38e;
 }
-.nkd-pvar-k-dialogue[data-v-ceaa9baa],
-.nkd-pvar-k-tag[data-v-ceaa9baa] { background: #cf9db6;
+.nkd-pvar-k-dialogue[data-v-77502e31],\r
+.nkd-pvar-k-tag[data-v-77502e31] { background: #cf9db6;
 }
-.nkd-pvar-dot-off[data-v-ceaa9baa] {
-  background: transparent !important;
+.nkd-pvar-dot-off[data-v-77502e31] {\r
+  background: transparent !important;\r
   box-shadow: inset 0 0 0 1.5px var(--muted-foreground);
-}
+}\r
 
 ::highlight(nkd-pv-picture) { color: color-mix(in srgb, #8fbcd8 60%, var(--foreground)); background-color: rgba(143, 188, 216, 0.18);
 }
@@ -26426,39 +26404,39 @@ console.log("[NKD Basic Tools] spline editors + color warp loaded (window.NKD_DE
 }
 ::highlight(nkd-pv-bad) { color: color-mix(in srgb, var(--destructive) 70%, var(--foreground)); background-color: color-mix(in srgb, var(--destructive) 18%, transparent); text-decoration: underline wavy var(--destructive);
 }
-.nkd-pvar-chip {
-  --pv-hue: var(--foreground);
-  display: inline-flex;
-  align-items: baseline;
-  gap: 5px;
-  background: color-mix(in srgb, var(--pv-hue) 12%, transparent);
-  border: 1px solid color-mix(in srgb, var(--pv-hue) 55%, transparent);
-  color: color-mix(in srgb, var(--pv-hue) 45%, var(--foreground));
-  border-radius: 999px;
-  padding: 0 9px 0 7px;
-  margin: 0 2px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.2px;
-  line-height: 15px;
-  vertical-align: baseline;
-  user-select: none;
-  cursor: grab;
+.nkd-pvar-chip {\r
+  --pv-hue: var(--foreground);\r
+  display: inline-flex;\r
+  align-items: baseline;\r
+  gap: 5px;\r
+  background: color-mix(in srgb, var(--pv-hue) 12%, transparent);\r
+  border: 1px solid color-mix(in srgb, var(--pv-hue) 55%, transparent);\r
+  color: color-mix(in srgb, var(--pv-hue) 45%, var(--foreground));\r
+  border-radius: 999px;\r
+  padding: 0 9px 0 7px;\r
+  margin: 0 2px;\r
+  font-size: 11px;\r
+  font-weight: 600;\r
+  letter-spacing: 0.2px;\r
+  line-height: 15px;\r
+  vertical-align: baseline;\r
+  user-select: none;\r
+  cursor: grab;\r
   white-space: nowrap;
 }
-.nkd-pvar-chip:active {
+.nkd-pvar-chip:active {\r
   cursor: grabbing;
 }
-.nkd-pvar-chip::selection,
-.nkd-pvar-chip *::selection {
+.nkd-pvar-chip::selection,\r
+.nkd-pvar-chip *::selection {\r
   background: transparent;
 }
-.nkd-pvar-dot {
-  align-self: center;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--pv-hue, var(--foreground));
+.nkd-pvar-dot {\r
+  align-self: center;\r
+  width: 6px;\r
+  height: 6px;\r
+  border-radius: 50%;\r
+  background: var(--pv-hue, var(--foreground));\r
   flex: 0 0 auto;
 }
 .nkd-pvar-chip-saved { --pv-hue: #b48cff;
@@ -26467,654 +26445,654 @@ console.log("[NKD Basic Tools] spline editors + color warp loaded (window.NKD_DE
 }
 .nkd-pvar-chip-cycle { --pv-hue: #3fbf88;
 }
-.nkd-pvar-chip-off {
-  --pv-hue: var(--muted-foreground);
-  border-style: dashed;
+.nkd-pvar-chip-off {\r
+  --pv-hue: var(--muted-foreground);\r
+  border-style: dashed;\r
   color: var(--muted-foreground);
 }
-.nkd-pvar-chip-off .nkd-pvar-dot {
-  background: transparent;
+.nkd-pvar-chip-off .nkd-pvar-dot {\r
+  background: transparent;\r
   box-shadow: inset 0 0 0 1.5px var(--muted-foreground);
 }
-.nkd-pvar-chip-rand::after {
-  content: "🎲";
-  font-size: 10px;
+.nkd-pvar-chip-rand::after {\r
+  content: "🎲";\r
+  font-size: 10px;\r
   line-height: 1;
 }
-.nkd-pvar-chip-cycle::after {
-  content: "🔁";
-  font-size: 10px;
+.nkd-pvar-chip-cycle::after {\r
+  content: "🔁";\r
+  font-size: 10px;\r
   line-height: 1;
-}
-/* The shared look of the node widgets, after Sigmas Curve: no frame, theme colours,
-   borderless controls with a soft fill, a neutral "on" state. Each widget pulls it in with
+}\r
+/* The shared look of the node widgets, after Sigmas Curve: no frame, theme colours,\r
+   borderless controls with a soft fill, a neutral "on" state. Each widget pulls it in with\r
    \\3c style scoped src="./nkdWidget.css">, so it never reaches another pack's .nkd-* classes. */
-.nkd-root[data-v-0627425c] {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  background: var(--background);
-  border-radius: 8px;
-  overflow: hidden;
-  font: 11px var(--font-family, Inter, sans-serif);
-  color: var(--foreground);
+.nkd-root[data-v-e7496a44] {\r
+  display: flex;\r
+  flex-direction: column;\r
+  width: 100%;\r
+  background: var(--background);\r
+  border-radius: 8px;\r
+  overflow: hidden;\r
+  font: 11px var(--font-family, Inter, sans-serif);\r
+  color: var(--foreground);\r
   user-select: none;
 }
-.nkd-root[data-v-0627425c], .nkd-root[data-v-0627425c] *, .nkd-root[data-v-0627425c] *::before, .nkd-root[data-v-0627425c] *::after { box-sizing: border-box;
+.nkd-root[data-v-e7496a44], .nkd-root[data-v-e7496a44] *, .nkd-root[data-v-e7496a44] *::before, .nkd-root[data-v-e7496a44] *::after { box-sizing: border-box;
 }
-.nkd-bar[data-v-0627425c] { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; flex: 0 0 auto;
+.nkd-bar[data-v-e7496a44] { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; flex: 0 0 auto;
 }
-.nkd-row[data-v-0627425c] { display: flex; align-items: center; gap: 6px; min-height: 24px; min-width: 0;
+.nkd-row[data-v-e7496a44] { display: flex; align-items: center; gap: 6px; min-height: 24px; min-width: 0;
 }
-.nkd-spacer[data-v-0627425c] { flex: 1 1 auto;
+.nkd-spacer[data-v-e7496a44] { flex: 1 1 auto;
 }
-.nkd-hint[data-v-0627425c] { color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+.nkd-hint[data-v-e7496a44] { color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
 }
-.nkd-hint--warn[data-v-0627425c] { color: var(--warning);
+.nkd-hint--warn[data-v-e7496a44] { color: var(--warning);
 }
-.nkd-label[data-v-0627425c] { color: var(--muted-foreground); white-space: nowrap;
+.nkd-label[data-v-e7496a44] { color: var(--muted-foreground); white-space: nowrap;
 }
-.nkd-info[data-v-0627425c] { font: 10px monospace; font-variant-numeric: tabular-nums; color: var(--muted-foreground); white-space: nowrap;
+.nkd-info[data-v-e7496a44] { font: 10px monospace; font-variant-numeric: tabular-nums; color: var(--muted-foreground); white-space: nowrap;
 }
-.nkd-btn[data-v-0627425c], .nkd-select[data-v-0627425c] {
-  border: 0;
-  border-radius: 6px;
-  padding: 3px 8px;
-  background: color-mix(in srgb, var(--foreground) 7%, transparent);
-  color: var(--foreground);
-  font: inherit;
-  white-space: nowrap;
-  flex-shrink: 0;
-  cursor: pointer;
+.nkd-btn[data-v-e7496a44], .nkd-select[data-v-e7496a44] {\r
+  border: 0;\r
+  border-radius: 6px;\r
+  padding: 3px 8px;\r
+  background: color-mix(in srgb, var(--foreground) 7%, transparent);\r
+  color: var(--foreground);\r
+  font: inherit;\r
+  white-space: nowrap;\r
+  flex-shrink: 0;\r
+  cursor: pointer;\r
   outline: none;
 }
-.nkd-btn[data-v-0627425c]:hover:not(:disabled), .nkd-select[data-v-0627425c]:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent);
+.nkd-btn[data-v-e7496a44]:hover:not(:disabled), .nkd-select[data-v-e7496a44]:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent);
 }
-.nkd-btn.on[data-v-0627425c] { background: color-mix(in srgb, var(--foreground) 16%, transparent);
+.nkd-btn.on[data-v-e7496a44] { background: color-mix(in srgb, var(--foreground) 16%, transparent);
 }
-.nkd-btn[data-v-0627425c]:disabled { opacity: 0.35; cursor: not-allowed;
+.nkd-btn[data-v-e7496a44]:disabled { opacity: 0.35; cursor: not-allowed;
 }
-.nkd-select option[data-v-0627425c] { background: var(--background); color: var(--foreground);
+.nkd-select option[data-v-e7496a44] { background: var(--background); color: var(--foreground);
 }
-.nkd-ib[data-v-0627425c] { width: 24px; height: 24px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; flex-shrink: 0;
+.nkd-ib[data-v-e7496a44] { width: 24px; height: 24px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; flex-shrink: 0;
 }
-.nkd-ib[data-v-0627425c]:hover:not(:disabled) { background: color-mix(in srgb, var(--foreground) 8%, transparent);
+.nkd-ib[data-v-e7496a44]:hover:not(:disabled) { background: color-mix(in srgb, var(--foreground) 8%, transparent);
 }
-.nkd-ib.on[data-v-0627425c] { background: color-mix(in srgb, var(--foreground) 14%, transparent);
+.nkd-ib.on[data-v-e7496a44] { background: color-mix(in srgb, var(--foreground) 14%, transparent);
 }
-.nkd-ib svg[data-v-0627425c] { width: 14px; height: 14px; display: block;
+.nkd-ib svg[data-v-e7496a44] { width: 14px; height: 14px; display: block;
 }
-.nkd-seg[data-v-0627425c] { display: flex; padding: 2px; border-radius: 7px; background: color-mix(in srgb, var(--foreground) 7%, transparent); flex-shrink: 0;
+.nkd-seg[data-v-e7496a44] { display: flex; padding: 2px; border-radius: 7px; background: color-mix(in srgb, var(--foreground) 7%, transparent); flex-shrink: 0;
 }
-.nkd-seg button[data-v-0627425c] { border: 0; background: transparent; color: var(--muted-foreground); padding: 2px 9px; border-radius: 5px; font: inherit; cursor: pointer;
+.nkd-seg button[data-v-e7496a44] { border: 0; background: transparent; color: var(--muted-foreground); padding: 2px 9px; border-radius: 5px; font: inherit; cursor: pointer;
 }
-.nkd-seg button[data-v-0627425c]:hover { color: var(--foreground);
+.nkd-seg button[data-v-e7496a44]:hover { color: var(--foreground);
 }
-.nkd-seg button.on[data-v-0627425c] { background: color-mix(in srgb, var(--foreground) 16%, transparent); color: var(--foreground);
-}
-
+.nkd-seg button.on[data-v-e7496a44] { background: color-mix(in srgb, var(--foreground) 16%, transparent); color: var(--foreground);
+}\r
+\r
 /* Slider: set --nkd-fill (0–100%) for the filled part of the track. */
-.nkd-slider[data-v-0627425c] { height: 14px; margin: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none;
+.nkd-slider[data-v-e7496a44] { height: 14px; margin: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none;
 }
-.nkd-slider[data-v-0627425c]::-webkit-slider-runnable-track {
-  height: 5px; border-radius: 3px;
-  background: linear-gradient(to right, var(--foreground) 0 var(--nkd-fill, 0%),
+.nkd-slider[data-v-e7496a44]::-webkit-slider-runnable-track {\r
+  height: 5px; border-radius: 3px;\r
+  background: linear-gradient(to right, var(--foreground) 0 var(--nkd-fill, 0%),\r
     color-mix(in srgb, var(--foreground) 16%, transparent) var(--nkd-fill, 0%) 100%);
 }
-.nkd-slider[data-v-0627425c]::-webkit-slider-thumb {
-  -webkit-appearance: none; appearance: none; margin-top: -4px; width: 13px; height: 13px;
+.nkd-slider[data-v-e7496a44]::-webkit-slider-thumb {\r
+  -webkit-appearance: none; appearance: none; margin-top: -4px; width: 13px; height: 13px;\r
   border-radius: 50%; background: var(--foreground); border: 1px solid var(--border); box-shadow: var(--shadow-sm);
 }
-.nkd-slider[data-v-0627425c]::-moz-range-track { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--foreground) 16%, transparent);
+.nkd-slider[data-v-e7496a44]::-moz-range-track { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--foreground) 16%, transparent);
 }
-.nkd-slider[data-v-0627425c]::-moz-range-progress { height: 5px; border-radius: 3px; background: var(--foreground);
+.nkd-slider[data-v-e7496a44]::-moz-range-progress { height: 5px; border-radius: 3px; background: var(--foreground);
 }
-.nkd-slider[data-v-0627425c]::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: var(--foreground); border: 1px solid var(--border);
-}
+.nkd-slider[data-v-e7496a44]::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: var(--foreground); border: 1px solid var(--border);
+}\r
 
-.nkd-canvas[data-v-0627425c] { width: 100%; aspect-ratio: 380 / 64; height: auto; display: block; cursor: crosshair; flex: 0 0 auto;
+.nkd-canvas[data-v-e7496a44] { width: 100%; aspect-ratio: 380 / 64; height: auto; display: block; cursor: crosshair; flex: 0 0 auto;
 }
-.nkd-color-input[data-v-0627425c] { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none;
+.nkd-color-input[data-v-e7496a44] { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none;
 }
-.nkd-select--preset[data-v-0627425c] { flex: 1 1 auto; min-width: 0; max-width: 240px;
-}
-/* The shared look of the node widgets, after Sigmas Curve: no frame, theme colours,
-   borderless controls with a soft fill, a neutral "on" state. Each widget pulls it in with
+.nkd-select--preset[data-v-e7496a44] { flex: 1 1 auto; min-width: 0; max-width: 240px;
+}\r
+/* The shared look of the node widgets, after Sigmas Curve: no frame, theme colours,\r
+   borderless controls with a soft fill, a neutral "on" state. Each widget pulls it in with\r
    \\3c style scoped src="./nkdWidget.css">, so it never reaches another pack's .nkd-* classes. */
-.nkd-root[data-v-50437f64] {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  background: var(--background);
-  border-radius: 8px;
-  overflow: hidden;
-  font: 11px var(--font-family, Inter, sans-serif);
-  color: var(--foreground);
+.nkd-root[data-v-f4056c5f] {\r
+  display: flex;\r
+  flex-direction: column;\r
+  width: 100%;\r
+  background: var(--background);\r
+  border-radius: 8px;\r
+  overflow: hidden;\r
+  font: 11px var(--font-family, Inter, sans-serif);\r
+  color: var(--foreground);\r
   user-select: none;
 }
-.nkd-root[data-v-50437f64], .nkd-root[data-v-50437f64] *, .nkd-root[data-v-50437f64] *::before, .nkd-root[data-v-50437f64] *::after { box-sizing: border-box;
+.nkd-root[data-v-f4056c5f], .nkd-root[data-v-f4056c5f] *, .nkd-root[data-v-f4056c5f] *::before, .nkd-root[data-v-f4056c5f] *::after { box-sizing: border-box;
 }
-.nkd-bar[data-v-50437f64] { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; flex: 0 0 auto;
+.nkd-bar[data-v-f4056c5f] { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; flex: 0 0 auto;
 }
-.nkd-row[data-v-50437f64] { display: flex; align-items: center; gap: 6px; min-height: 24px; min-width: 0;
+.nkd-row[data-v-f4056c5f] { display: flex; align-items: center; gap: 6px; min-height: 24px; min-width: 0;
 }
-.nkd-spacer[data-v-50437f64] { flex: 1 1 auto;
+.nkd-spacer[data-v-f4056c5f] { flex: 1 1 auto;
 }
-.nkd-hint[data-v-50437f64] { color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+.nkd-hint[data-v-f4056c5f] { color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
 }
-.nkd-hint--warn[data-v-50437f64] { color: var(--warning);
+.nkd-hint--warn[data-v-f4056c5f] { color: var(--warning);
 }
-.nkd-label[data-v-50437f64] { color: var(--muted-foreground); white-space: nowrap;
+.nkd-label[data-v-f4056c5f] { color: var(--muted-foreground); white-space: nowrap;
 }
-.nkd-info[data-v-50437f64] { font: 10px monospace; font-variant-numeric: tabular-nums; color: var(--muted-foreground); white-space: nowrap;
+.nkd-info[data-v-f4056c5f] { font: 10px monospace; font-variant-numeric: tabular-nums; color: var(--muted-foreground); white-space: nowrap;
 }
-.nkd-btn[data-v-50437f64], .nkd-select[data-v-50437f64] {
-  border: 0;
-  border-radius: 6px;
-  padding: 3px 8px;
-  background: color-mix(in srgb, var(--foreground) 7%, transparent);
-  color: var(--foreground);
-  font: inherit;
-  white-space: nowrap;
-  flex-shrink: 0;
-  cursor: pointer;
+.nkd-btn[data-v-f4056c5f], .nkd-select[data-v-f4056c5f] {\r
+  border: 0;\r
+  border-radius: 6px;\r
+  padding: 3px 8px;\r
+  background: color-mix(in srgb, var(--foreground) 7%, transparent);\r
+  color: var(--foreground);\r
+  font: inherit;\r
+  white-space: nowrap;\r
+  flex-shrink: 0;\r
+  cursor: pointer;\r
   outline: none;
 }
-.nkd-btn[data-v-50437f64]:hover:not(:disabled), .nkd-select[data-v-50437f64]:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent);
+.nkd-btn[data-v-f4056c5f]:hover:not(:disabled), .nkd-select[data-v-f4056c5f]:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent);
 }
-.nkd-btn.on[data-v-50437f64] { background: color-mix(in srgb, var(--foreground) 16%, transparent);
+.nkd-btn.on[data-v-f4056c5f] { background: color-mix(in srgb, var(--foreground) 16%, transparent);
 }
-.nkd-btn[data-v-50437f64]:disabled { opacity: 0.35; cursor: not-allowed;
+.nkd-btn[data-v-f4056c5f]:disabled { opacity: 0.35; cursor: not-allowed;
 }
-.nkd-select option[data-v-50437f64] { background: var(--background); color: var(--foreground);
+.nkd-select option[data-v-f4056c5f] { background: var(--background); color: var(--foreground);
 }
-.nkd-ib[data-v-50437f64] { width: 24px; height: 24px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; flex-shrink: 0;
+.nkd-ib[data-v-f4056c5f] { width: 24px; height: 24px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; flex-shrink: 0;
 }
-.nkd-ib[data-v-50437f64]:hover:not(:disabled) { background: color-mix(in srgb, var(--foreground) 8%, transparent);
+.nkd-ib[data-v-f4056c5f]:hover:not(:disabled) { background: color-mix(in srgb, var(--foreground) 8%, transparent);
 }
-.nkd-ib.on[data-v-50437f64] { background: color-mix(in srgb, var(--foreground) 14%, transparent);
+.nkd-ib.on[data-v-f4056c5f] { background: color-mix(in srgb, var(--foreground) 14%, transparent);
 }
-.nkd-ib svg[data-v-50437f64] { width: 14px; height: 14px; display: block;
+.nkd-ib svg[data-v-f4056c5f] { width: 14px; height: 14px; display: block;
 }
-.nkd-seg[data-v-50437f64] { display: flex; padding: 2px; border-radius: 7px; background: color-mix(in srgb, var(--foreground) 7%, transparent); flex-shrink: 0;
+.nkd-seg[data-v-f4056c5f] { display: flex; padding: 2px; border-radius: 7px; background: color-mix(in srgb, var(--foreground) 7%, transparent); flex-shrink: 0;
 }
-.nkd-seg button[data-v-50437f64] { border: 0; background: transparent; color: var(--muted-foreground); padding: 2px 9px; border-radius: 5px; font: inherit; cursor: pointer;
+.nkd-seg button[data-v-f4056c5f] { border: 0; background: transparent; color: var(--muted-foreground); padding: 2px 9px; border-radius: 5px; font: inherit; cursor: pointer;
 }
-.nkd-seg button[data-v-50437f64]:hover { color: var(--foreground);
+.nkd-seg button[data-v-f4056c5f]:hover { color: var(--foreground);
 }
-.nkd-seg button.on[data-v-50437f64] { background: color-mix(in srgb, var(--foreground) 16%, transparent); color: var(--foreground);
-}
-
+.nkd-seg button.on[data-v-f4056c5f] { background: color-mix(in srgb, var(--foreground) 16%, transparent); color: var(--foreground);
+}\r
+\r
 /* Slider: set --nkd-fill (0–100%) for the filled part of the track. */
-.nkd-slider[data-v-50437f64] { height: 14px; margin: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none;
+.nkd-slider[data-v-f4056c5f] { height: 14px; margin: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none;
 }
-.nkd-slider[data-v-50437f64]::-webkit-slider-runnable-track {
-  height: 5px; border-radius: 3px;
-  background: linear-gradient(to right, var(--foreground) 0 var(--nkd-fill, 0%),
+.nkd-slider[data-v-f4056c5f]::-webkit-slider-runnable-track {\r
+  height: 5px; border-radius: 3px;\r
+  background: linear-gradient(to right, var(--foreground) 0 var(--nkd-fill, 0%),\r
     color-mix(in srgb, var(--foreground) 16%, transparent) var(--nkd-fill, 0%) 100%);
 }
-.nkd-slider[data-v-50437f64]::-webkit-slider-thumb {
-  -webkit-appearance: none; appearance: none; margin-top: -4px; width: 13px; height: 13px;
+.nkd-slider[data-v-f4056c5f]::-webkit-slider-thumb {\r
+  -webkit-appearance: none; appearance: none; margin-top: -4px; width: 13px; height: 13px;\r
   border-radius: 50%; background: var(--foreground); border: 1px solid var(--border); box-shadow: var(--shadow-sm);
 }
-.nkd-slider[data-v-50437f64]::-moz-range-track { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--foreground) 16%, transparent);
+.nkd-slider[data-v-f4056c5f]::-moz-range-track { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--foreground) 16%, transparent);
 }
-.nkd-slider[data-v-50437f64]::-moz-range-progress { height: 5px; border-radius: 3px; background: var(--foreground);
+.nkd-slider[data-v-f4056c5f]::-moz-range-progress { height: 5px; border-radius: 3px; background: var(--foreground);
 }
-.nkd-slider[data-v-50437f64]::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: var(--foreground); border: 1px solid var(--border);
-}
+.nkd-slider[data-v-f4056c5f]::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: var(--foreground); border: 1px solid var(--border);
+}\r
 
-.nkd-canvas[data-v-50437f64] { width: 100%; aspect-ratio: 320 / 210; height: auto; display: block; cursor: default; flex: 0 0 auto;
-}
-/* The shared look of the node widgets, after Sigmas Curve: no frame, theme colours,
-   borderless controls with a soft fill, a neutral "on" state. Each widget pulls it in with
+.nkd-canvas[data-v-f4056c5f] { width: 100%; aspect-ratio: 320 / 210; height: auto; display: block; cursor: default; flex: 0 0 auto;
+}\r
+/* The shared look of the node widgets, after Sigmas Curve: no frame, theme colours,\r
+   borderless controls with a soft fill, a neutral "on" state. Each widget pulls it in with\r
    \\3c style scoped src="./nkdWidget.css">, so it never reaches another pack's .nkd-* classes. */
-.nkd-root[data-v-04a33ae6] {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  background: var(--background);
-  border-radius: 8px;
-  overflow: hidden;
-  font: 11px var(--font-family, Inter, sans-serif);
-  color: var(--foreground);
+.nkd-root[data-v-a4e65768] {\r
+  display: flex;\r
+  flex-direction: column;\r
+  width: 100%;\r
+  background: var(--background);\r
+  border-radius: 8px;\r
+  overflow: hidden;\r
+  font: 11px var(--font-family, Inter, sans-serif);\r
+  color: var(--foreground);\r
   user-select: none;
 }
-.nkd-root[data-v-04a33ae6], .nkd-root[data-v-04a33ae6] *, .nkd-root[data-v-04a33ae6] *::before, .nkd-root[data-v-04a33ae6] *::after { box-sizing: border-box;
+.nkd-root[data-v-a4e65768], .nkd-root[data-v-a4e65768] *, .nkd-root[data-v-a4e65768] *::before, .nkd-root[data-v-a4e65768] *::after { box-sizing: border-box;
 }
-.nkd-bar[data-v-04a33ae6] { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; flex: 0 0 auto;
+.nkd-bar[data-v-a4e65768] { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; flex: 0 0 auto;
 }
-.nkd-row[data-v-04a33ae6] { display: flex; align-items: center; gap: 6px; min-height: 24px; min-width: 0;
+.nkd-row[data-v-a4e65768] { display: flex; align-items: center; gap: 6px; min-height: 24px; min-width: 0;
 }
-.nkd-spacer[data-v-04a33ae6] { flex: 1 1 auto;
+.nkd-spacer[data-v-a4e65768] { flex: 1 1 auto;
 }
-.nkd-hint[data-v-04a33ae6] { color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+.nkd-hint[data-v-a4e65768] { color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
 }
-.nkd-hint--warn[data-v-04a33ae6] { color: var(--warning);
+.nkd-hint--warn[data-v-a4e65768] { color: var(--warning);
 }
-.nkd-label[data-v-04a33ae6] { color: var(--muted-foreground); white-space: nowrap;
+.nkd-label[data-v-a4e65768] { color: var(--muted-foreground); white-space: nowrap;
 }
-.nkd-info[data-v-04a33ae6] { font: 10px monospace; font-variant-numeric: tabular-nums; color: var(--muted-foreground); white-space: nowrap;
+.nkd-info[data-v-a4e65768] { font: 10px monospace; font-variant-numeric: tabular-nums; color: var(--muted-foreground); white-space: nowrap;
 }
-.nkd-btn[data-v-04a33ae6], .nkd-select[data-v-04a33ae6] {
-  border: 0;
-  border-radius: 6px;
-  padding: 3px 8px;
-  background: color-mix(in srgb, var(--foreground) 7%, transparent);
-  color: var(--foreground);
-  font: inherit;
-  white-space: nowrap;
-  flex-shrink: 0;
-  cursor: pointer;
+.nkd-btn[data-v-a4e65768], .nkd-select[data-v-a4e65768] {\r
+  border: 0;\r
+  border-radius: 6px;\r
+  padding: 3px 8px;\r
+  background: color-mix(in srgb, var(--foreground) 7%, transparent);\r
+  color: var(--foreground);\r
+  font: inherit;\r
+  white-space: nowrap;\r
+  flex-shrink: 0;\r
+  cursor: pointer;\r
   outline: none;
 }
-.nkd-btn[data-v-04a33ae6]:hover:not(:disabled), .nkd-select[data-v-04a33ae6]:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent);
+.nkd-btn[data-v-a4e65768]:hover:not(:disabled), .nkd-select[data-v-a4e65768]:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent);
 }
-.nkd-btn.on[data-v-04a33ae6] { background: color-mix(in srgb, var(--foreground) 16%, transparent);
+.nkd-btn.on[data-v-a4e65768] { background: color-mix(in srgb, var(--foreground) 16%, transparent);
 }
-.nkd-btn[data-v-04a33ae6]:disabled { opacity: 0.35; cursor: not-allowed;
+.nkd-btn[data-v-a4e65768]:disabled { opacity: 0.35; cursor: not-allowed;
 }
-.nkd-select option[data-v-04a33ae6] { background: var(--background); color: var(--foreground);
+.nkd-select option[data-v-a4e65768] { background: var(--background); color: var(--foreground);
 }
-.nkd-ib[data-v-04a33ae6] { width: 24px; height: 24px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; flex-shrink: 0;
+.nkd-ib[data-v-a4e65768] { width: 24px; height: 24px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; flex-shrink: 0;
 }
-.nkd-ib[data-v-04a33ae6]:hover:not(:disabled) { background: color-mix(in srgb, var(--foreground) 8%, transparent);
+.nkd-ib[data-v-a4e65768]:hover:not(:disabled) { background: color-mix(in srgb, var(--foreground) 8%, transparent);
 }
-.nkd-ib.on[data-v-04a33ae6] { background: color-mix(in srgb, var(--foreground) 14%, transparent);
+.nkd-ib.on[data-v-a4e65768] { background: color-mix(in srgb, var(--foreground) 14%, transparent);
 }
-.nkd-ib svg[data-v-04a33ae6] { width: 14px; height: 14px; display: block;
+.nkd-ib svg[data-v-a4e65768] { width: 14px; height: 14px; display: block;
 }
-.nkd-seg[data-v-04a33ae6] { display: flex; padding: 2px; border-radius: 7px; background: color-mix(in srgb, var(--foreground) 7%, transparent); flex-shrink: 0;
+.nkd-seg[data-v-a4e65768] { display: flex; padding: 2px; border-radius: 7px; background: color-mix(in srgb, var(--foreground) 7%, transparent); flex-shrink: 0;
 }
-.nkd-seg button[data-v-04a33ae6] { border: 0; background: transparent; color: var(--muted-foreground); padding: 2px 9px; border-radius: 5px; font: inherit; cursor: pointer;
+.nkd-seg button[data-v-a4e65768] { border: 0; background: transparent; color: var(--muted-foreground); padding: 2px 9px; border-radius: 5px; font: inherit; cursor: pointer;
 }
-.nkd-seg button[data-v-04a33ae6]:hover { color: var(--foreground);
+.nkd-seg button[data-v-a4e65768]:hover { color: var(--foreground);
 }
-.nkd-seg button.on[data-v-04a33ae6] { background: color-mix(in srgb, var(--foreground) 16%, transparent); color: var(--foreground);
-}
-
+.nkd-seg button.on[data-v-a4e65768] { background: color-mix(in srgb, var(--foreground) 16%, transparent); color: var(--foreground);
+}\r
+\r
 /* Slider: set --nkd-fill (0–100%) for the filled part of the track. */
-.nkd-slider[data-v-04a33ae6] { height: 14px; margin: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none;
+.nkd-slider[data-v-a4e65768] { height: 14px; margin: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none;
 }
-.nkd-slider[data-v-04a33ae6]::-webkit-slider-runnable-track {
-  height: 5px; border-radius: 3px;
-  background: linear-gradient(to right, var(--foreground) 0 var(--nkd-fill, 0%),
+.nkd-slider[data-v-a4e65768]::-webkit-slider-runnable-track {\r
+  height: 5px; border-radius: 3px;\r
+  background: linear-gradient(to right, var(--foreground) 0 var(--nkd-fill, 0%),\r
     color-mix(in srgb, var(--foreground) 16%, transparent) var(--nkd-fill, 0%) 100%);
 }
-.nkd-slider[data-v-04a33ae6]::-webkit-slider-thumb {
-  -webkit-appearance: none; appearance: none; margin-top: -4px; width: 13px; height: 13px;
+.nkd-slider[data-v-a4e65768]::-webkit-slider-thumb {\r
+  -webkit-appearance: none; appearance: none; margin-top: -4px; width: 13px; height: 13px;\r
   border-radius: 50%; background: var(--foreground); border: 1px solid var(--border); box-shadow: var(--shadow-sm);
 }
-.nkd-slider[data-v-04a33ae6]::-moz-range-track { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--foreground) 16%, transparent);
+.nkd-slider[data-v-a4e65768]::-moz-range-track { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--foreground) 16%, transparent);
 }
-.nkd-slider[data-v-04a33ae6]::-moz-range-progress { height: 5px; border-radius: 3px; background: var(--foreground);
+.nkd-slider[data-v-a4e65768]::-moz-range-progress { height: 5px; border-radius: 3px; background: var(--foreground);
 }
-.nkd-slider[data-v-04a33ae6]::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: var(--foreground); border: 1px solid var(--border);
-}
+.nkd-slider[data-v-a4e65768]::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: var(--foreground); border: 1px solid var(--border);
+}\r
 
-.nkd-canvas[data-v-04a33ae6] { width: 100%; height: auto; display: block; flex: 0 0 auto;
-}
-/* The shared look of the node widgets, after Sigmas Curve: no frame, theme colours,
-   borderless controls with a soft fill, a neutral "on" state. Each widget pulls it in with
+.nkd-canvas[data-v-a4e65768] { width: 100%; height: auto; display: block; flex: 0 0 auto;
+}\r
+/* The shared look of the node widgets, after Sigmas Curve: no frame, theme colours,\r
+   borderless controls with a soft fill, a neutral "on" state. Each widget pulls it in with\r
    \\3c style scoped src="./nkdWidget.css">, so it never reaches another pack's .nkd-* classes. */
-.nkd-root[data-v-076ed8e6] {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  background: var(--background);
-  border-radius: 8px;
-  overflow: hidden;
-  font: 11px var(--font-family, Inter, sans-serif);
-  color: var(--foreground);
+.nkd-root[data-v-498a1541] {\r
+  display: flex;\r
+  flex-direction: column;\r
+  width: 100%;\r
+  background: var(--background);\r
+  border-radius: 8px;\r
+  overflow: hidden;\r
+  font: 11px var(--font-family, Inter, sans-serif);\r
+  color: var(--foreground);\r
   user-select: none;
 }
-.nkd-root[data-v-076ed8e6], .nkd-root[data-v-076ed8e6] *, .nkd-root[data-v-076ed8e6] *::before, .nkd-root[data-v-076ed8e6] *::after { box-sizing: border-box;
+.nkd-root[data-v-498a1541], .nkd-root[data-v-498a1541] *, .nkd-root[data-v-498a1541] *::before, .nkd-root[data-v-498a1541] *::after { box-sizing: border-box;
 }
-.nkd-bar[data-v-076ed8e6] { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; flex: 0 0 auto;
+.nkd-bar[data-v-498a1541] { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; flex: 0 0 auto;
 }
-.nkd-row[data-v-076ed8e6] { display: flex; align-items: center; gap: 6px; min-height: 24px; min-width: 0;
+.nkd-row[data-v-498a1541] { display: flex; align-items: center; gap: 6px; min-height: 24px; min-width: 0;
 }
-.nkd-spacer[data-v-076ed8e6] { flex: 1 1 auto;
+.nkd-spacer[data-v-498a1541] { flex: 1 1 auto;
 }
-.nkd-hint[data-v-076ed8e6] { color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+.nkd-hint[data-v-498a1541] { color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
 }
-.nkd-hint--warn[data-v-076ed8e6] { color: var(--warning);
+.nkd-hint--warn[data-v-498a1541] { color: var(--warning);
 }
-.nkd-label[data-v-076ed8e6] { color: var(--muted-foreground); white-space: nowrap;
+.nkd-label[data-v-498a1541] { color: var(--muted-foreground); white-space: nowrap;
 }
-.nkd-info[data-v-076ed8e6] { font: 10px monospace; font-variant-numeric: tabular-nums; color: var(--muted-foreground); white-space: nowrap;
+.nkd-info[data-v-498a1541] { font: 10px monospace; font-variant-numeric: tabular-nums; color: var(--muted-foreground); white-space: nowrap;
 }
-.nkd-btn[data-v-076ed8e6], .nkd-select[data-v-076ed8e6] {
-  border: 0;
-  border-radius: 6px;
-  padding: 3px 8px;
-  background: color-mix(in srgb, var(--foreground) 7%, transparent);
-  color: var(--foreground);
-  font: inherit;
-  white-space: nowrap;
-  flex-shrink: 0;
-  cursor: pointer;
+.nkd-btn[data-v-498a1541], .nkd-select[data-v-498a1541] {\r
+  border: 0;\r
+  border-radius: 6px;\r
+  padding: 3px 8px;\r
+  background: color-mix(in srgb, var(--foreground) 7%, transparent);\r
+  color: var(--foreground);\r
+  font: inherit;\r
+  white-space: nowrap;\r
+  flex-shrink: 0;\r
+  cursor: pointer;\r
   outline: none;
 }
-.nkd-btn[data-v-076ed8e6]:hover:not(:disabled), .nkd-select[data-v-076ed8e6]:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent);
+.nkd-btn[data-v-498a1541]:hover:not(:disabled), .nkd-select[data-v-498a1541]:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent);
 }
-.nkd-btn.on[data-v-076ed8e6] { background: color-mix(in srgb, var(--foreground) 16%, transparent);
+.nkd-btn.on[data-v-498a1541] { background: color-mix(in srgb, var(--foreground) 16%, transparent);
 }
-.nkd-btn[data-v-076ed8e6]:disabled { opacity: 0.35; cursor: not-allowed;
+.nkd-btn[data-v-498a1541]:disabled { opacity: 0.35; cursor: not-allowed;
 }
-.nkd-select option[data-v-076ed8e6] { background: var(--background); color: var(--foreground);
+.nkd-select option[data-v-498a1541] { background: var(--background); color: var(--foreground);
 }
-.nkd-ib[data-v-076ed8e6] { width: 24px; height: 24px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; flex-shrink: 0;
+.nkd-ib[data-v-498a1541] { width: 24px; height: 24px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; flex-shrink: 0;
 }
-.nkd-ib[data-v-076ed8e6]:hover:not(:disabled) { background: color-mix(in srgb, var(--foreground) 8%, transparent);
+.nkd-ib[data-v-498a1541]:hover:not(:disabled) { background: color-mix(in srgb, var(--foreground) 8%, transparent);
 }
-.nkd-ib.on[data-v-076ed8e6] { background: color-mix(in srgb, var(--foreground) 14%, transparent);
+.nkd-ib.on[data-v-498a1541] { background: color-mix(in srgb, var(--foreground) 14%, transparent);
 }
-.nkd-ib svg[data-v-076ed8e6] { width: 14px; height: 14px; display: block;
+.nkd-ib svg[data-v-498a1541] { width: 14px; height: 14px; display: block;
 }
-.nkd-seg[data-v-076ed8e6] { display: flex; padding: 2px; border-radius: 7px; background: color-mix(in srgb, var(--foreground) 7%, transparent); flex-shrink: 0;
+.nkd-seg[data-v-498a1541] { display: flex; padding: 2px; border-radius: 7px; background: color-mix(in srgb, var(--foreground) 7%, transparent); flex-shrink: 0;
 }
-.nkd-seg button[data-v-076ed8e6] { border: 0; background: transparent; color: var(--muted-foreground); padding: 2px 9px; border-radius: 5px; font: inherit; cursor: pointer;
+.nkd-seg button[data-v-498a1541] { border: 0; background: transparent; color: var(--muted-foreground); padding: 2px 9px; border-radius: 5px; font: inherit; cursor: pointer;
 }
-.nkd-seg button[data-v-076ed8e6]:hover { color: var(--foreground);
+.nkd-seg button[data-v-498a1541]:hover { color: var(--foreground);
 }
-.nkd-seg button.on[data-v-076ed8e6] { background: color-mix(in srgb, var(--foreground) 16%, transparent); color: var(--foreground);
-}
-
+.nkd-seg button.on[data-v-498a1541] { background: color-mix(in srgb, var(--foreground) 16%, transparent); color: var(--foreground);
+}\r
+\r
 /* Slider: set --nkd-fill (0–100%) for the filled part of the track. */
-.nkd-slider[data-v-076ed8e6] { height: 14px; margin: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none;
+.nkd-slider[data-v-498a1541] { height: 14px; margin: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none;
 }
-.nkd-slider[data-v-076ed8e6]::-webkit-slider-runnable-track {
-  height: 5px; border-radius: 3px;
-  background: linear-gradient(to right, var(--foreground) 0 var(--nkd-fill, 0%),
+.nkd-slider[data-v-498a1541]::-webkit-slider-runnable-track {\r
+  height: 5px; border-radius: 3px;\r
+  background: linear-gradient(to right, var(--foreground) 0 var(--nkd-fill, 0%),\r
     color-mix(in srgb, var(--foreground) 16%, transparent) var(--nkd-fill, 0%) 100%);
 }
-.nkd-slider[data-v-076ed8e6]::-webkit-slider-thumb {
-  -webkit-appearance: none; appearance: none; margin-top: -4px; width: 13px; height: 13px;
+.nkd-slider[data-v-498a1541]::-webkit-slider-thumb {\r
+  -webkit-appearance: none; appearance: none; margin-top: -4px; width: 13px; height: 13px;\r
   border-radius: 50%; background: var(--foreground); border: 1px solid var(--border); box-shadow: var(--shadow-sm);
 }
-.nkd-slider[data-v-076ed8e6]::-moz-range-track { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--foreground) 16%, transparent);
+.nkd-slider[data-v-498a1541]::-moz-range-track { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--foreground) 16%, transparent);
 }
-.nkd-slider[data-v-076ed8e6]::-moz-range-progress { height: 5px; border-radius: 3px; background: var(--foreground);
+.nkd-slider[data-v-498a1541]::-moz-range-progress { height: 5px; border-radius: 3px; background: var(--foreground);
 }
-.nkd-slider[data-v-076ed8e6]::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: var(--foreground); border: 1px solid var(--border);
-}
+.nkd-slider[data-v-498a1541]::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: var(--foreground); border: 1px solid var(--border);
+}\r
 
-.nkd-canvas[data-v-076ed8e6] { width: 100%; height: auto; display: block; flex: 0 0 auto;
-}
-/* The shared look of the node widgets, after Sigmas Curve: no frame, theme colours,
-   borderless controls with a soft fill, a neutral "on" state. Each widget pulls it in with
+.nkd-canvas[data-v-498a1541] { width: 100%; height: auto; display: block; flex: 0 0 auto;
+}\r
+/* The shared look of the node widgets, after Sigmas Curve: no frame, theme colours,\r
+   borderless controls with a soft fill, a neutral "on" state. Each widget pulls it in with\r
    \\3c style scoped src="./nkdWidget.css">, so it never reaches another pack's .nkd-* classes. */
-.nkd-root[data-v-0d841561] {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  background: var(--background);
-  border-radius: 8px;
-  overflow: hidden;
-  font: 11px var(--font-family, Inter, sans-serif);
-  color: var(--foreground);
+.nkd-root[data-v-a471c7b4] {\r
+  display: flex;\r
+  flex-direction: column;\r
+  width: 100%;\r
+  background: var(--background);\r
+  border-radius: 8px;\r
+  overflow: hidden;\r
+  font: 11px var(--font-family, Inter, sans-serif);\r
+  color: var(--foreground);\r
   user-select: none;
 }
-.nkd-root[data-v-0d841561], .nkd-root[data-v-0d841561] *, .nkd-root[data-v-0d841561] *::before, .nkd-root[data-v-0d841561] *::after { box-sizing: border-box;
+.nkd-root[data-v-a471c7b4], .nkd-root[data-v-a471c7b4] *, .nkd-root[data-v-a471c7b4] *::before, .nkd-root[data-v-a471c7b4] *::after { box-sizing: border-box;
 }
-.nkd-bar[data-v-0d841561] { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; flex: 0 0 auto;
+.nkd-bar[data-v-a471c7b4] { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; flex: 0 0 auto;
 }
-.nkd-row[data-v-0d841561] { display: flex; align-items: center; gap: 6px; min-height: 24px; min-width: 0;
+.nkd-row[data-v-a471c7b4] { display: flex; align-items: center; gap: 6px; min-height: 24px; min-width: 0;
 }
-.nkd-spacer[data-v-0d841561] { flex: 1 1 auto;
+.nkd-spacer[data-v-a471c7b4] { flex: 1 1 auto;
 }
-.nkd-hint[data-v-0d841561] { color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+.nkd-hint[data-v-a471c7b4] { color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
 }
-.nkd-hint--warn[data-v-0d841561] { color: var(--warning);
+.nkd-hint--warn[data-v-a471c7b4] { color: var(--warning);
 }
-.nkd-label[data-v-0d841561] { color: var(--muted-foreground); white-space: nowrap;
+.nkd-label[data-v-a471c7b4] { color: var(--muted-foreground); white-space: nowrap;
 }
-.nkd-info[data-v-0d841561] { font: 10px monospace; font-variant-numeric: tabular-nums; color: var(--muted-foreground); white-space: nowrap;
+.nkd-info[data-v-a471c7b4] { font: 10px monospace; font-variant-numeric: tabular-nums; color: var(--muted-foreground); white-space: nowrap;
 }
-.nkd-btn[data-v-0d841561], .nkd-select[data-v-0d841561] {
-  border: 0;
-  border-radius: 6px;
-  padding: 3px 8px;
-  background: color-mix(in srgb, var(--foreground) 7%, transparent);
-  color: var(--foreground);
-  font: inherit;
-  white-space: nowrap;
-  flex-shrink: 0;
-  cursor: pointer;
+.nkd-btn[data-v-a471c7b4], .nkd-select[data-v-a471c7b4] {\r
+  border: 0;\r
+  border-radius: 6px;\r
+  padding: 3px 8px;\r
+  background: color-mix(in srgb, var(--foreground) 7%, transparent);\r
+  color: var(--foreground);\r
+  font: inherit;\r
+  white-space: nowrap;\r
+  flex-shrink: 0;\r
+  cursor: pointer;\r
   outline: none;
 }
-.nkd-btn[data-v-0d841561]:hover:not(:disabled), .nkd-select[data-v-0d841561]:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent);
+.nkd-btn[data-v-a471c7b4]:hover:not(:disabled), .nkd-select[data-v-a471c7b4]:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent);
 }
-.nkd-btn.on[data-v-0d841561] { background: color-mix(in srgb, var(--foreground) 16%, transparent);
+.nkd-btn.on[data-v-a471c7b4] { background: color-mix(in srgb, var(--foreground) 16%, transparent);
 }
-.nkd-btn[data-v-0d841561]:disabled { opacity: 0.35; cursor: not-allowed;
+.nkd-btn[data-v-a471c7b4]:disabled { opacity: 0.35; cursor: not-allowed;
 }
-.nkd-select option[data-v-0d841561] { background: var(--background); color: var(--foreground);
+.nkd-select option[data-v-a471c7b4] { background: var(--background); color: var(--foreground);
 }
-.nkd-ib[data-v-0d841561] { width: 24px; height: 24px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; flex-shrink: 0;
+.nkd-ib[data-v-a471c7b4] { width: 24px; height: 24px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; flex-shrink: 0;
 }
-.nkd-ib[data-v-0d841561]:hover:not(:disabled) { background: color-mix(in srgb, var(--foreground) 8%, transparent);
+.nkd-ib[data-v-a471c7b4]:hover:not(:disabled) { background: color-mix(in srgb, var(--foreground) 8%, transparent);
 }
-.nkd-ib.on[data-v-0d841561] { background: color-mix(in srgb, var(--foreground) 14%, transparent);
+.nkd-ib.on[data-v-a471c7b4] { background: color-mix(in srgb, var(--foreground) 14%, transparent);
 }
-.nkd-ib svg[data-v-0d841561] { width: 14px; height: 14px; display: block;
+.nkd-ib svg[data-v-a471c7b4] { width: 14px; height: 14px; display: block;
 }
-.nkd-seg[data-v-0d841561] { display: flex; padding: 2px; border-radius: 7px; background: color-mix(in srgb, var(--foreground) 7%, transparent); flex-shrink: 0;
+.nkd-seg[data-v-a471c7b4] { display: flex; padding: 2px; border-radius: 7px; background: color-mix(in srgb, var(--foreground) 7%, transparent); flex-shrink: 0;
 }
-.nkd-seg button[data-v-0d841561] { border: 0; background: transparent; color: var(--muted-foreground); padding: 2px 9px; border-radius: 5px; font: inherit; cursor: pointer;
+.nkd-seg button[data-v-a471c7b4] { border: 0; background: transparent; color: var(--muted-foreground); padding: 2px 9px; border-radius: 5px; font: inherit; cursor: pointer;
 }
-.nkd-seg button[data-v-0d841561]:hover { color: var(--foreground);
+.nkd-seg button[data-v-a471c7b4]:hover { color: var(--foreground);
 }
-.nkd-seg button.on[data-v-0d841561] { background: color-mix(in srgb, var(--foreground) 16%, transparent); color: var(--foreground);
-}
-
+.nkd-seg button.on[data-v-a471c7b4] { background: color-mix(in srgb, var(--foreground) 16%, transparent); color: var(--foreground);
+}\r
+\r
 /* Slider: set --nkd-fill (0–100%) for the filled part of the track. */
-.nkd-slider[data-v-0d841561] { height: 14px; margin: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none;
+.nkd-slider[data-v-a471c7b4] { height: 14px; margin: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none;
 }
-.nkd-slider[data-v-0d841561]::-webkit-slider-runnable-track {
-  height: 5px; border-radius: 3px;
-  background: linear-gradient(to right, var(--foreground) 0 var(--nkd-fill, 0%),
+.nkd-slider[data-v-a471c7b4]::-webkit-slider-runnable-track {\r
+  height: 5px; border-radius: 3px;\r
+  background: linear-gradient(to right, var(--foreground) 0 var(--nkd-fill, 0%),\r
     color-mix(in srgb, var(--foreground) 16%, transparent) var(--nkd-fill, 0%) 100%);
 }
-.nkd-slider[data-v-0d841561]::-webkit-slider-thumb {
-  -webkit-appearance: none; appearance: none; margin-top: -4px; width: 13px; height: 13px;
+.nkd-slider[data-v-a471c7b4]::-webkit-slider-thumb {\r
+  -webkit-appearance: none; appearance: none; margin-top: -4px; width: 13px; height: 13px;\r
   border-radius: 50%; background: var(--foreground); border: 1px solid var(--border); box-shadow: var(--shadow-sm);
 }
-.nkd-slider[data-v-0d841561]::-moz-range-track { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--foreground) 16%, transparent);
+.nkd-slider[data-v-a471c7b4]::-moz-range-track { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--foreground) 16%, transparent);
 }
-.nkd-slider[data-v-0d841561]::-moz-range-progress { height: 5px; border-radius: 3px; background: var(--foreground);
+.nkd-slider[data-v-a471c7b4]::-moz-range-progress { height: 5px; border-radius: 3px; background: var(--foreground);
 }
-.nkd-slider[data-v-0d841561]::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: var(--foreground); border: 1px solid var(--border);
-}
+.nkd-slider[data-v-a471c7b4]::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: var(--foreground); border: 1px solid var(--border);
+}\r
 
-.nkd-canvas[data-v-0d841561] { width: 100%; height: auto; display: block; flex: 0 0 auto;
+.nkd-canvas[data-v-a471c7b4] { width: 100%; height: auto; display: block; flex: 0 0 auto;
 }
-.nkd-canvas--pan[data-v-0d841561] { cursor: grab;
+.nkd-canvas--pan[data-v-a471c7b4] { cursor: grab;
 }
-.nkd-canvas--pan[data-v-0d841561]:active { cursor: grabbing;
+.nkd-canvas--pan[data-v-a471c7b4]:active { cursor: grabbing;
 }
-.nkd-slider[data-v-0d841561] { flex: 1 1 auto; min-width: 40px; cursor: ew-resize;
-}
-/* The shared look of the node widgets, after Sigmas Curve: no frame, theme colours,
-   borderless controls with a soft fill, a neutral "on" state. Each widget pulls it in with
+.nkd-slider[data-v-a471c7b4] { flex: 1 1 auto; min-width: 40px; cursor: ew-resize;
+}\r
+/* The shared look of the node widgets, after Sigmas Curve: no frame, theme colours,\r
+   borderless controls with a soft fill, a neutral "on" state. Each widget pulls it in with\r
    \\3c style scoped src="./nkdWidget.css">, so it never reaches another pack's .nkd-* classes. */
-.nkd-root[data-v-4e540c0d] {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  background: var(--background);
-  border-radius: 8px;
-  overflow: hidden;
-  font: 11px var(--font-family, Inter, sans-serif);
-  color: var(--foreground);
+.nkd-root[data-v-1023ddc0] {\r
+  display: flex;\r
+  flex-direction: column;\r
+  width: 100%;\r
+  background: var(--background);\r
+  border-radius: 8px;\r
+  overflow: hidden;\r
+  font: 11px var(--font-family, Inter, sans-serif);\r
+  color: var(--foreground);\r
   user-select: none;
 }
-.nkd-root[data-v-4e540c0d], .nkd-root[data-v-4e540c0d] *, .nkd-root[data-v-4e540c0d] *::before, .nkd-root[data-v-4e540c0d] *::after { box-sizing: border-box;
+.nkd-root[data-v-1023ddc0], .nkd-root[data-v-1023ddc0] *, .nkd-root[data-v-1023ddc0] *::before, .nkd-root[data-v-1023ddc0] *::after { box-sizing: border-box;
 }
-.nkd-bar[data-v-4e540c0d] { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; flex: 0 0 auto;
+.nkd-bar[data-v-1023ddc0] { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; flex: 0 0 auto;
 }
-.nkd-row[data-v-4e540c0d] { display: flex; align-items: center; gap: 6px; min-height: 24px; min-width: 0;
+.nkd-row[data-v-1023ddc0] { display: flex; align-items: center; gap: 6px; min-height: 24px; min-width: 0;
 }
-.nkd-spacer[data-v-4e540c0d] { flex: 1 1 auto;
+.nkd-spacer[data-v-1023ddc0] { flex: 1 1 auto;
 }
-.nkd-hint[data-v-4e540c0d] { color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+.nkd-hint[data-v-1023ddc0] { color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
 }
-.nkd-hint--warn[data-v-4e540c0d] { color: var(--warning);
+.nkd-hint--warn[data-v-1023ddc0] { color: var(--warning);
 }
-.nkd-label[data-v-4e540c0d] { color: var(--muted-foreground); white-space: nowrap;
+.nkd-label[data-v-1023ddc0] { color: var(--muted-foreground); white-space: nowrap;
 }
-.nkd-info[data-v-4e540c0d] { font: 10px monospace; font-variant-numeric: tabular-nums; color: var(--muted-foreground); white-space: nowrap;
+.nkd-info[data-v-1023ddc0] { font: 10px monospace; font-variant-numeric: tabular-nums; color: var(--muted-foreground); white-space: nowrap;
 }
-.nkd-btn[data-v-4e540c0d], .nkd-select[data-v-4e540c0d] {
-  border: 0;
-  border-radius: 6px;
-  padding: 3px 8px;
-  background: color-mix(in srgb, var(--foreground) 7%, transparent);
-  color: var(--foreground);
-  font: inherit;
-  white-space: nowrap;
-  flex-shrink: 0;
-  cursor: pointer;
+.nkd-btn[data-v-1023ddc0], .nkd-select[data-v-1023ddc0] {\r
+  border: 0;\r
+  border-radius: 6px;\r
+  padding: 3px 8px;\r
+  background: color-mix(in srgb, var(--foreground) 7%, transparent);\r
+  color: var(--foreground);\r
+  font: inherit;\r
+  white-space: nowrap;\r
+  flex-shrink: 0;\r
+  cursor: pointer;\r
   outline: none;
 }
-.nkd-btn[data-v-4e540c0d]:hover:not(:disabled), .nkd-select[data-v-4e540c0d]:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent);
+.nkd-btn[data-v-1023ddc0]:hover:not(:disabled), .nkd-select[data-v-1023ddc0]:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent);
 }
-.nkd-btn.on[data-v-4e540c0d] { background: color-mix(in srgb, var(--foreground) 16%, transparent);
+.nkd-btn.on[data-v-1023ddc0] { background: color-mix(in srgb, var(--foreground) 16%, transparent);
 }
-.nkd-btn[data-v-4e540c0d]:disabled { opacity: 0.35; cursor: not-allowed;
+.nkd-btn[data-v-1023ddc0]:disabled { opacity: 0.35; cursor: not-allowed;
 }
-.nkd-select option[data-v-4e540c0d] { background: var(--background); color: var(--foreground);
+.nkd-select option[data-v-1023ddc0] { background: var(--background); color: var(--foreground);
 }
-.nkd-ib[data-v-4e540c0d] { width: 24px; height: 24px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; flex-shrink: 0;
+.nkd-ib[data-v-1023ddc0] { width: 24px; height: 24px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; flex-shrink: 0;
 }
-.nkd-ib[data-v-4e540c0d]:hover:not(:disabled) { background: color-mix(in srgb, var(--foreground) 8%, transparent);
+.nkd-ib[data-v-1023ddc0]:hover:not(:disabled) { background: color-mix(in srgb, var(--foreground) 8%, transparent);
 }
-.nkd-ib.on[data-v-4e540c0d] { background: color-mix(in srgb, var(--foreground) 14%, transparent);
+.nkd-ib.on[data-v-1023ddc0] { background: color-mix(in srgb, var(--foreground) 14%, transparent);
 }
-.nkd-ib svg[data-v-4e540c0d] { width: 14px; height: 14px; display: block;
+.nkd-ib svg[data-v-1023ddc0] { width: 14px; height: 14px; display: block;
 }
-.nkd-seg[data-v-4e540c0d] { display: flex; padding: 2px; border-radius: 7px; background: color-mix(in srgb, var(--foreground) 7%, transparent); flex-shrink: 0;
+.nkd-seg[data-v-1023ddc0] { display: flex; padding: 2px; border-radius: 7px; background: color-mix(in srgb, var(--foreground) 7%, transparent); flex-shrink: 0;
 }
-.nkd-seg button[data-v-4e540c0d] { border: 0; background: transparent; color: var(--muted-foreground); padding: 2px 9px; border-radius: 5px; font: inherit; cursor: pointer;
+.nkd-seg button[data-v-1023ddc0] { border: 0; background: transparent; color: var(--muted-foreground); padding: 2px 9px; border-radius: 5px; font: inherit; cursor: pointer;
 }
-.nkd-seg button[data-v-4e540c0d]:hover { color: var(--foreground);
+.nkd-seg button[data-v-1023ddc0]:hover { color: var(--foreground);
 }
-.nkd-seg button.on[data-v-4e540c0d] { background: color-mix(in srgb, var(--foreground) 16%, transparent); color: var(--foreground);
-}
-
+.nkd-seg button.on[data-v-1023ddc0] { background: color-mix(in srgb, var(--foreground) 16%, transparent); color: var(--foreground);
+}\r
+\r
 /* Slider: set --nkd-fill (0–100%) for the filled part of the track. */
-.nkd-slider[data-v-4e540c0d] { height: 14px; margin: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none;
+.nkd-slider[data-v-1023ddc0] { height: 14px; margin: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none;
 }
-.nkd-slider[data-v-4e540c0d]::-webkit-slider-runnable-track {
-  height: 5px; border-radius: 3px;
-  background: linear-gradient(to right, var(--foreground) 0 var(--nkd-fill, 0%),
+.nkd-slider[data-v-1023ddc0]::-webkit-slider-runnable-track {\r
+  height: 5px; border-radius: 3px;\r
+  background: linear-gradient(to right, var(--foreground) 0 var(--nkd-fill, 0%),\r
     color-mix(in srgb, var(--foreground) 16%, transparent) var(--nkd-fill, 0%) 100%);
 }
-.nkd-slider[data-v-4e540c0d]::-webkit-slider-thumb {
-  -webkit-appearance: none; appearance: none; margin-top: -4px; width: 13px; height: 13px;
+.nkd-slider[data-v-1023ddc0]::-webkit-slider-thumb {\r
+  -webkit-appearance: none; appearance: none; margin-top: -4px; width: 13px; height: 13px;\r
   border-radius: 50%; background: var(--foreground); border: 1px solid var(--border); box-shadow: var(--shadow-sm);
 }
-.nkd-slider[data-v-4e540c0d]::-moz-range-track { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--foreground) 16%, transparent);
+.nkd-slider[data-v-1023ddc0]::-moz-range-track { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--foreground) 16%, transparent);
 }
-.nkd-slider[data-v-4e540c0d]::-moz-range-progress { height: 5px; border-radius: 3px; background: var(--foreground);
+.nkd-slider[data-v-1023ddc0]::-moz-range-progress { height: 5px; border-radius: 3px; background: var(--foreground);
 }
-.nkd-slider[data-v-4e540c0d]::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: var(--foreground); border: 1px solid var(--border);
-}
+.nkd-slider[data-v-1023ddc0]::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: var(--foreground); border: 1px solid var(--border);
+}\r
 
-.nkd-preview[data-v-4e540c0d] { width: 100%; height: auto; display: block; flex: 0 0 auto;
+.nkd-preview[data-v-1023ddc0] { width: 100%; height: auto; display: block; flex: 0 0 auto;
 }
-.nkd-canvas[data-v-4e540c0d] { width: 100%; aspect-ratio: 320 / 240; height: auto; display: block; flex: 0 0 auto; touch-action: none;
+.nkd-canvas[data-v-1023ddc0] { width: 100%; aspect-ratio: 320 / 240; height: auto; display: block; flex: 0 0 auto; touch-action: none;
 }
-.nkd-row--hint[data-v-4e540c0d] { min-height: 16px;
-}
-/* The shared look of the node widgets, after Sigmas Curve: no frame, theme colours,
-   borderless controls with a soft fill, a neutral "on" state. Each widget pulls it in with
+.nkd-row--hint[data-v-1023ddc0] { min-height: 16px;
+}\r
+/* The shared look of the node widgets, after Sigmas Curve: no frame, theme colours,\r
+   borderless controls with a soft fill, a neutral "on" state. Each widget pulls it in with\r
    \\3c style scoped src="./nkdWidget.css">, so it never reaches another pack's .nkd-* classes. */
-.nkd-root[data-v-1ae0cb7d] {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  background: var(--background);
-  border-radius: 8px;
-  overflow: hidden;
-  font: 11px var(--font-family, Inter, sans-serif);
-  color: var(--foreground);
+.nkd-root[data-v-407de9d1] {\r
+  display: flex;\r
+  flex-direction: column;\r
+  width: 100%;\r
+  background: var(--background);\r
+  border-radius: 8px;\r
+  overflow: hidden;\r
+  font: 11px var(--font-family, Inter, sans-serif);\r
+  color: var(--foreground);\r
   user-select: none;
 }
-.nkd-root[data-v-1ae0cb7d], .nkd-root[data-v-1ae0cb7d] *, .nkd-root[data-v-1ae0cb7d] *::before, .nkd-root[data-v-1ae0cb7d] *::after { box-sizing: border-box;
+.nkd-root[data-v-407de9d1], .nkd-root[data-v-407de9d1] *, .nkd-root[data-v-407de9d1] *::before, .nkd-root[data-v-407de9d1] *::after { box-sizing: border-box;
 }
-.nkd-bar[data-v-1ae0cb7d] { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; flex: 0 0 auto;
+.nkd-bar[data-v-407de9d1] { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; flex: 0 0 auto;
 }
-.nkd-row[data-v-1ae0cb7d] { display: flex; align-items: center; gap: 6px; min-height: 24px; min-width: 0;
+.nkd-row[data-v-407de9d1] { display: flex; align-items: center; gap: 6px; min-height: 24px; min-width: 0;
 }
-.nkd-spacer[data-v-1ae0cb7d] { flex: 1 1 auto;
+.nkd-spacer[data-v-407de9d1] { flex: 1 1 auto;
 }
-.nkd-hint[data-v-1ae0cb7d] { color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+.nkd-hint[data-v-407de9d1] { color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
 }
-.nkd-hint--warn[data-v-1ae0cb7d] { color: var(--warning);
+.nkd-hint--warn[data-v-407de9d1] { color: var(--warning);
 }
-.nkd-label[data-v-1ae0cb7d] { color: var(--muted-foreground); white-space: nowrap;
+.nkd-label[data-v-407de9d1] { color: var(--muted-foreground); white-space: nowrap;
 }
-.nkd-info[data-v-1ae0cb7d] { font: 10px monospace; font-variant-numeric: tabular-nums; color: var(--muted-foreground); white-space: nowrap;
+.nkd-info[data-v-407de9d1] { font: 10px monospace; font-variant-numeric: tabular-nums; color: var(--muted-foreground); white-space: nowrap;
 }
-.nkd-btn[data-v-1ae0cb7d], .nkd-select[data-v-1ae0cb7d] {
-  border: 0;
-  border-radius: 6px;
-  padding: 3px 8px;
-  background: color-mix(in srgb, var(--foreground) 7%, transparent);
-  color: var(--foreground);
-  font: inherit;
-  white-space: nowrap;
-  flex-shrink: 0;
-  cursor: pointer;
+.nkd-btn[data-v-407de9d1], .nkd-select[data-v-407de9d1] {\r
+  border: 0;\r
+  border-radius: 6px;\r
+  padding: 3px 8px;\r
+  background: color-mix(in srgb, var(--foreground) 7%, transparent);\r
+  color: var(--foreground);\r
+  font: inherit;\r
+  white-space: nowrap;\r
+  flex-shrink: 0;\r
+  cursor: pointer;\r
   outline: none;
 }
-.nkd-btn[data-v-1ae0cb7d]:hover:not(:disabled), .nkd-select[data-v-1ae0cb7d]:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent);
+.nkd-btn[data-v-407de9d1]:hover:not(:disabled), .nkd-select[data-v-407de9d1]:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent);
 }
-.nkd-btn.on[data-v-1ae0cb7d] { background: color-mix(in srgb, var(--foreground) 16%, transparent);
+.nkd-btn.on[data-v-407de9d1] { background: color-mix(in srgb, var(--foreground) 16%, transparent);
 }
-.nkd-btn[data-v-1ae0cb7d]:disabled { opacity: 0.35; cursor: not-allowed;
+.nkd-btn[data-v-407de9d1]:disabled { opacity: 0.35; cursor: not-allowed;
 }
-.nkd-select option[data-v-1ae0cb7d] { background: var(--background); color: var(--foreground);
+.nkd-select option[data-v-407de9d1] { background: var(--background); color: var(--foreground);
 }
-.nkd-ib[data-v-1ae0cb7d] { width: 24px; height: 24px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; flex-shrink: 0;
+.nkd-ib[data-v-407de9d1] { width: 24px; height: 24px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; flex-shrink: 0;
 }
-.nkd-ib[data-v-1ae0cb7d]:hover:not(:disabled) { background: color-mix(in srgb, var(--foreground) 8%, transparent);
+.nkd-ib[data-v-407de9d1]:hover:not(:disabled) { background: color-mix(in srgb, var(--foreground) 8%, transparent);
 }
-.nkd-ib.on[data-v-1ae0cb7d] { background: color-mix(in srgb, var(--foreground) 14%, transparent);
+.nkd-ib.on[data-v-407de9d1] { background: color-mix(in srgb, var(--foreground) 14%, transparent);
 }
-.nkd-ib svg[data-v-1ae0cb7d] { width: 14px; height: 14px; display: block;
+.nkd-ib svg[data-v-407de9d1] { width: 14px; height: 14px; display: block;
 }
-.nkd-seg[data-v-1ae0cb7d] { display: flex; padding: 2px; border-radius: 7px; background: color-mix(in srgb, var(--foreground) 7%, transparent); flex-shrink: 0;
+.nkd-seg[data-v-407de9d1] { display: flex; padding: 2px; border-radius: 7px; background: color-mix(in srgb, var(--foreground) 7%, transparent); flex-shrink: 0;
 }
-.nkd-seg button[data-v-1ae0cb7d] { border: 0; background: transparent; color: var(--muted-foreground); padding: 2px 9px; border-radius: 5px; font: inherit; cursor: pointer;
+.nkd-seg button[data-v-407de9d1] { border: 0; background: transparent; color: var(--muted-foreground); padding: 2px 9px; border-radius: 5px; font: inherit; cursor: pointer;
 }
-.nkd-seg button[data-v-1ae0cb7d]:hover { color: var(--foreground);
+.nkd-seg button[data-v-407de9d1]:hover { color: var(--foreground);
 }
-.nkd-seg button.on[data-v-1ae0cb7d] { background: color-mix(in srgb, var(--foreground) 16%, transparent); color: var(--foreground);
-}
-
+.nkd-seg button.on[data-v-407de9d1] { background: color-mix(in srgb, var(--foreground) 16%, transparent); color: var(--foreground);
+}\r
+\r
 /* Slider: set --nkd-fill (0–100%) for the filled part of the track. */
-.nkd-slider[data-v-1ae0cb7d] { height: 14px; margin: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none;
+.nkd-slider[data-v-407de9d1] { height: 14px; margin: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none;
 }
-.nkd-slider[data-v-1ae0cb7d]::-webkit-slider-runnable-track {
-  height: 5px; border-radius: 3px;
-  background: linear-gradient(to right, var(--foreground) 0 var(--nkd-fill, 0%),
+.nkd-slider[data-v-407de9d1]::-webkit-slider-runnable-track {\r
+  height: 5px; border-radius: 3px;\r
+  background: linear-gradient(to right, var(--foreground) 0 var(--nkd-fill, 0%),\r
     color-mix(in srgb, var(--foreground) 16%, transparent) var(--nkd-fill, 0%) 100%);
 }
-.nkd-slider[data-v-1ae0cb7d]::-webkit-slider-thumb {
-  -webkit-appearance: none; appearance: none; margin-top: -4px; width: 13px; height: 13px;
+.nkd-slider[data-v-407de9d1]::-webkit-slider-thumb {\r
+  -webkit-appearance: none; appearance: none; margin-top: -4px; width: 13px; height: 13px;\r
   border-radius: 50%; background: var(--foreground); border: 1px solid var(--border); box-shadow: var(--shadow-sm);
 }
-.nkd-slider[data-v-1ae0cb7d]::-moz-range-track { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--foreground) 16%, transparent);
+.nkd-slider[data-v-407de9d1]::-moz-range-track { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--foreground) 16%, transparent);
 }
-.nkd-slider[data-v-1ae0cb7d]::-moz-range-progress { height: 5px; border-radius: 3px; background: var(--foreground);
+.nkd-slider[data-v-407de9d1]::-moz-range-progress { height: 5px; border-radius: 3px; background: var(--foreground);
 }
-.nkd-slider[data-v-1ae0cb7d]::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: var(--foreground); border: 1px solid var(--border);
-}
+.nkd-slider[data-v-407de9d1]::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: var(--foreground); border: 1px solid var(--border);
+}\r
 
-.nkd-canvas[data-v-1ae0cb7d] { width: 100%; aspect-ratio: 400 / 160; height: auto; display: block; flex: 0 0 auto; touch-action: none;
+.nkd-canvas[data-v-407de9d1] { width: 100%; aspect-ratio: 400 / 160; height: auto; display: block; flex: 0 0 auto; touch-action: none;
 }`));
       document.head.appendChild(elementStyle);
     }

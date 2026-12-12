@@ -16,6 +16,8 @@ import { api } from "../../scripts/api.js";
 import { findW, hideWidget, mountDomWidget } from "./domHost";
 import { applyRules, impactColor, readThreshold, rowsFrom, serialise, type Row } from "./loraRules";
 import { attachFineRange } from "./fine_drag";
+import { themeFg, themeBg, onThemeChange } from "./canvasTheme";
+import { nkdLucide } from "./nkd_modal";
 
 // Every open panel's preset reloader. The list lives on disk and is shared by
 // every node, so a save in one has to reach the others: they each fetched it
@@ -36,18 +38,19 @@ const MIN_W = 340;
 // 0..1 everyone actually lives in gets two thirds of the track.
 const W_MIN = -1, W_MAX = 2;
 
+// Chrome colours from the theme; impact keeps its heat scale (it means something).
 const C = {
-  bg: "#111318",
-  row: "rgba(255,255,255,0.03)",
-  track: "rgba(255,255,255,0.09)",
-  zero: "rgba(255,255,255,0.20)",
-  label: "#c8d0e0",
-  labelOff: "rgba(255,255,255,0.28)",
-  sel: "rgba(74,180,255,0.16)",
-  selEdge: "#4ab4ff",
-  handle: "#e8edf5",
-  hint: "rgba(255,255,255,0.35)",
-} as const;
+  get bg() { return themeBg(1); },
+  get row() { return themeFg(0.03); },
+  get track() { return themeFg(0.09); },
+  get zero() { return themeFg(0.2); },
+  get label() { return themeFg(0.9); },
+  get labelOff() { return themeFg(0.28); },
+  get sel() { return themeFg(0.1); },
+  get selEdge() { return themeFg(0.6); },
+  get handle() { return themeFg(1); },
+  get hint() { return themeFg(0.35); },
+};
 
 // ── widget ───────────────────────────────────────────────────────────────────
 
@@ -113,9 +116,6 @@ function setup(node: any): void {
   // does not have is ignored, so a FLUX preset applies cleanly to a Klein LoRA.
   const presetRow = document.createElement("div");
   presetRow.className = "nkd-row nkd-row--presets";
-  const presetLabel = document.createElement("span");
-  presetLabel.className = "nkd-label";
-  presetLabel.textContent = "Preset";
   const dial = document.createElement("select");
   dial.className = "nkd-select nkd-select--preset";
   let presets: { name: string; rules: string }[] = [];
@@ -150,12 +150,12 @@ function setup(node: any): void {
     commit();
   };
 
-  saveBtn.className = "nkd-btn nkd-btn--preset";
-  saveBtn.textContent = "Save";
-  saveBtn.title = "Save the current block setup as a preset";
-  delBtn.className = "nkd-btn nkd-btn--preset";
-  delBtn.textContent = "Delete";
-  delBtn.title = "Delete the selected preset";
+  saveBtn.className = "nkd-ib";
+  saveBtn.innerHTML = nkdLucide("save", 14);
+  saveBtn.title = saveBtn.ariaLabel = "Save the current block setup as a preset";
+  delBtn.className = "nkd-ib";
+  delBtn.innerHTML = nkdLucide("trash", 14);
+  delBtn.title = delBtn.ariaLabel = "Delete the selected preset";
 
   saveBtn.onclick = async (e) => {
     e.stopPropagation();
@@ -271,7 +271,7 @@ function setup(node: any): void {
     }
   };
 
-  presetRow.append(presetLabel, dial, saveBtn, delBtn, bakeBtn);
+  presetRow.append(dial, saveBtn, delBtn, bakeBtn);
 
   async function loadPresets() {
     try {
@@ -288,7 +288,7 @@ function setup(node: any): void {
     const groups = [...new Set(rows.map((r) => r.group))];
     dial.innerHTML = "";
     const head = document.createElement("option");
-    head.value = ""; head.textContent = "— Select —";
+    head.value = ""; head.textContent = "Presets";
     dial.appendChild(head);
     if (groups.length > 1) {
       const g = document.createElement("optgroup");
@@ -395,12 +395,12 @@ function setup(node: any): void {
 
       if (picked) { ctx.fillStyle = C.sel; ctx.fillRect(0, y, w, ROW_H); }
       else if (i % 2) { ctx.fillStyle = C.row; ctx.fillRect(0, y, w, ROW_H); }
-      if (hover === i) { ctx.fillStyle = "rgba(255,255,255,0.04)"; ctx.fillRect(0, y, w, ROW_H); }
+      if (hover === i) { ctx.fillStyle = themeFg(0.04); ctx.fillRect(0, y, w, ROW_H); }
 
       // checkbox, filled with the block's impact colour so the panel reads as a
       // heat map even before you look at a single number
       const cy = mid - CB / 2;
-      ctx.strokeStyle = r.on ? impactColor(r.score) : "rgba(255,255,255,0.22)";
+      ctx.strokeStyle = r.on ? impactColor(r.score) : themeFg(0.22);
       ctx.lineWidth = 1;
       ctx.strokeRect(PAD + 0.5, cy + 0.5, CB - 1, CB - 1);
       if (r.on) { ctx.fillStyle = impactColor(r.score, 0.85); ctx.fillRect(PAD + 2, cy + 2, CB - 4, CB - 4); }
@@ -423,11 +423,11 @@ function setup(node: any): void {
       ctx.fillRect(zeroX - 0.5, mid - 5, 1, 10);
 
       const hx = sx + ((Math.max(W_MIN, Math.min(W_MAX, r.weight)) - W_MIN) / (W_MAX - W_MIN)) * sw;
-      ctx.fillStyle = r.on ? impactColor(r.score) : "rgba(255,255,255,0.25)";
+      ctx.fillStyle = r.on ? impactColor(r.score) : themeFg(0.25);
       ctx.fillRect(Math.min(zeroX, hx), mid - 2, Math.abs(hx - zeroX), 4);
       ctx.beginPath();
       ctx.arc(hx, mid, 4, 0, Math.PI * 2);
-      ctx.fillStyle = r.on ? C.handle : "rgba(255,255,255,0.3)";
+      ctx.fillStyle = r.on ? C.handle : themeFg(0.3);
       ctx.fill();
 
       ctx.fillStyle = r.on ? C.label : C.labelOff;
@@ -454,7 +454,7 @@ function setup(node: any): void {
     if (blocksW && rows.length) blocksW.value = serialise(rows, threshold);
     const on = rows.filter((r) => r.on).length;
     info.textContent = rows.length
-      ? `${on}/${rows.length} on` + (selection.size ? ` · ${selection.size} selected` : "")
+      ? `${on}/${rows.length} on` + (selection.size ? `, ${selection.size} selected` : "")
       : "";
     noteEl.textContent = note;
     noteEl.hidden = !note;
@@ -704,12 +704,14 @@ function setup(node: any): void {
   };
   api.addEventListener("executed", onExecuted);
 
+  const offTheme = onThemeChange(() => draw());
   const detachFine = attachFineRange(root);   // Shift = x0.1, pack-wide convention
 
   const origRemoved = node.onRemoved;
   node.onRemoved = function (this: any, ...args: any[]) {
     openPanels.delete(loadPresets);
     api.removeEventListener("executed", onExecuted);
+    offTheme();
     detachFine();
     mounted?.release();
     return origRemoved?.apply(this, args);
@@ -733,113 +735,72 @@ function setup(node: any): void {
 const CSS = `
 .nkd-lorablocks {
   display: flex; flex-direction: column; width: 100%;
-  background: var(--comfy-menu-bg, #111318);
+  background: var(--background);
   border-radius: 8px; overflow: hidden;
-  font-family: var(--font-family, "Inter", sans-serif);
-  font-size: 11px; color: var(--fg-color, #c8d0e0); user-select: none;
+  font: 11px var(--font-family, Inter, sans-serif);
+  color: var(--foreground); user-select: none;
 }
-.nkd-lorablocks, .nkd-lorablocks *, .nkd-lorablocks *::before, .nkd-lorablocks *::after {
-  box-sizing: border-box;
-}
+.nkd-lorablocks, .nkd-lorablocks *, .nkd-lorablocks *::before, .nkd-lorablocks *::after { box-sizing: border-box; }
 
-.nkd-lorablocks .nkd-bar {
-  display: flex; flex-direction: column;
-  background: var(--comfy-menu-bg, #1a1c22);
-  border-bottom: 1px solid var(--border-color, #2a2d36);
-  min-width: 0;
-}
-.nkd-lorablocks .nkd-row { display: flex; align-items: center; gap: 4px; min-width: 0; }
-.nkd-lorablocks .nkd-row--controls { padding: 5px 8px 3px; flex-wrap: wrap; }
-.nkd-lorablocks .nkd-row--filter {
-  padding: 3px 8px 5px; gap: 6px;
-  border-top: 1px solid var(--border-color, rgba(255,255,255,0.06));
-}
+.nkd-lorablocks .nkd-bar { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; min-width: 0; }
+.nkd-lorablocks .nkd-row { display: flex; align-items: center; gap: 4px; min-width: 0; min-height: 24px; }
+.nkd-lorablocks .nkd-row--controls { flex-wrap: wrap; }
+.nkd-lorablocks .nkd-row--filter { gap: 6px; }
+.nkd-lorablocks .nkd-row--note { min-height: 0; }
 
 .nkd-lorablocks .nkd-btn, .nkd-lorablocks .nkd-select {
-  font-size: 11px; font-family: var(--font-family, sans-serif);
-  background: var(--comfy-input-bg, #252830);
-  border: 1px solid var(--border-color, #3a3d46);
-  color: var(--input-text, rgba(255,255,255,0.65));
-  border-radius: 5px; padding: 2px 8px; cursor: pointer;
-  line-height: 1.5; white-space: nowrap; flex-shrink: 0; outline: none;
-  transition: border-color 0.12s, color 0.12s, background 0.12s;
+  border: 0; border-radius: 6px; padding: 3px 8px;
+  background: color-mix(in srgb, var(--foreground) 7%, transparent); color: var(--foreground);
+  font: inherit; white-space: nowrap; flex-shrink: 0; cursor: pointer; outline: none;
 }
-.nkd-lorablocks .nkd-btn:hover:not(:disabled),
-.nkd-lorablocks .nkd-select:hover, .nkd-lorablocks .nkd-select:focus {
-  border-color: var(--p-primary-color, #4ab4ff);
-  color: var(--fg-color, rgba(255,255,255,0.95));
+.nkd-lorablocks .nkd-btn:hover:not(:disabled), .nkd-lorablocks .nkd-select:hover {
+  background: color-mix(in srgb, var(--foreground) 12%, transparent);
 }
-.nkd-lorablocks .nkd-btn:disabled, .nkd-lorablocks .nkd-select:disabled {
-  opacity: 0.35; cursor: not-allowed;
-}
+.nkd-lorablocks .nkd-btn:disabled, .nkd-lorablocks .nkd-select:disabled { opacity: 0.35; cursor: not-allowed; }
+.nkd-lorablocks .nkd-select option, .nkd-lorablocks .nkd-select optgroup { background: var(--background); color: var(--foreground); }
 .nkd-lorablocks .nkd-select--preset { flex: 1 1 auto; min-width: 0; max-width: 240px; }
-.nkd-lorablocks .nkd-btn--preset { padding: 2px 8px; }
-.nkd-lorablocks .nkd-row--presets {
-  padding: 3px 8px;
-  border-top: 1px solid var(--border-color, rgba(255,255,255,0.06));
+.nkd-lorablocks .nkd-ib {
+  width: 24px; height: 24px; padding: 0; display: flex; align-items: center; justify-content: center;
+  border: 0; border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; flex-shrink: 0;
 }
+.nkd-lorablocks .nkd-ib:hover:not(:disabled) { background: color-mix(in srgb, var(--foreground) 8%, transparent); }
+.nkd-lorablocks .nkd-ib:disabled { opacity: 0.35; cursor: not-allowed; }
 
-.nkd-lorablocks .nkd-label {
-  font-size: 10px; color: var(--descrip-text, rgba(255,255,255,0.45));
-  white-space: nowrap; flex-shrink: 0;
-}
+.nkd-lorablocks .nkd-label { color: var(--muted-foreground); white-space: nowrap; flex-shrink: 0; }
 .nkd-lorablocks .nkd-info {
-  font-size: 10px; font-family: monospace;
-  color: var(--descrip-text, rgba(180,210,255,0.65));
+  font: 10px monospace; color: var(--muted-foreground);
   white-space: nowrap; font-variant-numeric: tabular-nums; margin-left: auto;
 }
 
-/* Slider: the pack paints its own track so the fill reads the same in every
-   browser — accent-color alone renders differently per engine. */
+/* Slider: the pack paints its own track so the fill reads the same in every browser. */
 .nkd-lorablocks .nkd-slider {
   flex: 1; min-width: 60px; height: 14px; margin: 0;
-  background: transparent; cursor: pointer;
-  -webkit-appearance: none; appearance: none;
+  background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none;
 }
 .nkd-lorablocks .nkd-slider::-webkit-slider-runnable-track {
   height: 5px; border-radius: 3px;
-  background: linear-gradient(to right,
-    var(--p-primary-color, #4ab4ff) 0 var(--nkd-fill, 0%),
-    var(--comfy-input-bg, #252830) var(--nkd-fill, 0%) 100%);
+  background: linear-gradient(to right, var(--foreground) 0 var(--nkd-fill, 0%),
+    color-mix(in srgb, var(--foreground) 16%, transparent) var(--nkd-fill, 0%) 100%);
 }
 .nkd-lorablocks .nkd-slider::-webkit-slider-thumb {
   -webkit-appearance: none; appearance: none; margin-top: -4px;
   width: 13px; height: 13px; border-radius: 50%;
-  background: var(--fg-color, #e5e7eb);
-  border: 1px solid var(--border-color, #1f2937);
-  box-shadow: 0 1px 2px rgba(0,0,0,0.4);
+  background: var(--foreground); border: 1px solid var(--border); box-shadow: var(--shadow-sm);
 }
-.nkd-lorablocks .nkd-slider::-moz-range-track {
-  height: 5px; border-radius: 3px; background: var(--comfy-input-bg, #252830);
-}
-.nkd-lorablocks .nkd-slider::-moz-range-progress {
-  height: 5px; border-radius: 3px; background: var(--p-primary-color, #4ab4ff);
-}
+.nkd-lorablocks .nkd-slider::-moz-range-track { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--foreground) 16%, transparent); }
+.nkd-lorablocks .nkd-slider::-moz-range-progress { height: 5px; border-radius: 3px; background: var(--foreground); }
 .nkd-lorablocks .nkd-slider::-moz-range-thumb {
-  width: 13px; height: 13px; border-radius: 50%;
-  background: var(--fg-color, #e5e7eb);
-  border: 1px solid var(--border-color, #1f2937);
+  width: 13px; height: 13px; border-radius: 50%; background: var(--foreground); border: 1px solid var(--border);
 }
 
-.nkd-lorablocks .nkd-lb-thr {
-  margin-left: 0; min-width: 22px; text-align: right;
-  color: var(--p-primary-color, #4ab4ff);
-}
+.nkd-lorablocks .nkd-lb-thr { margin-left: 0; min-width: 22px; text-align: right; color: var(--foreground); }
 /* No threshold in force: the dial reads 0 but nothing is filtered by it. */
-.nkd-lorablocks .nkd-row--filter.nkd-lb-idle .nkd-lb-thr { color: rgba(255,255,255,0.3); }
-.nkd-lorablocks .nkd-row--filter.nkd-lb-idle .nkd-slider::-webkit-slider-thumb {
-  background: rgba(255,255,255,0.35);
-}
+.nkd-lorablocks .nkd-row--filter.nkd-lb-idle .nkd-lb-thr { color: var(--muted-foreground); }
+.nkd-lorablocks .nkd-row--filter.nkd-lb-idle .nkd-slider::-webkit-slider-thumb { background: var(--muted-foreground); }
 
-.nkd-lorablocks .nkd-row--note {
-  padding: 2px 8px 4px;
-  border-top: 1px solid var(--border-color, rgba(255,255,255,0.06));
-}
 .nkd-lorablocks .nkd-lb-note { margin-left: 0; overflow: hidden; text-overflow: ellipsis; }
 
-.nkd-lorablocks .nkd-canvas {
-  display: block; width: 100%; cursor: default; touch-action: none;
-}
+.nkd-lorablocks .nkd-canvas { display: block; width: 100%; cursor: default; touch-action: none; }
 `;
 
 export function registerLoraControl(): void {
