@@ -4258,7 +4258,7 @@ function baseCreateRenderer(options, createHydrationFns) {
     }
     const { type, ref: ref3, shapeFlag } = n2;
     switch (type) {
-      case Text:
+      case Text$1:
         processText(n1, n2, container, anchor);
         break;
       case Comment:
@@ -5538,7 +5538,7 @@ function traverseStaticChildren(n1, n2, shallow = false) {
         if (!shallow && c2.patchFlag !== -2)
           traverseStaticChildren(c1, c2);
       }
-      if (c2.type === Text) {
+      if (c2.type === Text$1) {
         if (c2.patchFlag === -1) {
           c2 = ch2[i] = cloneIfMounted(c2);
         }
@@ -5629,7 +5629,7 @@ function queueEffectWithSuspense(fn, suspense) {
   }
 }
 const Fragment = /* @__PURE__ */ Symbol.for("v-fgt");
-const Text = /* @__PURE__ */ Symbol.for("v-txt");
+const Text$1 = /* @__PURE__ */ Symbol.for("v-txt");
 const Comment = /* @__PURE__ */ Symbol.for("v-cmt");
 const Static = /* @__PURE__ */ Symbol.for("v-stc");
 const blockStack = [];
@@ -5862,7 +5862,7 @@ function cloneVNode(vnode, extraProps, mergeRef = false, cloneTransition = false
   return cloned;
 }
 function createTextVNode(text = " ", flag = 0) {
-  return createVNode(Text, null, text, flag);
+  return createVNode(Text$1, null, text, flag);
 }
 function createCommentVNode(text = "", asBlock = false) {
   return asBlock ? (openBlock(), createBlock(Comment, null, text)) : createVNode(Comment, null, text);
@@ -5880,7 +5880,7 @@ function normalizeVNode(child) {
   } else if (isVNode(child)) {
     return cloneIfMounted(child);
   } else {
-    return createVNode(Text, null, String(child));
+    return createVNode(Text$1, null, String(child));
   }
 }
 function cloneIfMounted(child) {
@@ -8286,16 +8286,37 @@ ${CHIP_HINT}`;
     }
     const SWAPPABLE = /* @__PURE__ */ new Set(["picture", "video", "audio", "subject", "object", "bad"]);
     const swappable = (hit) => !!hit && SWAPPABLE.has(hit.match.kind) && /\d/.test(hit.range.toString());
+    const isLanguage = (hit) => (hit == null ? void 0 : hit.match.note) === "Spoken language";
     function onEditorHover(e) {
       const el = editor.value;
       if (!el) return;
       const hit = highlightAt(e.clientX, e.clientY);
       let note = (hit == null ? void 0 : hit.match.note) ?? "";
-      if (swappable(hit)) note += " · double-click to swap";
+      if (swappable(hit) || isLanguage(hit)) note += " · double-click to swap";
       if (el.title !== note) el.title = note;
+    }
+    function swapLanguage(range, e) {
+      const node = range.startContainer;
+      if (node !== range.endContainer || !(node instanceof Text)) return;
+      e.preventDefault();
+      const start = range.startOffset + 1, end = range.endOffset - 1;
+      const name = document.createRange();
+      name.setStart(node, start);
+      name.setEnd(node, end);
+      const sel = window.getSelection();
+      sel == null ? void 0 : sel.removeAllRanges();
+      sel == null ? void 0 : sel.addRange(name);
+      saveSelection2();
+      openLanguages(node, start, start);
+      const current = name.toString().toLowerCase();
+      acMenu.idx = Math.max(0, acMenu.items.findIndex((c) => c.label.toLowerCase() === current));
     }
     function onEditorDblClick(e) {
       const hit = highlightAt(e.clientX, e.clientY);
+      if (isLanguage(hit)) {
+        swapLanguage(hit.range, e);
+        return;
+      }
       if (!hit || !swappable(hit)) return;
       e.preventDefault();
       const current = hit.range.toString().toLowerCase();
@@ -8486,7 +8507,7 @@ const _export_sfc = (sfc, props) => {
   }
   return target;
 };
-const PromptVariablesWidget = /* @__PURE__ */ _export_sfc(_sfc_main$7, [["__scopeId", "data-v-15d41214"]]);
+const PromptVariablesWidget = /* @__PURE__ */ _export_sfc(_sfc_main$7, [["__scopeId", "data-v-9c740a42"]]);
 const MODES = ["smooth", "bezier", "steps"];
 function midWarp(f, mid) {
   const m = Math.min(0.95, Math.max(0.05, mid ?? 0.5));
@@ -26310,7 +26331,7 @@ console.log("[NKD Basic Tools] spline editors + color warp loaded (window.NKD_DE
       var elementStyle = document.createElement("style");
       elementStyle.appendChild(document.createTextNode(`/* Same look as Sigmas Curve: theme colours, borderless controls with a soft fill. Colour stays\r
    only where it names something: the kind of chip, the syntax highlight. */
-.nkd-pvar[data-v-15d41214] {\r
+.nkd-pvar[data-v-9c740a42] {\r
   position: relative;\r
   display: flex;\r
   flex-direction: column;\r
@@ -26319,7 +26340,7 @@ console.log("[NKD Basic Tools] spline editors + color warp loaded (window.NKD_DE
   padding: 2px;\r
   color: var(--foreground);
 }
-.nkd-pvar-editor[data-v-15d41214] {\r
+.nkd-pvar-editor[data-v-9c740a42] {\r
   height: 150px;\r
   min-height: 90px;\r
   overflow-y: auto;\r
@@ -26333,30 +26354,30 @@ console.log("[NKD Basic Tools] spline editors + color warp loaded (window.NKD_DE
   word-break: break-word;\r
   outline: none;
 }
-.nkd-pvar.fill[data-v-15d41214] {\r
+.nkd-pvar.fill[data-v-9c740a42] {\r
   flex: 1 1 auto;\r
   min-height: 0;
 }
-.nkd-pvar.fill .nkd-pvar-editor[data-v-15d41214] {\r
+.nkd-pvar.fill .nkd-pvar-editor[data-v-9c740a42] {\r
   flex: 1 1 0;\r
   height: auto;
 }
-.nkd-pvar-editor[data-v-15d41214]:focus { box-shadow: inset 0 0 0 1px var(--ring);
+.nkd-pvar-editor[data-v-9c740a42]:focus { box-shadow: inset 0 0 0 1px var(--ring);
 }
-.nkd-pvar-editor[data-v-15d41214]:empty::before {\r
+.nkd-pvar-editor[data-v-9c740a42]:empty::before {\r
   content: attr(data-placeholder);\r
   color: var(--muted-foreground);\r
   pointer-events: none;
 }
-.nkd-pvar-bar[data-v-15d41214] {\r
+.nkd-pvar-bar[data-v-9c740a42] {\r
   display: flex;\r
   flex-wrap: wrap;\r
   align-items: center;\r
   gap: 4px;\r
   flex: 0 0 auto;
 }
-.nkd-pvar-add[data-v-15d41214],\r
-.nkd-pvar-syntax[data-v-15d41214] {\r
+.nkd-pvar-add[data-v-9c740a42],\r
+.nkd-pvar-syntax[data-v-9c740a42] {\r
   border: 0;\r
   border-radius: 6px;\r
   padding: 3px 8px;\r
@@ -26366,20 +26387,20 @@ console.log("[NKD Basic Tools] spline editors + color warp loaded (window.NKD_DE
   cursor: pointer;\r
   outline: none;
 }
-.nkd-pvar-add[data-v-15d41214]:hover,\r
-.nkd-pvar-syntax[data-v-15d41214]:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent);
+.nkd-pvar-add[data-v-9c740a42]:hover,\r
+.nkd-pvar-syntax[data-v-9c740a42]:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent);
 }
-.nkd-pvar-add[data-v-15d41214]:not(.connected):not(.nkd-pvar-lib-toggle) { color: var(--muted-foreground);
+.nkd-pvar-add[data-v-9c740a42]:not(.connected):not(.nkd-pvar-lib-toggle) { color: var(--muted-foreground);
 }
-.nkd-pvar-syntax[data-v-15d41214] { margin-left: auto; max-width: 150px;
+.nkd-pvar-syntax[data-v-9c740a42] { margin-left: auto; max-width: 150px;
 }
-.nkd-pvar-syntax option[data-v-15d41214] { background: var(--background); color: var(--foreground);
+.nkd-pvar-syntax option[data-v-9c740a42] { background: var(--background); color: var(--foreground);
 }
-.nkd-pvar-lib-toggle.active[data-v-15d41214] { background: color-mix(in srgb, var(--foreground) 16%, transparent);
+.nkd-pvar-lib-toggle.active[data-v-9c740a42] { background: color-mix(in srgb, var(--foreground) 16%, transparent);
 }\r
 /* The library is a list of cards from the shared editor kit (.nkd-ui-*, nkd_modal.ts): one\r
    per saved variable, its name and actions in the head, its value underneath. */
-.nkd-pvar-lib[data-v-15d41214] {\r
+.nkd-pvar-lib[data-v-9c740a42] {\r
   display: flex;\r
   flex-direction: column;\r
   gap: 8px;\r
@@ -26390,7 +26411,7 @@ console.log("[NKD Basic Tools] spline editors + color warp loaded (window.NKD_DE
   box-sizing: border-box;\r
   background: var(--card);
 }
-.nkd-pvar-lib-row[data-v-15d41214] {\r
+.nkd-pvar-lib-row[data-v-9c740a42] {\r
   display: flex;\r
   flex-direction: column;\r
   gap: 8px;\r
@@ -26399,18 +26420,18 @@ console.log("[NKD Basic Tools] spline editors + color warp loaded (window.NKD_DE
   background: color-mix(in srgb, var(--foreground) 4%, var(--card));\r
   border-radius: 12px;
 }
-.nkd-pvar-lib-head[data-v-15d41214] {\r
+.nkd-pvar-lib-head[data-v-9c740a42] {\r
   display: flex;\r
   align-items: center;\r
   gap: 4px;
 }
-.nkd-pvar-lib-at[data-v-15d41214] {\r
+.nkd-pvar-lib-at[data-v-9c740a42] {\r
   color: color-mix(in srgb, #b48cff 60%, var(--foreground));\r
   font-size: 13px;\r
   font-weight: 600;
 }
-.nkd-pvar-lib-name[data-v-15d41214],\r
-.nkd-pvar-lib-value[data-v-15d41214] {\r
+.nkd-pvar-lib-name[data-v-9c740a42],\r
+.nkd-pvar-lib-value[data-v-9c740a42] {\r
   background: var(--input);\r
   border: 1px solid transparent;\r
   border-radius: 6px;\r
@@ -26418,7 +26439,7 @@ console.log("[NKD Basic Tools] spline editors + color warp loaded (window.NKD_DE
   font-family: inherit;\r
   outline: none;
 }
-.nkd-pvar-lib-name[data-v-15d41214] {\r
+.nkd-pvar-lib-name[data-v-9c740a42] {\r
   flex: 1 1 auto;\r
   min-width: 0;\r
   height: 24px;\r
@@ -26427,28 +26448,28 @@ console.log("[NKD Basic Tools] spline editors + color warp loaded (window.NKD_DE
   font-weight: 600;\r
   background: transparent;
 }
-.nkd-pvar-lib-name[data-v-15d41214]:hover { background: var(--input);
+.nkd-pvar-lib-name[data-v-9c740a42]:hover { background: var(--input);
 }
-.nkd-pvar-lib-value[data-v-15d41214] {\r
+.nkd-pvar-lib-value[data-v-9c740a42] {\r
   resize: vertical;\r
   min-height: 40px;\r
   padding: 6px 8px;\r
   font-size: 12px;\r
   line-height: 1.45;
 }
-.nkd-pvar-lib-name[data-v-15d41214]:focus,\r
-.nkd-pvar-lib-value[data-v-15d41214]:focus {\r
+.nkd-pvar-lib-name[data-v-9c740a42]:focus,\r
+.nkd-pvar-lib-value[data-v-9c740a42]:focus {\r
   border-color: var(--ring);\r
   background: var(--input);
 }
-.nkd-pvar-lib-name.nkd-pvar-lib-bad[data-v-15d41214] { border-color: var(--destructive);
+.nkd-pvar-lib-name.nkd-pvar-lib-bad[data-v-9c740a42] { border-color: var(--destructive);
 }
-.nkd-pvar-lib-empty[data-v-15d41214] {\r
+.nkd-pvar-lib-empty[data-v-9c740a42] {\r
   color: var(--muted-foreground);\r
   font-size: 12px;\r
   padding: 8px 4px;
 }
-.nkd-pvar-ac[data-v-15d41214] {\r
+.nkd-pvar-ac[data-v-9c740a42] {\r
   position: absolute;\r
   z-index: 100;\r
   background: var(--popover, var(--background));\r
@@ -26459,7 +26480,7 @@ console.log("[NKD Basic Tools] spline editors + color warp loaded (window.NKD_DE
   overflow-y: auto;\r
   box-shadow: var(--shadow-lg);
 }
-.nkd-pvar-ac-item[data-v-15d41214] {\r
+.nkd-pvar-ac-item[data-v-9c740a42] {\r
   display: flex;\r
   align-items: center;\r
   gap: 6px;\r
@@ -26470,28 +26491,28 @@ console.log("[NKD Basic Tools] spline editors + color warp loaded (window.NKD_DE
   cursor: pointer;\r
   white-space: nowrap;
 }
-.nkd-pvar-ac-item[data-v-15d41214]:hover,\r
-.nkd-pvar-ac-item.active[data-v-15d41214] { background: color-mix(in srgb, var(--foreground) 12%, transparent);
+.nkd-pvar-ac-item[data-v-9c740a42]:hover,\r
+.nkd-pvar-ac-item.active[data-v-9c740a42] { background: color-mix(in srgb, var(--foreground) 12%, transparent);
 }
-.nkd-pvar-ac-kind[data-v-15d41214] {\r
+.nkd-pvar-ac-kind[data-v-9c740a42] {\r
   width: 7px;\r
   height: 7px;\r
   border-radius: 2px;\r
   flex: 0 0 auto;\r
   background: #8fbcd8;
 }
-.nkd-pvar-k-video[data-v-15d41214] { background: #b7a3d4;
+.nkd-pvar-k-video[data-v-9c740a42] { background: #b7a3d4;
 }
-.nkd-pvar-k-audio[data-v-15d41214] { background: #9cc6a6;
+.nkd-pvar-k-audio[data-v-9c740a42] { background: #9cc6a6;
 }
-.nkd-pvar-k-subject[data-v-15d41214] { background: #d4ad85;
+.nkd-pvar-k-subject[data-v-9c740a42] { background: #d4ad85;
 }
-.nkd-pvar-k-object[data-v-15d41214] { background: #d2c38e;
+.nkd-pvar-k-object[data-v-9c740a42] { background: #d2c38e;
 }
-.nkd-pvar-k-dialogue[data-v-15d41214],\r
-.nkd-pvar-k-tag[data-v-15d41214] { background: #cf9db6;
+.nkd-pvar-k-dialogue[data-v-9c740a42],\r
+.nkd-pvar-k-tag[data-v-9c740a42] { background: #cf9db6;
 }
-.nkd-pvar-dot-off[data-v-15d41214] {\r
+.nkd-pvar-dot-off[data-v-9c740a42] {\r
   background: transparent !important;\r
   box-shadow: inset 0 0 0 1.5px var(--muted-foreground);
 }\r

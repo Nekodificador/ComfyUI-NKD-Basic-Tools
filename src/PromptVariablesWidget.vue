@@ -864,6 +864,8 @@ const SWAPPABLE = new Set<Kind>(["picture", "video", "audio", "subject", "object
 // Every reference carries its number; a "bad" without one is an unclosed <d>.
 const swappable = (hit: { range: Range; match: Match } | undefined) =>
   !!hit && SWAPPABLE.has(hit.match.kind) && /\d/.test(hit.range.toString());
+// The [Language] of a MiniMax dialogue.
+const isLanguage = (hit: { match: Match } | undefined) => hit?.match.note === "Spoken language";
 
 // Highlights carry no title, so the tooltip follows the token under the mouse.
 function onEditorHover(e: MouseEvent) {
@@ -871,14 +873,33 @@ function onEditorHover(e: MouseEvent) {
   if (!el) return;
   const hit = highlightAt(e.clientX, e.clientY);
   let note = hit?.match.note ?? "";
-  if (swappable(hit)) note += " · double-click to swap";
+  if (swappable(hit) || isLanguage(hit)) note += " · double-click to swap";
   if (el.title !== note) el.title = note;
+}
+
+// "[English]": select the name and list every language, the current one marked.
+function swapLanguage(range: Range, e: MouseEvent) {
+  const node = range.startContainer;
+  if (node !== range.endContainer || !(node instanceof Text)) return;
+  e.preventDefault();
+  const start = range.startOffset + 1, end = range.endOffset - 1;
+  const name = document.createRange();
+  name.setStart(node, start);
+  name.setEnd(node, end);
+  const sel = window.getSelection();
+  sel?.removeAllRanges();
+  sel?.addRange(name);
+  saveSelection();
+  openLanguages(node, start, start); // empty query: the whole list
+  const current = name.toString().toLowerCase();
+  acMenu.idx = Math.max(0, acMenu.items.findIndex((c) => c.label.toLowerCase() === current));
 }
 
 // Double-clicking a model reference selects all of it and lists the others to swap it for;
 // the pick goes through acPick like a typed completion, so the reference stays plain text.
 function onEditorDblClick(e: MouseEvent) {
   const hit = highlightAt(e.clientX, e.clientY);
+  if (isLanguage(hit)) { swapLanguage(hit!.range, e); return; }
   if (!hit || !swappable(hit)) return;
   e.preventDefault();
   const current = hit.range.toString().toLowerCase();
