@@ -178,7 +178,7 @@ def _vitmatte_patcher():
                     "Place config.json and model.safetensors manually under {} with:\n"
                     '  huggingface-cli download {} config.json model.safetensors --local-dir "{}"'
                     .format(VITMATTE_REPO, exc, VITMATTE_DIR, VITMATTE_REPO, VITMATTE_DIR)) from exc
-        model = VitMatteForImageMatting.from_pretrained(VITMATTE_DIR).eval()
+        model = VitMatteForImageMatting.from_pretrained(VITMATTE_DIR, use_safetensors=True).eval()
         # ponytail: in a ModuleList because ModelPatcher assigns .device, a read-only property on HF models
         _vitmatte.append(comfy.model_patcher.ModelPatcher(torch.nn.ModuleList([model]),
                                                           load_device=comfy.model_management.get_torch_device(),

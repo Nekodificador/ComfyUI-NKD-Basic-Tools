@@ -150,8 +150,6 @@ See which blocks of a LoRA actually do the work, then shape it block by block.
 - [Vue](https://vuejs.org) (MIT) is bundled into the node widgets.
 - [YuNet](https://github.com/opencv/opencv_zoo) (MIT), from OpenCV's model zoo,
   is the face detector the crop nodes download on first use.
-- [Bingsu/adetailer](https://huggingface.co/Bingsu/adetailer) hosts the YOLOv8
-  face model the crop asks for instead when `ultralytics` is installed.
 
 ### Work this builds on
 

@@ -371,47 +371,14 @@ class FaceDetector:
                 for x, y, bw, bh in found[:, :4] / s]
 
 
-def yolo_boxes(rgb: np.ndarray, confidence: float = 0.7) -> list:
-    """The ecosystem's YOLOv8 face model, or `[]` when ultralytics is absent.
-
-    Never installed by us — AGPL has to be the user's own choice — and never
-    the first thing asked, because a detector that only some machines have
-    would make the same graph crop differently on each of them. It is here as
-    a second opinion for the pictures YuNet gives up on, and as the one
-    implementation of a loader the rig used to carry its own copy of.
-    """
-    try:
-        from ultralytics import YOLO  # noqa: PLC0415 — optional
-    except ImportError:
-        return []
-    global _YOLO
-    if _YOLO is None:
-        path = osp.join(model_dir(), "..", "ultralytics", "face_yolov8n.pt")
-        if not osp.exists(path):
-            from huggingface_hub import hf_hub_download  # noqa: PLC0415
-            path = hf_hub_download(repo_id="Bingsu/adetailer",
-                                   filename="face_yolov8n.pt")
-        _YOLO = YOLO(path)
-    found = _YOLO(rgb, conf=confidence, device="", verbose=False)[0]
-    return [tuple(float(v) for v in b) for b in found.boxes.xyxy.cpu().numpy()]
-
-
-_YOLO = None
-
-
-def face_boxes(rgb: np.ndarray, confidence: float = 0.7,
-               second_opinion: bool = True) -> list:
+def face_boxes(rgb: np.ndarray, confidence: float = 0.7) -> list:
     """Where the faces are, surest first — or `[]` when nobody can say.
 
     Empty is not the same as "no faces": an OpenCV without YuNet or no network
     on first run land here too. The caller falls back to the self-bootstrapping
     walk, which still handles the portrait case the rig was built for.
 
-    YuNet answers first on every machine, so the same picture crops the same
-    way everywhere. Only once it has given up entirely does ultralytics get
-    asked, and only if it happens to be installed — a failed answer is the one
-    place where "better on some machines" beats "the same on all of them".
-    Pass `second_opinion=False` from a caller that has already tried YOLO.
+    YuNet on every machine, so the same picture crops the same way everywhere.
     """
     try:
         det = FaceDetector.get()
@@ -424,9 +391,8 @@ def face_boxes(rgb: np.ndarray, confidence: float = 0.7,
             # it only has to be close enough for the landmark walk to take over,
             # and the walk on its own is what fails on a small face.
             boxes = det.detect(rgb, 0.3)
-        if boxes:
-            return boxes
-    return yolo_boxes(rgb, 0.5) if second_opinion else []
+        return boxes
+    return []
 
 # ---------------------------------------------------------------------------
 # Alignment
@@ -456,7 +422,7 @@ def align(rgb: np.ndarray, lmk: np.ndarray, size: int = 512,
     negative default is upstream's, and it is a fraction of the crop, not pixels.
 
     Note this is *not* the crop 😺NKD Face Rig uses. The rig is pinned to the
-    ecosystem's axis-aligned YOLO crop for expression parity; here the whole
+    axis-aligned square crop for expression parity; here the whole
     point is to straighten the head, so the rotation stays in.
     """
     out = crop_image(rgb, lmk, dsize=int(size), scale=float(padding),

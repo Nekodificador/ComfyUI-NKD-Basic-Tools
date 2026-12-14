@@ -9,9 +9,11 @@ families from a single dropdown instead of rewiring four loaders.
 ## Saving a preset
 
 Select the loader nodes on the canvas, right-click and choose **Save as NKD Loader
-preset**, then give it a name. Any loader works, from any pack. The loaders can
-feed each other, but nothing in the selection may take an input from a node
-outside it.
+preset**, then give it a name. Loaders from any pack work: a node counts as one
+when its name says "load" or its category says "loader", and it outputs
+something like a model. Other nodes (sampling or CLIP patches, image loaders,
+output nodes) are refused when the preset runs. The loaders can feed each other,
+but nothing in the selection may take an input from a node outside it.
 
 ## Using it
 
