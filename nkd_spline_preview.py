@@ -40,7 +40,7 @@ def _downscale(arr):
     return torch.from_numpy(np.array(arr[::step, ::step])).float().div_(255.0).unsqueeze(0)
 
 
-def _frame(unique_id, supplied=None):
+def _frame(unique_id, supplied=None, client=None):
     """(frame, scale): [1, H, W, 3] float tensor downscaled for preview, and its
     width as a fraction of the width the node renders at.
 
@@ -63,7 +63,7 @@ def _frame(unique_id, supplied=None):
         out = _downscale(arr)
         return out, out.shape[2] / max(arr.shape[1], 1)
 
-    got = helpers.cached_source(unique_id)
+    got = helpers.cached_source(unique_id, client)
     if got is None:
         return None, 1.0
     h, w, buf, full_w = got
@@ -71,13 +71,13 @@ def _frame(unique_id, supplied=None):
     return out, out.shape[2] / max(full_w, 1)
 
 
-def _mask_for(unique_id, h: int, w: int):
+def _mask_for(unique_id, h: int, w: int, client=None):
     """The node's cached mask, resized to the preview frame. None if unwired.
 
     Without this the preview blurs straight over the area the node is about to
     protect — it would be showing a result the graph will never produce.
     """
-    m = helpers.cached_mask(unique_id)
+    m = helpers.cached_mask(unique_id, client)
     if m is None:
         return None
     m = m.to(torch.float32)
@@ -87,12 +87,13 @@ def _mask_for(unique_id, h: int, w: int):
     return m
 
 
-def render(unique_id, kind: str, params: dict):
-    """Run the real node maths on the frame. Returns PNG bytes, or None."""
-    image, scale = _frame(unique_id, params.get("frame"))
+def render(unique_id, kind: str, params: dict, client=None):
+    """Run the real node maths on the frame. Returns PNG bytes, or None.
+    `client` is the browser session asking; only its own cached frame is used."""
+    image, scale = _frame(unique_id, params.get("frame"), client)
     if image is None:
         return None
-    mask = _mask_for(unique_id, image.shape[1], image.shape[2])
+    mask = _mask_for(unique_id, image.shape[1], image.shape[2], client)
 
     # Pixel distances shrink with the frame; `spread` and `falloff` are already
     # relative to the image, so they ride along untouched.
@@ -132,7 +133,8 @@ def _register_routes() -> None:
             return web.Response(status=400, text="bad json")
 
         try:
-            png = render(body.get("node"), str(body.get("kind", "")), body.get("params") or {})
+            png = render(body.get("node"), str(body.get("kind", "")), body.get("params") or {},
+                         client=str(body.get("client_id") or "") or "-")
         except Exception as exc:                       # a preview must never 500 the editor
             return web.Response(status=200, headers={"X-NKD-Error": str(exc)[:200]},
                                 body=b"", content_type="application/octet-stream")
@@ -145,10 +147,13 @@ def _register_routes() -> None:
                             headers={"Cache-Control": "no-store"})
 
 
-try:
-    _register_routes()
-    logging.info("[NKD Basic Tools] spline preview route ready at /nkd/spline/preview")
-except Exception as _exc:  # no server (unit tests), or already registered
-    logging.warning("[NKD Basic Tools] spline preview route NOT registered (%s: %s) — "
-                    "the blur editors will fall back to showing the source image",
-                    type(_exc).__name__, _exc)
+if not helpers.local_routes_enabled():
+    logging.info("[NKD Basic Tools] local routes off: the blur editors preview by running the node")
+else:
+    try:
+        _register_routes()
+        logging.info("[NKD Basic Tools] spline preview route ready at /nkd/spline/preview")
+    except Exception as _exc:  # no server (unit tests), or already registered
+        logging.warning("[NKD Basic Tools] spline preview route NOT registered (%s: %s) — "
+                        "the blur editors will preview by running the node instead",
+                        type(_exc).__name__, _exc)

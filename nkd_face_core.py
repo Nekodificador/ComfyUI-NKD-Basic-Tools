@@ -4,7 +4,7 @@ The light half of the face pipeline: find a face, straighten it, mask it.
 
 😺NKD Face Rig needs the whole LivePortrait stack — five checkpoints and a GPU —
 because it *renders* a new expression. Cropping and masking need none of that:
-one 10 MB ONNX landmark model answers where the face is, and everything after
+one ONNX landmark model (about 110 MB) answers where the face is, and everything after
 that is geometry. So the landmark runner, the weight plumbing and the landmark
 atlas live here, and `nkd_face_rig_engine` imports them. The dependency runs one
 way only.
@@ -54,7 +54,7 @@ WEIGHTS = {
 }
 
 # What the crop and mask nodes need on their own: the landmark model, nothing
-# else. Someone who only ever crops faces downloads 10 MB, not 500.
+# else. Someone who only ever crops faces downloads about 110 MB, not 600.
 LIGHT_WEIGHTS = ("landmark",)
 
 _HERE = osp.dirname(osp.abspath(__file__))
@@ -69,12 +69,57 @@ def model_dir() -> str:
         return osp.join(_HERE, "models", "liveportrait")
 
 
+# The same weights as Kijai's LivePortrait_safetensors conversion, flat in
+# `models/liveportrait`: what ComfyUI-LivePortraitKJ downloads, and what Comfy
+# Cloud provisions. Same tensors, same config (models.yaml is identical), so a
+# machine that already has them never downloads the originals. The stitching
+# file is the one difference in shape: one flat dict, `retarget_shoulder_module.*`
+# and friends, instead of the original's nested `retarget_shoulder` dict —
+# `stitching_state` reads both.
+ALT_WEIGHTS = {
+    "appearance_feature_extractor": "appearance_feature_extractor.safetensors",
+    "motion_extractor": "motion_extractor.safetensors",
+    "warping_module": "warping_module.safetensors",
+    "spade_generator": "spade_generator.safetensors",
+    "stitching_retargeting_module": "stitching_retargeting_module.safetensors",
+    "landmark": "landmark.onnx",
+}
+
+
 def weight_path(key: str) -> str:
-    return osp.join(model_dir(), WEIGHTS[key])
+    """The original layout if it is there, else the flat one, else the original
+    (which is where `download_weights` puts a missing file)."""
+    root = model_dir()
+    original = osp.join(root, WEIGHTS[key])
+    if osp.exists(original):
+        return original
+    alt = osp.join(root, ALT_WEIGHTS[key])
+    return alt if osp.exists(alt) else original
 
 
 def missing_weights(keys=None) -> list:
     return [k for k in (keys or WEIGHTS) if not osp.exists(weight_path(k))]
+
+
+def load_state(path: str) -> dict:
+    """A plain state dict, from .pth or .safetensors. Never unpickles objects."""
+    if path.endswith(".safetensors"):
+        from safetensors.torch import load_file  # noqa: PLC0415
+        return load_file(path, device="cpu")
+    return torch.load(path, map_location="cpu", weights_only=True)
+
+
+def stitching_state(ckpt: dict, name: str) -> dict:
+    """One of the three retargeting nets (`retarget_shoulder`, `retarget_mouth`,
+    `retarget_eye`) out of either layout, with DDP's `module.` prefix removed."""
+    if isinstance(ckpt.get(name), dict):          # original .pth: nested dicts
+        sub = ckpt[name]
+    else:                                         # Kijai .safetensors: one flat dict
+        prefix = name + "_module."
+        sub = {k[len(prefix):]: v for k, v in ckpt.items() if k.startswith(prefix)}
+    if not sub:
+        raise KeyError(f"no {name} weights in the stitching checkpoint")
+    return {k.replace("module.", ""): v for k, v in sub.items()}
 
 
 def download_weights(progress=None, keys=None) -> None:
@@ -169,7 +214,7 @@ class FaceLandmarks:
     """The ONNX landmark model, on its own. Lazily loaded singleton.
 
     Held apart from `Engine` so that cropping and masking never pay for the
-    generator: this loads one 10 MB session, `Engine` loads half a gigabyte of
+    generator: this loads one ~110 MB session, `Engine` loads half a gigabyte of
     torch checkpoints.
     """
 

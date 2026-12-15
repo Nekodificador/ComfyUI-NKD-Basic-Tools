@@ -164,10 +164,24 @@ def _payload(image, logits, score, point, level) -> dict:
             "masks": _entries(logits, score, keys, ph, pw)}
 
 
+VITMATTE_FILES = ("config.json", "model.safetensors")
+# The same files flat in models/vitmatte: where Comfy Cloud provisions them, and where
+# other matting packs put them. Read from there when that is what the machine has.
+VITMATTE_ALT_DIR = os.path.join(folder_paths.models_dir, "vitmatte")
+
+
+def _vitmatte_dir():
+    for d in (VITMATTE_DIR, VITMATTE_ALT_DIR):
+        if all(os.path.exists(os.path.join(d, f)) for f in VITMATTE_FILES):
+            return d
+    return None
+
+
 def _vitmatte_patcher():
     if not _vitmatte:
-        files = ("config.json", "model.safetensors")
-        if not all(os.path.exists(os.path.join(VITMATTE_DIR, f)) for f in files):
+        files = VITMATTE_FILES
+        found = _vitmatte_dir()
+        if found is None:
             logging.info("[NKD Mask Picker] Downloading ViTMatte (99 MB) into %s", VITMATTE_DIR)
             try:
                 for f in files:
@@ -178,7 +192,8 @@ def _vitmatte_patcher():
                     "Place config.json and model.safetensors manually under {} with:\n"
                     '  huggingface-cli download {} config.json model.safetensors --local-dir "{}"'
                     .format(VITMATTE_REPO, exc, VITMATTE_DIR, VITMATTE_REPO, VITMATTE_DIR)) from exc
-        model = VitMatteForImageMatting.from_pretrained(VITMATTE_DIR, use_safetensors=True).eval()
+            found = VITMATTE_DIR
+        model = VitMatteForImageMatting.from_pretrained(found, use_safetensors=True).eval()
         # ponytail: in a ModuleList because ModelPatcher assigns .device, a read-only property on HF models
         _vitmatte.append(comfy.model_patcher.ModelPatcher(torch.nn.ModuleList([model]),
                                                           load_device=comfy.model_management.get_torch_device(),

@@ -65,7 +65,7 @@ The same mask on its own, in the picture's own coordinates, for when you want to
 inpaint a face in place without cropping anything.
 
 There's nothing to install: it shares the landmark model
-[😺NKD Face Rig](face-rig.md) already downloads (~10 MB on its own if you never
+[😺NKD Face Rig](face-rig.md) already downloads (~110 MB on its own if you never
 use the rig), plus OpenCV's own face detector at 232 KB. Both fetch themselves on
 first use.
 

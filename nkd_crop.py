@@ -748,7 +748,7 @@ class NKDCropStitch(io.ComfyNode):
             bg = bg.repeat(image.shape[0], 1, 1, 1)
         if seamless_edges and not _HAS_CV2:
             logging.warning("NKD Crop / Outpaint Stitch: seamless_edges requires OpenCV "
-                            "(pip install opencv-python) — falling back to alpha blend.")
+                            "(pip install opencv-python-headless) — falling back to alpha blend.")
             seamless_edges = False
         out, alpha = _uncrop_manual(image, bg, crop_data.crop_box, crop_data.angle,
                                     feather, edge_hardness)

@@ -19,7 +19,8 @@ import type { EditorMode } from "./splineEditor";
 import { guardPackWidgetOrder } from "./schemaGuard";
 import { findW, setWidgetVisible } from "./domHost";
 import { registerCrop, cropSource } from "./crop";
-import { registerMerge, mergeSource } from "./merge";
+import { registerMerge } from "./merge";
+import { lastOutput, uiFile, uiFileUrl, uiImagePixels } from "./uiImages";
 import { registerPaint, paintSource } from "./paint";
 import { registerLoraControl } from "./loraBlocks";
 import { registerLoader } from "./loader";
@@ -1189,8 +1190,8 @@ comfyApp.registerExtension({
 // 😺NKD Color Warp — opens a fullscreen RYB polar-net editor + live LUT preview.
 // The node's hidden `mesh` string widget is the single source of truth; a button
 // widget launches the vanilla-TS overlay (src/colorWarpViewer.ts). The resolved
-// source frame is read live via findSourceImg, with the backend
-// `nkd-colorwarp-source` push as a fallback for sources behind resizes/subgraphs.
+// source frame is read live via findSourceImg, with the frame the node returns in
+// its `ui` (`nkd_cw_source`, `nkd_cw_s16`) for sources behind resizes/subgraphs.
 let activeColorWarp: { nodeId: string; handle: ColorWarpViewerHandle } | null = null;
 
 // Last frame the backend resolved for each node, kept whether or not the editor
@@ -1228,36 +1229,58 @@ function b64Bytes(b64: string): Uint8Array {
   return bytes;
 }
 
-// The {node,width,height,data,scatter16} payload — same shape whether it
-// arrived over the websocket or from /nkd/colorwarp/source.
-function framePayload(d: any): CachedFrame | null {
+// The frame a Color Warp run returned in its `ui`: the picture itself, and the 16-bit
+// companion for the viewer's scatter cloud (quantization-free vectorscope), stored as
+// its high bytes beside its low bytes in one 8-bit image twice as wide.
+async function frameFromOutput(output: any): Promise<CachedFrame | null> {
+  const srcF = uiFile(output, "nkd_cw_source");
+  if (!srcF) return null;
   try {
-    const canvas = rgbBytesToCanvas(b64Bytes(d.data), d.width, d.height);
-    // Optional 16-bit RGB companion (little-endian uint16) for the viewer's
-    // scatter cloud — quantization-free vectorscope.
-    const s16 = d.scatter16 && d.s16_width && d.s16_height
-      ? { data: new Uint16Array(b64Bytes(d.scatter16).buffer), width: d.s16_width, height: d.s16_height }
-      : undefined;
-    return { canvas, w: d.width, h: d.height, s16 };
+    const px = await uiImagePixels(srcF);
+    const canvas = document.createElement("canvas");
+    canvas.width = px.width; canvas.height = px.height;
+    canvas.getContext("2d")!.putImageData(px, 0, 0);
+    let s16: CachedFrame["s16"];
+    const s16F = uiFile(output, "nkd_cw_s16");
+    if (s16F) {
+      try {
+        const p = await uiImagePixels(s16F);
+        const w = p.width >> 1, h = p.height;
+        const data = new Uint16Array(w * h * 3);
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            const hi = (y * p.width + x) * 4, lo = hi + w * 4, o = (y * w + x) * 3;
+            for (let c = 0; c < 3; c++) data[o + c] = (p.data[hi + c] << 8) | p.data[lo + c];
+          }
+        }
+        s16 = { data, width: w, height: h };
+      } catch { /* the cloud falls back to the 8-bit frame */ }
+    }
+    return { canvas, w: px.width, h: px.height, s16 };
   } catch (err) {
     dbg("frame decode FAILED", err);
     return null;
   }
 }
 
-/** The frame the backend resolved last time this node ran, if it still has it. */
-async function fetchPushedFrame(nodeId: string): Promise<CachedFrame | null> {
-  try {
-    const res = await api.fetchApi(`/nkd/colorwarp/source?node_id=${encodeURIComponent(nodeId)}`,
-                                   { cache: "no-store" });
-    if (!res.ok) { dbg("no stored frame for node", nodeId, "(", res.status, ")"); return null; }
-    const frame = framePayload(await res.json());
-    dbg("stored frame for node", nodeId, frame ? `${frame.w}x${frame.h}` : "undecodable");
-    return frame;
-  } catch (err) {
-    dbg("stored-frame fetch failed", err);
-    return null;
-  }
+// A baked .cube is in output/ and named in `ui`. Locally it is already on disk; on a
+// hosted server the browser is the only way to get it, so the node grows a download
+// button the first time it bakes one.
+function offerLut(node: any, output: any): void {
+  const f = uiFile(output, "nkd_lut");
+  if (!f) return;
+  node.__nkdLut = f;
+  if (node.widgets?.some((w: any) => w.name === "⬇ Download LUT")) return;
+  const btn = node.addWidget("button", "⬇ Download LUT", null, () => {
+    const lut = node.__nkdLut as { filename: string } | undefined;
+    if (!lut) return;
+    const a = document.createElement("a");
+    a.href = uiFileUrl(lut); a.download = lut.filename;
+    document.body.appendChild(a); a.click(); a.remove();
+  });
+  btn.serialize = false;
+  node.setSize?.([node.size[0], node.computeSize()[1]]);
+  node.setDirtyCanvas?.(true, true);
 }
 
 comfyApp.registerExtension({
@@ -1281,8 +1304,8 @@ comfyApp.registerExtension({
       const node = this;
       const btn = this.addWidget("button", "🎨 Open Color Warper", null, () => {
         // Live upstream thumbnail first (it tracks edits with no run — e.g.
-        // picking a new file in Load Image), then the last frame the backend
-        // pushed, which is all a generated image can offer.
+        // picking a new file in Load Image), then the frame the last run
+        // returned, which is all a generated image can offer.
         const img = findSourceImg(node, "image");
         const cached = colorWarpFrames.get(String(node.id));
         const meshAtOpen = meshW?.value ?? "";
@@ -1313,10 +1336,7 @@ comfyApp.registerExtension({
         if (!img && cached) handle.setImage(cached.canvas, cached.w, cached.h, cached.s16);
         // The upstream picture usually needs a decode — hand it over when it
         // lands, and if there is none at all, run this node (upstream stays
-        // cached) so the backend pushes the frame the listener below feeds in.
-        // ponytail: if the backend already has THIS node cached it won't
-        // re-execute and no push arrives (page reload after a run). Re-open
-        // after any mesh edit, or add a source route if it becomes a nuisance.
+        // cached): its `ui` carries the frame, and onExecuted below feeds it in.
         void (async () => {
           const live = () => activeColorWarp?.handle === handle;
           const loaded = await findSourceImgAsync(node, "image");
@@ -1326,10 +1346,11 @@ comfyApp.registerExtension({
             if (live()) handle.setImage(loaded, loaded.naturalWidth, loaded.naturalHeight);
             return;
           }
-          if (cached) return;                       // already showing the push
-          // Generated source: ask the backend for the frame it resolved last
-          // run. Only if it has none is a run worth forcing.
-          const stored = await fetchPushedFrame(String(node.id));
+          if (cached) return;                       // already showing the last run
+          // Generated source: the frame the last run returned, if the page still
+          // has that output (it can survive a reload). Otherwise run the node:
+          // served from cache it is instant and sends its `ui` again.
+          const stored = await frameFromOutput(lastOutput(node));
           if (stored) {
             colorWarpFrames.set(String(node.id), stored);
             if (live()) handle.setImage(stored.canvas, stored.w, stored.h, stored.s16);
@@ -1341,25 +1362,8 @@ comfyApp.registerExtension({
       });
       btn.serialize = false;
 
-      // Backend push of the resolved input frame (handles sources behind a
-      // resize/subgraph). Payload: {node,width,height,data} — RGB uint8 base64.
-      const onSource = (e: any) => {
-        const d = e?.detail;
-        dbg("colorwarp-source push for node", d?.node, "(this node:", node.id, ")",
-            d ? `${d.width}x${d.height}` : "no detail");
-        if (!d || String(d.node) !== String(node.id)) return;
-        const frame = framePayload(d);
-        if (!frame) return;
-        colorWarpFrames.set(String(node.id), frame);
-        const live = activeColorWarp?.nodeId === String(node.id);
-        dbg("push decoded", frame.w + "x" + frame.h, live ? "→ setImage" : "(editor not open)");
-        if (live) activeColorWarp!.handle.setImage(frame.canvas, frame.w, frame.h, frame.s16);
-      };
-      api.addEventListener("nkd-colorwarp-source", onSource);
-
       const origRemoved = this.onRemoved;
       this.onRemoved = function () {
-        api.removeEventListener("nkd-colorwarp-source", onSource);
         if (activeColorWarp?.nodeId === String(node.id)) {
           activeColorWarp.handle.close();
           activeColorWarp = null;
@@ -1368,6 +1372,22 @@ comfyApp.registerExtension({
       };
 
       return result;
+    };
+
+    // The resolved input frame comes back in `ui` on every run, cached ones included
+    // (it handles sources behind a resize/subgraph, and generated ones).
+    const origExecuted = nodeType.prototype.onExecuted;
+    nodeType.prototype.onExecuted = function (this: any, output: any) {
+      origExecuted?.apply(this, arguments);
+      offerLut(this, output);
+      const id = String(this.id);
+      void frameFromOutput(output).then((frame) => {
+        if (!frame) return;
+        colorWarpFrames.set(id, frame);
+        const live = activeColorWarp?.nodeId === id;
+        dbg("ui frame decoded", frame.w + "x" + frame.h, live ? "→ setImage" : "(editor not open)");
+        if (live) activeColorWarp!.handle.setImage(frame.canvas, frame.w, frame.h, frame.s16);
+      });
     };
   },
 });
@@ -1397,12 +1417,6 @@ api.addEventListener("nkd-paint-source", (e: any) => {
     paintSource(String(d.node), rgbBytesToCanvas(b64Bytes(d.data), d.width, d.height),
                 d.full_width, d.full_height);
   } catch { /* ignore malformed */ }
-});
-
-api.addEventListener("nkd-merge-source", (e: any) => {
-  const d = e?.detail;
-  if (!d?.bg || !d?.fg) return;
-  try { mergeSource(d); } catch { /* ignore malformed */ }
 });
 
 api.addEventListener("nkd-crop-source", (e: any) => {
@@ -1635,6 +1649,8 @@ comfyApp.registerExtension({
 
       const rig = mountFaceRig(container, {
         nodeId: () => String(node.id),
+        apiBase: (api as any).api_base ?? "",
+        clientId: () => (api as any).clientId ?? "",
         json: dataW?.value || "",
         faceIndex: () => Number(widgetValues(node, ["face_index"]).face_index ?? 0),
         cropFactor: () => Number(widgetValues(node, ["crop_factor"]).crop_factor ?? 1.5),

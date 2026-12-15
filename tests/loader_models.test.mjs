@@ -1,7 +1,7 @@
 // What a NKD Loader preset declares for its model files. The rule that matters: the declared
 // name is the widget value verbatim, subfolder included.
 import assert from "node:assert";
-import { isModelFile, modelRefs } from "../src/loaderModels.ts";
+import { isModelFile, modelDirectories, modelRefs } from "../src/loaderModels.ts";
 
 assert.ok(isModelFile("flux2-klein\\flux-2-klein-9b.safetensors"));
 assert.ok(isModelFile("model.gguf"));
@@ -48,5 +48,24 @@ assert.deepStrictEqual(
 
 // The same file on two inputs is declared once.
 assert.deepStrictEqual(modelRefs(["a.safetensors", "a.safetensors"]), [{ name: "a.safetensors" }]);
+
+// modelDirectories: which models/ folder holds each file, from core's /models lists.
+const LISTINGS = {
+  diffusion_models: ["flux2-klein\\klein.safetensors", "shared.safetensors"],
+  vae: ["flux2-vae.safetensors"],
+  text_encoders: ["qwen_3_8b.safetensors"],
+  loras: ["shared.safetensors"],
+};
+assert.deepStrictEqual(
+  modelDirectories(["flux2-klein\\klein.safetensors", "flux2-vae.safetensors", "qwen_3_8b.safetensors"], LISTINGS),
+  { "flux2-klein\\klein.safetensors": "diffusion_models", "flux2-vae.safetensors": "vae",
+    "qwen_3_8b.safetensors": "text_encoders" });
+// A guessed folder would stop ComfyUI from matching the declared model, so there is none.
+assert.deepStrictEqual(modelDirectories(["nope.safetensors"], LISTINGS), {});
+assert.deepStrictEqual(modelDirectories([], LISTINGS), {});
+// The same file in two folders: the first listed wins.
+assert.deepStrictEqual(modelDirectories(["shared.safetensors"], LISTINGS), { "shared.safetensors": "diffusion_models" });
+// The widget value carries the subfolder, so the plain file name is not a match.
+assert.deepStrictEqual(modelDirectories(["klein.safetensors"], LISTINGS), {});
 
 console.log("loader models OK");
