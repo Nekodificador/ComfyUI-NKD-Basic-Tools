@@ -192,11 +192,12 @@ class NKDLoraControl(io.ComfyNode):
         return io.NodeOutput(out_model, ui=shown)
 
 
-# Saving during a run. Where the panel's save route is missing (a hosted server, see
-# local_routes_enabled), it asks for the save with a comment line in `blocks`, which the
-# rule parser ignores like any comment: `# nkd-save: <name> | <strength>`. The file goes
-# to output/loras/NKD/ (the only folder a run may write to) and is named in `ui`, so the
-# server hands it to the user; it has to be moved into the LoRAs by hand to load it.
+# Downloading a shaped LoRA where the panel's save route is missing (a hosted server,
+# see local_routes_enabled). The panel adds `# nkd-save: <name> | <strength>` to the
+# rules it sends with ONE queued prompt only, never to the widget or the saved workflow,
+# so it is a one-off: later runs see no comment and write nothing. The rule parser
+# ignores it like any comment. The file goes to the temp folder (wiped when ComfyUI
+# starts, and never part of your outputs) and is named in `ui`; the panel downloads it.
 _SAVE_DIRECTIVE = re.compile(r"^\s*#\s*nkd-save:\s*(?P<name>[^|]+?)\s*(?:\|\s*(?P<strength>-?[\d.]+))?\s*$",
                              re.MULTILINE)
 
@@ -208,16 +209,15 @@ def _save_requested(lora_name: str, blocks: str, strength: float) -> dict:
     rules = _SAVE_DIRECTIVE.sub("", blocks).strip()
     try:
         bake = float(m.group("strength")) if m.group("strength") else 1.0
-        root = os.path.join(folder_paths.get_output_directory(), "loras")
         result = save_shaped(lora_name, rules, m.group("name"), overwrite=True,
-                             strength=bake, root=root)
+                             strength=bake, root=folder_paths.get_temp_directory())
     except Exception as exc:
         logging.exception("[NKD LoRA Control] save during run failed")
         return {"error": str(exc)[:200]}
     if "error" in result:
         return result
     stem = result["path"].rsplit("/", 1)[-1]
-    return {"file": {"filename": stem, "subfolder": f"loras/{_SAVE_SUBFOLDER}", "type": "output",
+    return {"file": {"filename": stem, "subfolder": _SAVE_SUBFOLDER, "type": "temp",
                      "tensors": result.get("tensors"), "of": result.get("of")}}
 
 
@@ -265,7 +265,7 @@ def save_shaped(lora_name: str, rules: str, name: str, overwrite: bool = False,
     """Write the shaped LoRA. Returns {"path": <relative>} or {"error": ...}.
 
     `root`: the folder NKD/ goes in. Default the first loras folder (the local route);
-    the node passes output/loras when it saves during a run (hosted servers)."""
+    the node passes the temp folder when a run makes a download (hosted servers)."""
     src = _resolve(lora_name)
 
     if root is None:
@@ -369,4 +369,4 @@ if local_routes_enabled():
         logging.warning("[NKD Basic Tools] /nkd/lora/blocks NOT registered (%s)", _exc)
 else:
     logging.info("[NKD Basic Tools] local routes off: LoRA Control lists blocks and saves "
-                 "through a run (saved files go to output/loras/NKD)")
+                 "through a run (Save LoRA becomes a one-off download)")

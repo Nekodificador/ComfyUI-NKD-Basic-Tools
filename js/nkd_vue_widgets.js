@@ -22624,8 +22624,17 @@ No: only the block shape is saved, and you set the strength on the loader.`
   }
   let mounted = null;
   let pendingSave = "";
+  const DIRECTIVE = /^\s*#\s*nkd-save:.*$/gm;
+  if (blocksW) {
+    const own = blocksW.serializeValue;
+    blocksW.serializeValue = async function(...args) {
+      const v = own ? await own.apply(this, args) : blocksW.value;
+      const clean = String(v ?? "").replace(DIRECTIVE, "").trimEnd();
+      return pendingSave ? clean + pendingSave : clean;
+    };
+  }
   function commit() {
-    if (blocksW && rows.length) blocksW.value = serialise(rows, threshold) + pendingSave;
+    if (blocksW && rows.length) blocksW.value = serialise(rows, threshold);
     const on = rows.filter((r) => r.on).length;
     info.textContent = rows.length ? `${on}/${rows.length} on` + (selection.size ? `, ${selection.size} selected` : "") : "";
     noteEl.textContent = note;
@@ -22779,10 +22788,9 @@ No: only the block shape is saved, and you set the strength on the loader.`
     if (!blocksW) return;
     pendingSave = `
 # nkd-save: ${name} | ${strength}`;
-    blocksW.value = serialise(rows, threshold) + pendingSave;
-    note = `will save "${name}" on the next run`;
+    note = `"${name}" downloads on the next run`;
     info.textContent = note;
-    toast2("info", `"${name}" will be saved when the workflow next runs. Queue it to save.`);
+    toast2("info", `Queue the workflow once to download "${name}". Only that run saves it.`);
   }
   async function refresh(force = false) {
     var _a;
@@ -22899,10 +22907,16 @@ No: only the block shape is saved, and you set the strength on the loader.`
       mounted == null ? void 0 : mounted.resizeToContent();
     }
     const saved = (_d = out == null ? void 0 : out.nkd_saved) == null ? void 0 : _d[0];
-    if (saved == null ? void 0 : saved.filename) {
-      toast2("success", `Saved ${saved.subfolder}/${saved.filename} in the output folder. Move it into your LoRAs folder by hand to load it.`, 12e3);
-      note = `saved output/${saved.subfolder}/${saved.filename}`;
+    if ((saved == null ? void 0 : saved.filename) && pendingSave) {
       pendingSave = "";
+      const a = document.createElement("a");
+      a.href = uiFileUrl(saved);
+      a.download = saved.filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      toast2("success", `Downloading ${saved.filename}. Put it in your LoRAs folder to load it.`, 12e3);
+      note = `downloaded ${saved.filename}`;
     } else if (pendingSave && note.includes("save failed")) {
       pendingSave = "";
       toast2("error", note);

@@ -121,9 +121,10 @@ things work through a normal run instead:
 
 - **The block list** appears after the workflow has run once with the LoRA
   picked (and again after you pick another one).
-- **`Save LoRA`** asks for the save, and it happens on the next run. The file
-  goes to `output/loras/NKD/`, the only place a run can write, and a message tells
-  you where it went: move it into your LoRAs by hand to load it.
+- **`Save LoRA`** becomes a download. Queue the workflow once and the browser
+  downloads the shaped `.safetensors`; put it in your LoRAs folder to load it.
+  Only that one run makes the file: later runs write nothing, and the request is
+  never stored in the workflow. Nothing is added to your outputs.
 
 ## Inputs
 

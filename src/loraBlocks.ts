@@ -28,6 +28,7 @@ import { attachFineRange } from "./fine_drag";
 import { themeFg, themeBg, onThemeChange } from "./canvasTheme";
 import { nkdLucide } from "./nkd_modal";
 import { routeMissing } from "./localRoute";
+import { uiFileUrl } from "./uiImages";
 
 // Every open panel's preset reloader. The list lives in /userdata and is shared by
 // every node, so a save in one has to reach the others: they each fetched it
@@ -443,14 +444,24 @@ function setup(node: any): void {
 
   let mounted: { resizeToContent: () => void; minNodeWidth: () => number;
                  release: () => void } | null = null;
-  // A save asked of the next run (hosted server): kept on the rules through every edit
-  // until a run has done it.
+  // A download asked of the next run (hosted server). It never goes into the widget,
+  // so the saved workflow never carries it: it is added to the rules of the queued
+  // prompt only, and dropped once a run answers, so later runs write nothing.
   let pendingSave = "";
+  const DIRECTIVE = /^\s*#\s*nkd-save:.*$/gm;
+  if (blocksW) {
+    const own = blocksW.serializeValue;
+    blocksW.serializeValue = async function (this: any, ...args: any[]) {
+      const v = own ? await own.apply(this, args) : blocksW.value;
+      const clean = String(v ?? "").replace(DIRECTIVE, "").trimEnd();
+      return pendingSave ? clean + pendingSave : clean;
+    };
+  }
   function commit() {
     // NEVER write while the list is empty. `refresh` blanks the rows before the
     // fetch, and serialising that would overwrite a saved workflow's rules with
     // "" a beat before we read them back — silent loss on every file open.
-    if (blocksW && rows.length) blocksW.value = serialise(rows, threshold) + pendingSave;
+    if (blocksW && rows.length) blocksW.value = serialise(rows, threshold);
     const on = rows.filter((r) => r.on).length;
     info.textContent = rows.length
       ? `${on}/${rows.length} on` + (selection.size ? `, ${selection.size} selected` : "")
@@ -608,17 +619,17 @@ function setup(node: any): void {
   // The live block list and the save button use routes this pack registers only on a
   // server you run yourself (local_routes_enabled in helpers.py). On a hosted server they
   // are missing: the blocks then come from the node's own output after a run, and a save
-  // is asked of the next run with a `# nkd-save:` comment in the rules (nkd_lora_control.py).
+  // is a download made by the next run: a `# nkd-save:` comment added to that one
+  // prompt's rules (nkd_lora_control.py).
   let noRoute = false;
   const toast = (severity: string, detail: string, life = 8000) =>
     (comfyApp as any).extensionManager?.toast?.add?.({ severity, summary: "😺NKD LoRA Control", detail, life });
   function requestSaveOnRun(name: string, strength: number) {
     if (!blocksW) return;
     pendingSave = `\n# nkd-save: ${name} | ${strength}`;
-    blocksW.value = serialise(rows, threshold) + pendingSave;
-    note = `will save "${name}" on the next run`;
+    note = `"${name}" downloads on the next run`;
     info.textContent = note;
-    toast("info", `"${name}" will be saved when the workflow next runs. Queue it to save.`);
+    toast("info", `Queue the workflow once to download "${name}". Only that run saves it.`);
   }
   async function refresh(force = false) {
     const name = String(loraW?.value ?? "");
@@ -734,13 +745,17 @@ function setup(node: any): void {
       loaded = String(loraW?.value ?? "");
       mounted?.resizeToContent();
     }
-    // A save the run did: say where it went, and drop the request from the rules.
+    // A download the run made: hand it to the browser, once, and forget the request.
     const saved = out?.nkd_saved?.[0];
-    if (saved?.filename) {
-      toast("success", `Saved ${saved.subfolder}/${saved.filename} in the output folder. ` +
-        "Move it into your LoRAs folder by hand to load it.", 12000);
-      note = `saved output/${saved.subfolder}/${saved.filename}`;
+    if (saved?.filename && pendingSave) {
       pendingSave = "";
+      const a = document.createElement("a");
+      a.href = uiFileUrl(saved);
+      a.download = saved.filename;
+      document.body.appendChild(a); a.click(); a.remove();
+      toast("success", `Downloading ${saved.filename}. ` +
+        "Put it in your LoRAs folder to load it.", 12000);
+      note = `downloaded ${saved.filename}`;
     } else if (pendingSave && note.includes("save failed")) {
       pendingSave = "";
       toast("error", note);
