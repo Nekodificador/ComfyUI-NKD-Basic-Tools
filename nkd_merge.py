@@ -20,8 +20,6 @@ composite) runs the same over math in torch on the GPU instead.
 """
 from __future__ import annotations
 
-import base64
-import io as _io
 import json
 import math
 
@@ -36,7 +34,7 @@ from comfy_extras.compositor_blend import (_LAYER_MODES, blend_composite, linear
                                            resolve_mode, srgb_to_linear)
 
 from . import mask_core
-from .helpers import _linear_to_srgb, _srgb_to_linear, node_id
+from .helpers import _linear_to_srgb, _srgb_to_linear, temp_image_ref
 
 FITS = ("fit", "fill", "pixels")
 DEFAULT_TRANSFORM = {"x": 0.5, "y": 0.5, "scale": 1.0, "angle": 0.0}
@@ -151,64 +149,44 @@ def _rgba(image: torch.Tensor) -> torch.Tensor:
     return torch.cat([image[..., :3], torch.ones_like(image[..., :1])], dim=-1)
 
 
-def _webp(frame: torch.Tensor) -> str:
-    h, w = frame.shape[:2]
+def _sheet(frames: list) -> np.ndarray:
+    """The sampled frames side by side in one uint8 strip, each scaled to fit
+    _PREVIEW_SIDE. One file per input instead of a dozen: on a hosted server every
+    `ui` file is an upload."""
+    h, w = frames[0].shape[:2]
     k = min(1.0, _PREVIEW_SIDE / max(h, w))
-    arr = (frame.float().clamp(0, 1) * 255).round().byte().cpu().numpy()
-    img = Image.fromarray(arr, "RGBA" if arr.shape[-1] == 4 else "RGB")
-    if k < 1.0:
-        img = img.resize((max(1, round(w * k)), max(1, round(h * k))), Image.BILINEAR)
-    buf = _io.BytesIO()
-    img.save(buf, "WEBP", quality=80)
-    return base64.b64encode(buf.getvalue()).decode("ascii")
+    size = (max(1, round(w * k)), max(1, round(h * k)))
+    tiles = []
+    for f in frames:
+        arr = (f.float().clamp(0, 1) * 255).round().byte().cpu().numpy()
+        img = Image.fromarray(arr, "RGBA" if arr.shape[-1] == 4 else "RGB")
+        if k < 1.0:
+            img = img.resize(size, Image.BILINEAR)
+        tiles.append(np.asarray(img))
+    return np.concatenate(tiles, axis=1)
 
 
 def preview_indices(frames: int) -> list[int]:
-    return sorted({round(i * (frames - 1) / max(1, _PREVIEW_FRAMES - 1))
-                   for i in range(min(frames, _PREVIEW_FRAMES))})
+    n = min(frames, _PREVIEW_FRAMES)
+    return sorted({round(i * (frames - 1) / max(1, n - 1)) for i in range(n)})
 
 
-# Last preview each node sent, oldest dropped first: the push rides on execution, and after a
-# page reload a node whose inputs did not change is served from the executor's cache and
-# never runs again. The editor fetches this instead of asking for a re-render. Small:
-# a dozen <=384px webp frames of each input per node.
-_SOURCE_CACHE: dict = {}
-_SOURCE_CACHE_MAX = 8
-
-try:
-    from server import PromptServer as _PS
-    from aiohttp import web as _web
-
-    @_PS.instance.routes.get("/nkd/merge/source")
-    async def _nkd_merge_source(request):
-        payload = _SOURCE_CACHE.get(request.rel_url.query.get("node_id", ""))
-        if payload is None:
-            return _web.Response(status=404, text="no preview for that node yet")
-        return _web.json_response(payload)
-except Exception:  # not inside ComfyUI (unit tests import this module bare)
-    pass
-
-
-def push_preview(unique_id, bg: list, fg: list, bg_size, fg_size) -> None:
-    """Send the editor the sampled frames of both inputs. Never raises: a missing
+def preview_ui(bg: list, fg: list, bg_size, fg_size) -> dict:
+    """The editor's backdrop as `ui` items: a strip of sampled frames per input
+    (`nkd_mg_bg`, `nkd_mg_fg`, frames side by side) and the full sizes
+    `[bg_w, bg_h, fg_w, fg_h, frames]`. In `ui` because ComfyUI resends it when the node is
+    served from cache (a run after a page reload brings it back) and a hosted service
+    such as Comfy Cloud serves those files like any preview. Never raises: a missing
     preview must not fail a render."""
-    if unique_id is None:
-        return
     try:
-        from server import PromptServer
-        payload = {
-            "node": str(unique_id),
-            "bg": [_webp(f) for f in bg],
-            "fg": [_webp(f) for f in fg],
-            "bg_size": list(bg_size),
-            "fg_size": list(fg_size),
+        return {
+            "nkd_mg_bg": [temp_image_ref(_sheet(bg), "nkd_mg_bg", "WEBP", quality=80)],
+            "nkd_mg_fg": [temp_image_ref(_sheet(fg), "nkd_mg_fg", "WEBP", quality=80)],
+            "nkd_mg_size": [int(bg_size[0]), int(bg_size[1]), int(fg_size[0]), int(fg_size[1]),
+                            len(bg)],
         }
-        _SOURCE_CACHE[str(unique_id)] = payload
-        while len(_SOURCE_CACHE) > _SOURCE_CACHE_MAX:
-            _SOURCE_CACHE.pop(next(iter(_SOURCE_CACHE)))
-        PromptServer.instance.send_sync("nkd-merge-source", payload)
     except Exception:
-        pass
+        return {}
 
 
 class NKDMerge(io.ComfyNode):
@@ -303,10 +281,10 @@ class NKDMerge(io.ComfyNode):
                 prev_bg.append(b)
                 prev_fg.append(f)
 
-        push_preview(node_id(cls), prev_bg, prev_fg, (bg_w, bg_h), (fg_w, fg_h))
         out = torch.stack(images).to(device=background.device, dtype=background.dtype)
         mask = torch.stack(mattes).to(device=background.device, dtype=background.dtype)
-        return io.NodeOutput(out if background.shape[-1] == 4 else out[..., :3], mask)
+        return io.NodeOutput(out if background.shape[-1] == 4 else out[..., :3], mask,
+                             ui=preview_ui(prev_bg, prev_fg, (bg_w, bg_h), (fg_w, fg_h)))
 
 
 class NKDMergeExtension(ComfyExtension):

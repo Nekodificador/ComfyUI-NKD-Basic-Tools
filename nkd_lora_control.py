@@ -9,7 +9,6 @@ the two multiply: shape x time.
 """
 from __future__ import annotations
 
-import json
 import logging
 import os
 import re
@@ -25,7 +24,7 @@ from comfy.utils import load_torch_file
 from comfy_api.latest import io
 
 from . import lora_control_core as core
-from .helpers import _safe_join, _safe_name, same_origin_only
+from .helpers import _safe_join, _safe_name, local_routes_enabled, register_legacy_presets, same_origin_only
 
 
 def _resolve(lora_name: str) -> str:
@@ -174,6 +173,10 @@ class NKDLoraControl(io.ComfyNode):
             notes.append(f"curve: {len(curve)} steps, {min(curve):.2f} to {max(curve):.2f}, "
                          f"x{strength} overall")
 
+        saved = _save_requested(lora_name, blocks, strength)
+        if saved.get("error"):
+            notes.append("save failed: " + saved["error"])
+
         on = len(analysis["order"]) - len(muted)
         note = "  ·  ".join([f"{on}/{len(analysis['order'])} blocks"] + notes)
         # The panel already shows every number, so there is no report output left
@@ -181,7 +184,41 @@ class NKDLoraControl(io.ComfyNode):
         # log AND back to the widget's status line.
         for n in notes:
             logging.warning("[NKD LoRA Control] %s", n)
-        return io.NodeOutput(out_model, ui={"nkd_note": [note]})
+        # The block analysis rides along so the panel can list the blocks where its
+        # live route does not exist (a hosted server): one run and it has them.
+        shown = {"nkd_note": [note], "nkd_blocks": [analysis]}
+        if saved.get("file"):
+            shown["nkd_saved"] = [saved["file"]]
+        return io.NodeOutput(out_model, ui=shown)
+
+
+# Saving during a run. Where the panel's save route is missing (a hosted server, see
+# local_routes_enabled), it asks for the save with a comment line in `blocks`, which the
+# rule parser ignores like any comment: `# nkd-save: <name> | <strength>`. The file goes
+# to output/loras/NKD/ (the only folder a run may write to) and is named in `ui`, so the
+# server hands it to the user; it has to be moved into the LoRAs by hand to load it.
+_SAVE_DIRECTIVE = re.compile(r"^\s*#\s*nkd-save:\s*(?P<name>[^|]+?)\s*(?:\|\s*(?P<strength>-?[\d.]+))?\s*$",
+                             re.MULTILINE)
+
+
+def _save_requested(lora_name: str, blocks: str, strength: float) -> dict:
+    m = _SAVE_DIRECTIVE.search(blocks or "")
+    if not m:
+        return {}
+    rules = _SAVE_DIRECTIVE.sub("", blocks).strip()
+    try:
+        bake = float(m.group("strength")) if m.group("strength") else 1.0
+        root = os.path.join(folder_paths.get_output_directory(), "loras")
+        result = save_shaped(lora_name, rules, m.group("name"), overwrite=True,
+                             strength=bake, root=root)
+    except Exception as exc:
+        logging.exception("[NKD LoRA Control] save during run failed")
+        return {"error": str(exc)[:200]}
+    if "error" in result:
+        return result
+    stem = result["path"].rsplit("/", 1)[-1]
+    return {"file": {"filename": stem, "subfolder": f"loras/{_SAVE_SUBFOLDER}", "type": "output",
+                     "tensors": result.get("tensors"), "of": result.get("of")}}
 
 
 # ---------------------------------------------------------------------------
@@ -191,101 +228,10 @@ class NKDLoraControl(io.ComfyNode):
 # name blocks, and a block a LoRA does not have is ignored, so a preset saved on
 # a 38-single FLUX LoRA applies cleanly to a 24-single Klein one.
 #
-# Stored in ComfyUI's user directory, not next to the node, so it survives pack
-# updates. Same shape and the same routes as 😺NKD Sigmas Curve.
+# They live in ComfyUI's per-user file store (`/userdata`), handled entirely by the
+# frontend (src/presetStore.ts), so they work on any server. Presets saved by older
+# versions in a file of their own are handed over once, on a local server only.
 # ---------------------------------------------------------------------------
-
-_PRESET_NAME_RE = re.compile(r"^[\w \-().]{1,64}$")
-_MAX_RULES = 16384
-
-
-def _presets_path() -> str:
-    try:
-        user_dir = folder_paths.get_user_directory()
-    except Exception:
-        user_dir = os.path.dirname(os.path.realpath(__file__))
-    os.makedirs(user_dir, exist_ok=True)
-    return os.path.join(user_dir, "nkd_lora_control_presets.json")
-
-
-def _read_presets() -> list[dict]:
-    path = _presets_path()
-    if not os.path.exists(path):
-        return []
-    try:
-        with open(path, "r", encoding="utf-8") as f:
-            data = json.load(f)
-        if isinstance(data, list):
-            return [p for p in data if isinstance(p, dict) and "name" in p]
-    except (OSError, json.JSONDecodeError):
-        pass
-    return []
-
-
-def _write_presets(presets: list[dict]) -> None:
-    path = _presets_path()
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(presets, f, indent=2, ensure_ascii=False)
-    os.replace(tmp, path)          # atomic: a crash mid-write cannot truncate it
-
-
-def _sanitise_preset(payload: dict) -> dict | None:
-    name = str(payload.get("name", "")).strip()
-    if not _PRESET_NAME_RE.match(name):
-        return None
-    rules = payload.get("rules")
-    if not isinstance(rules, str) or len(rules) > _MAX_RULES:
-        return None
-    return {"name": name, "rules": rules}
-
-
-def _register_preset_routes() -> None:
-    from aiohttp import web
-    from server import PromptServer
-
-    routes = PromptServer.instance.routes
-
-    # GET and POST share one handler so the preset list survives hot reloads.
-    @routes.route("*", "/nkd/lora/presets")
-    async def _presets(request):
-        if request.method == "GET":
-            return web.json_response({"user": _read_presets()})
-        if request.method != "POST":
-            raise web.HTTPMethodNotAllowed(request.method, ["GET", "POST"])
-        return await _save(request)
-
-    @same_origin_only
-    async def _save(request):
-        try:
-            payload = await request.json()
-        except Exception:
-            return web.json_response({"error": "invalid json"}, status=400)
-        clean = _sanitise_preset(payload)
-        if clean is None:
-            return web.json_response({"error": "invalid preset"}, status=400)
-        presets = _read_presets()
-        idx = next((i for i, p in enumerate(presets)
-                    if p.get("name", "").lower() == clean["name"].lower()), -1)
-        if idx >= 0:
-            presets[idx] = clean
-        else:
-            presets.append(clean)
-        _write_presets(presets)
-        return web.json_response({"ok": True, "preset": clean})
-
-    @routes.delete("/nkd/lora/presets/{name}")
-    @same_origin_only
-    async def _delete(request):
-        name = request.match_info.get("name", "").strip()
-        if not name:
-            return web.json_response({"error": "missing name"}, status=400)
-        presets = _read_presets()
-        kept = [p for p in presets if p.get("name", "").lower() != name.lower()]
-        if len(kept) == len(presets):
-            return web.json_response({"error": "not found"}, status=404)
-        _write_presets(kept)
-        return web.json_response({"ok": True})
 
 
 # ---------------------------------------------------------------------------
@@ -315,14 +261,19 @@ def _source_metadata(path: str) -> dict:
 
 
 def save_shaped(lora_name: str, rules: str, name: str, overwrite: bool = False,
-                strength: float = 1.0) -> dict:
-    """Write the shaped LoRA. Returns {"path": <relative>} or {"error": ...}."""
+                strength: float = 1.0, root: str | None = None) -> dict:
+    """Write the shaped LoRA. Returns {"path": <relative>} or {"error": ...}.
+
+    `root`: the folder NKD/ goes in. Default the first loras folder (the local route);
+    the node passes output/loras when it saves during a run (hosted servers)."""
     src = _resolve(lora_name)
 
-    roots = folder_paths.get_folder_paths("loras")
-    if not roots:
-        return {"error": "no loras folder configured"}
-    out_dir = _safe_join(roots[0], _SAVE_SUBFOLDER)
+    if root is None:
+        roots = folder_paths.get_folder_paths("loras")
+        if not roots:
+            return {"error": "no loras folder configured"}
+        root = roots[0]
+    out_dir = _safe_join(root, _SAVE_SUBFOLDER)
     if out_dir is None:
         return {"error": "bad destination"}
     os.makedirs(out_dir, exist_ok=True)
@@ -387,7 +338,8 @@ def _register_routes() -> None:
                                  str(body.get("name", "")), bool(body.get("overwrite")),
                                  float(body.get("strength", 1.0)))
         except FileNotFoundError:
-            return web.json_response({"error": "LoRA not found"}, status=404)
+            # 200, not 404: the panel reads a 404 as "this route does not exist here".
+            return web.json_response({"error": "LoRA not found"}, status=200)
         except Exception as exc:
             logging.exception("[NKD LoRA Control] save failed")
             return web.json_response({"error": str(exc)[:200]}, status=200)
@@ -402,14 +354,19 @@ def _register_routes() -> None:
         try:
             analysis = analyse_path(_resolve(name))
         except FileNotFoundError:
-            return web.json_response({"error": "not found"}, status=404)
+            # 200, not 404: the panel reads a 404 as "this route does not exist here".
+            return web.json_response({"error": "LoRA not found"}, status=200)
         except Exception as exc:                  # a bad file must not 500 the editor
             return web.json_response({"error": str(exc)[:200]}, status=200)
         return web.json_response(analysis, headers={"Cache-Control": "no-store"})
 
 
-try:
-    _register_routes()
-    _register_preset_routes()
-except Exception as _exc:                          # no server (unit tests), or re-import
-    logging.warning("[NKD Basic Tools] /nkd/lora/blocks NOT registered (%s)", _exc)
+register_legacy_presets("/nkd/lora/presets", "nkd_lora_control_presets.json")
+if local_routes_enabled():
+    try:
+        _register_routes()
+    except Exception as _exc:                      # no server (unit tests), or re-import
+        logging.warning("[NKD Basic Tools] /nkd/lora/blocks NOT registered (%s)", _exc)
+else:
+    logging.info("[NKD Basic Tools] local routes off: LoRA Control lists blocks and saves "
+                 "through a run (saved files go to output/loras/NKD)")

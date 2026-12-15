@@ -58,7 +58,9 @@ from .nkd_face_core import (  # noqa: F401 — re-exported, the routes and tests
     _OUTLINE_STEP,
     download_weights,
     face_boxes,
+    load_state,
     missing_weights,
+    stitching_state,
     model_dir,
     weight_path,
 )
@@ -70,7 +72,7 @@ _MASK = osp.join(_HERE, "nkd_liveportrait", "utils", "mask_template.png")
 
 def _load_state(path: str):
     """These checkpoints are plain state dicts: never unpickle arbitrary objects."""
-    return torch.load(path, map_location="cpu", weights_only=True)
+    return load_state(path)
 
 
 @dataclass
@@ -135,8 +137,7 @@ class Engine:
                                ("lip", "retarget_mouth"),
                                ("eye", "retarget_eye")):
             net = StitchingRetargetingNetwork(**st_cfg[name])
-            net.load_state_dict({k.replace("module.", ""): v
-                                 for k, v in st_ckpt[ckpt_key].items()})
+            net.load_state_dict(stitching_state(st_ckpt, ckpt_key))
             # The stitching nets run in plain fp32, outside the autocast.
             self.stitch_nets[name] = net.to(self.device).eval()
 

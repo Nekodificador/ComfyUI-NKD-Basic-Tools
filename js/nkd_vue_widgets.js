@@ -8507,7 +8507,7 @@ const _export_sfc = (sfc, props) => {
   }
   return target;
 };
-const PromptVariablesWidget = /* @__PURE__ */ _export_sfc(_sfc_main$7, [["__scopeId", "data-v-9c740a42"]]);
+const PromptVariablesWidget = /* @__PURE__ */ _export_sfc(_sfc_main$7, [["__scopeId", "data-v-7388b3d2"]]);
 const MODES = ["smooth", "bezier", "steps"];
 function midWarp(f, mid) {
   const m = Math.min(0.95, Math.max(0.05, mid ?? 0.5));
@@ -8585,6 +8585,48 @@ function expandStops(stops, interp2, remap = (p2) => p2) {
     }
   }
   return out;
+}
+const PRESET_NAME_RE = /^[\w \-().]{1,64}$/;
+const legacyAsked = /* @__PURE__ */ new Set();
+function presetStore(file, legacyRoute, clean) {
+  const url = `/userdata/${encodeURIComponent(file)}`;
+  const tidy = (list2) => Array.isArray(list2) ? list2.map(clean).filter((p2) => !!p2) : [];
+  async function write(list2) {
+    const res = await api.fetchApi(`${url}?overwrite=true`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(list2, null, 2)
+    });
+    if (!res.ok) throw new Error(res.statusText || String(res.status));
+  }
+  async function list() {
+    var _a;
+    const res = await api.fetchApi(url, { cache: "no-store" });
+    if (res.ok) return tidy(await res.json().catch(() => []));
+    if (res.status !== 404 || legacyAsked.has(legacyRoute)) return [];
+    legacyAsked.add(legacyRoute);
+    try {
+      const old = await api.fetchApi(legacyRoute, { cache: "no-store" });
+      if (!old.ok) return [];
+      const found = tidy((_a = await old.json()) == null ? void 0 : _a.user);
+      if (found.length) await write(found);
+      return found;
+    } catch {
+      return [];
+    }
+  }
+  async function save(preset) {
+    const all = await list();
+    const i = all.findIndex((p2) => p2.name.toLowerCase() === preset.name.toLowerCase());
+    if (i >= 0) all[i] = preset;
+    else all.push(preset);
+    await write(all);
+  }
+  async function remove2(name) {
+    const all = await list();
+    await write(all.filter((p2) => p2.name.toLowerCase() !== name.toLowerCase()));
+  }
+  return { list, save, remove: remove2 };
 }
 const probe = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
 let cache = null;
@@ -9019,12 +9061,21 @@ const _sfc_main$6 = /* @__PURE__ */ defineComponent({
     }
     const userPresets = /* @__PURE__ */ ref([]);
     const selectedPreset = /* @__PURE__ */ ref("");
+    const HEX = /^#[0-9a-fA-F]{6}$/;
+    const rampPresets = presetStore("nkd_color_ramp_presets.json", "/nkd_color_ramp/presets", (p2) => {
+      const name = typeof (p2 == null ? void 0 : p2.name) === "string" ? p2.name.trim() : "";
+      if (!PRESET_NAME_RE.test(name) || !Array.isArray(p2.stops) || p2.stops.length < 2) return null;
+      const out = [];
+      for (const s of p2.stops) {
+        const pos = Number(s == null ? void 0 : s.pos), mid = Number((s == null ? void 0 : s.mid) ?? 0.5);
+        if (!Number.isFinite(pos) || typeof (s == null ? void 0 : s.color) !== "string" || !HEX.test(s.color)) return null;
+        out.push({ pos: clamp012(pos), color: s.color, mid: Number.isFinite(mid) ? Math.min(0.95, Math.max(0.05, mid)) : 0.5 });
+      }
+      return { name, stops: out, interp: p2.interp };
+    });
     async function loadPresets() {
       try {
-        const res = await fetch("/nkd_color_ramp/presets");
-        if (!res.ok) return;
-        const data = await res.json();
-        if (Array.isArray(data.user)) userPresets.value = data.user;
+        userPresets.value = await rampPresets.list();
       } catch {
       }
     }
@@ -9048,7 +9099,7 @@ const _sfc_main$6 = /* @__PURE__ */ defineComponent({
       if (raw === null) return;
       const name = raw.trim();
       if (!name) return;
-      if (!/^[\w \-().]{1,64}$/.test(name)) {
+      if (!PRESET_NAME_RE.test(name)) {
         window.alert("Invalid name. Use letters, numbers, spaces, or - _ ( ) .");
         return;
       }
@@ -9056,16 +9107,7 @@ const _sfc_main$6 = /* @__PURE__ */ defineComponent({
       if (exists && !window.confirm(`Overwrite existing preset "${name}"?`)) return;
       const payload = { name, stops: [...stops.value].sort((a, b) => a.pos - b.pos), interp: interp2.value };
       try {
-        const res = await fetch("/nkd_color_ramp/presets", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload)
-        });
-        if (!res.ok) {
-          const err = await res.json().catch(() => ({}));
-          window.alert(`Save failed: ${err.error ?? res.statusText}`);
-          return;
-        }
+        await rampPresets.save(payload);
         await loadPresets();
         selectedPreset.value = name;
       } catch (e) {
@@ -9077,12 +9119,7 @@ const _sfc_main$6 = /* @__PURE__ */ defineComponent({
       if (!name) return;
       if (!window.confirm(`Delete preset "${name}"?`)) return;
       try {
-        const res = await fetch(`/nkd_color_ramp/presets/${encodeURIComponent(name)}`, { method: "DELETE" });
-        if (!res.ok) {
-          const err = await res.json().catch(() => ({}));
-          window.alert(`Delete failed: ${err.error ?? res.statusText}`);
-          return;
-        }
+        await rampPresets.remove(name);
         await loadPresets();
         selectedPreset.value = "";
       } catch (e) {
@@ -9201,7 +9238,7 @@ const _sfc_main$6 = /* @__PURE__ */ defineComponent({
     };
   }
 });
-const ColorRampWidget = /* @__PURE__ */ _export_sfc(_sfc_main$6, [["__scopeId", "data-v-e7496a44"]]);
+const ColorRampWidget = /* @__PURE__ */ _export_sfc(_sfc_main$6, [["__scopeId", "data-v-fdd0aec8"]]);
 const _hoisted_1$5 = { class: "nkd-bar" };
 const _hoisted_2$5 = { class: "nkd-row nkd-row--controls" };
 const _hoisted_3$5 = { class: "nkd-hint" };
@@ -9718,7 +9755,7 @@ const _sfc_main$5 = /* @__PURE__ */ defineComponent({
     };
   }
 });
-const GradientPreviewWidget = /* @__PURE__ */ _export_sfc(_sfc_main$5, [["__scopeId", "data-v-f4056c5f"]]);
+const GradientPreviewWidget = /* @__PURE__ */ _export_sfc(_sfc_main$5, [["__scopeId", "data-v-50437f64"]]);
 const _hoisted_1$4 = { class: "nkd-root" };
 const _hoisted_2$4 = { class: "nkd-bar" };
 const _hoisted_3$4 = { class: "nkd-row nkd-row--controls" };
@@ -9992,7 +10029,7 @@ const _sfc_main$4 = /* @__PURE__ */ defineComponent({
     };
   }
 });
-const GradientMapPreviewWidget = /* @__PURE__ */ _export_sfc(_sfc_main$4, [["__scopeId", "data-v-a4e65768"]]);
+const GradientMapPreviewWidget = /* @__PURE__ */ _export_sfc(_sfc_main$4, [["__scopeId", "data-v-04a33ae6"]]);
 const _hoisted_1$3 = { class: "nkd-root" };
 const _hoisted_2$3 = { class: "nkd-bar" };
 const _hoisted_3$3 = { class: "nkd-row nkd-row--controls" };
@@ -10166,7 +10203,7 @@ const _sfc_main$3 = /* @__PURE__ */ defineComponent({
     };
   }
 });
-const NoisePreviewWidget = /* @__PURE__ */ _export_sfc(_sfc_main$3, [["__scopeId", "data-v-498a1541"]]);
+const NoisePreviewWidget = /* @__PURE__ */ _export_sfc(_sfc_main$3, [["__scopeId", "data-v-076ed8e6"]]);
 const EPS = 1e-6;
 const LUMA_R$1 = 0.2126, LUMA_G$1 = 0.7152, LUMA_B$1 = 0.0722;
 function srgbToLinear$1(v) {
@@ -10660,7 +10697,7 @@ const _sfc_main$2 = /* @__PURE__ */ defineComponent({
     };
   }
 });
-const FrequencyPreviewWidget = /* @__PURE__ */ _export_sfc(_sfc_main$2, [["__scopeId", "data-v-a471c7b4"]]);
+const FrequencyPreviewWidget = /* @__PURE__ */ _export_sfc(_sfc_main$2, [["__scopeId", "data-v-0d841561"]]);
 const SPLINE_DEGREE = 3;
 const SPLINE_SAMPLES = 500;
 function bsplineTable(pts) {
@@ -11329,7 +11366,7 @@ const _sfc_main$1 = /* @__PURE__ */ defineComponent({
     };
   }
 });
-const CurvesWidget = /* @__PURE__ */ _export_sfc(_sfc_main$1, [["__scopeId", "data-v-1023ddc0"]]);
+const CurvesWidget = /* @__PURE__ */ _export_sfc(_sfc_main$1, [["__scopeId", "data-v-4e540c0d"]]);
 const _hoisted_1 = { class: "nkd-bar" };
 const _hoisted_2 = { class: "nkd-row" };
 const _hoisted_3 = {
@@ -11847,7 +11884,7 @@ const _sfc_main = /* @__PURE__ */ defineComponent({
     };
   }
 });
-const EventCurveWidget = /* @__PURE__ */ _export_sfc(_sfc_main, [["__scopeId", "data-v-407de9d1"]]);
+const EventCurveWidget = /* @__PURE__ */ _export_sfc(_sfc_main, [["__scopeId", "data-v-1ae0cb7d"]]);
 const _M1 = [
   [0.4122214708, 0.5363325363, 0.0514459929],
   [0.2119034982, 0.6806995451, 0.1073969566],
@@ -17001,6 +17038,11 @@ const round$1 = (v) => Math.round(v * 1e5) / 1e5;
 const round2 = (v) => Math.round(v * 100) / 100;
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const num$1 = (v, d) => Number.isFinite(Number(v)) ? Number(v) : d;
+function routeMissing(res) {
+  if (res.status === 404 || res.status === 405) return true;
+  const type = res.headers.get("Content-Type") || "";
+  return res.ok && type.includes("text/html");
+}
 const VIEW_KEYS = ["View", [
   ["Zoom", [], "wheel"],
   ["Pan", ["Alt"], "drag"],
@@ -17073,6 +17115,7 @@ function openSplineOverlay(opts) {
   let token = 0;
   let timer;
   let shut = false;
+  let noRoute = false;
   const post = (json, frame) => {
     var _a2;
     return api.fetchApi("/nkd/spline/preview", {
@@ -17080,6 +17123,7 @@ function openSplineOverlay(opts) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         node: opts.nodeId,
+        client_id: api.clientId ?? "",
         kind: opts.previewKind,
         params: {
           ...((_a2 = opts.previewParams) == null ? void 0 : _a2.call(opts)) ?? {},
@@ -17093,7 +17137,7 @@ function openSplineOverlay(opts) {
   let wanted = null;
   let queued = false;
   function requestPreview(json) {
-    if (shut || !opts.previewKind || !opts.previewKey || opts.nodeId == null) return;
+    if (shut || noRoute || !opts.previewKind || !opts.previewKey || opts.nodeId == null) return;
     wanted = json;
     if (busy || queued) return;
     queued = true;
@@ -17130,7 +17174,12 @@ function openSplineOverlay(opts) {
           return;
         }
         if (!res.ok) {
-          note = res.status === 404 ? "preview route missing, restart ComfyUI" : `preview failed (HTTP ${res.status})`;
+          if (routeMissing(res)) {
+            noRoute = true;
+            note = "live preview only on a local ComfyUI · Save renders it";
+          } else {
+            note = `preview failed (HTTP ${res.status})`;
+          }
           return;
         }
         const bitmap = await createImageBitmap(await res.blob());
@@ -17737,8 +17786,9 @@ function mountFaceRig(host, opts) {
     if (inflight) return;
     void pump();
   }
+  let noRoute = false;
   async function pump() {
-    var _a, _b;
+    var _a, _b, _c;
     while (wanted) {
       const quality = wanted;
       wanted = null;
@@ -17752,6 +17802,7 @@ function mountFaceRig(host, opts) {
         drawAll();
         break;
       }
+      if (noRoute) break;
       inflight = true;
       loadingSoon();
       const t0 = performance.now();
@@ -17762,6 +17813,7 @@ function mountFaceRig(host, opts) {
         const prep = crop + ":" + face;
         const body = {
           node: opts.nodeId(),
+          client_id: ((_a = opts.clientId) == null ? void 0 : _a.call(opts)) ?? "",
           rig: serialise$1(state),
           quality,
           crop_factor: crop,
@@ -17769,7 +17821,7 @@ function mountFaceRig(host, opts) {
           src_ratio: opts.srcRatio()
         };
         if (sentPrep !== prep) {
-          const f = (_a = opts.frame) == null ? void 0 : _a.call(opts);
+          const f = (_b = opts.frame) == null ? void 0 : _b.call(opts);
           if (f) {
             body.frame = f;
             sentPrep = prep;
@@ -17780,9 +17832,19 @@ function mountFaceRig(host, opts) {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(body)
         });
+        if (routeMissing(res)) {
+          noRoute = true;
+          status.textContent = "";
+          warn.textContent = "live preview only on a local ComfyUI · run the node to see the result";
+          break;
+        }
+        if (!res.ok) {
+          warn.textContent = `preview failed (HTTP ${res.status})`;
+          break;
+        }
         let data = await res.json();
         if (data.needsFrame) {
-          const frame = (_b = opts.frame) == null ? void 0 : _b.call(opts);
+          const frame = (_c = opts.frame) == null ? void 0 : _c.call(opts);
           if (!frame) {
             if (opts.onNeedsSource && !askedForRun) {
               askedForRun = true;
@@ -17802,6 +17864,10 @@ function mountFaceRig(host, opts) {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(body)
           });
+          if (!res.ok) {
+            warn.textContent = `preview failed (HTTP ${res.status})`;
+            break;
+          }
           data = await res.json();
         }
         if (data.error) {
@@ -18396,6 +18462,7 @@ function mountFaceRig(host, opts) {
   }, 400);
   ensureLaidOut();
   void fetch(api2 + "/nkd/facerig/library").then(async (r) => {
+    if (!r.ok) return;
     const lib = await r.json();
     for (const a of lib.axes ?? []) axisInfo.set(a.name, a);
   }).catch(() => {
@@ -20220,7 +20287,7 @@ function setupPaintWidget(node, o) {
       }
     }
   }
-  function loadLayer(v) {
+  function loadLayer(v, then) {
     if (!v) {
       L.layer.getContext("2d").clearRect(0, 0, L.width, L.height);
       L.hasStrokes = false;
@@ -20246,7 +20313,9 @@ function setupPaintWidget(node, o) {
       }
       L.load(legacy ? greyToAlpha(img, img.naturalWidth, img.naturalHeight) : img);
       scheduleDraw();
+      then == null ? void 0 : then();
     };
+    if (then) img.crossOrigin = "anonymous";
     img.src = viewUrl$1(ref2);
   }
   const imageLinked = () => {
@@ -20392,6 +20461,13 @@ function setupPaintWidget(node, o) {
       clearTimeout(saveTimer2);
       setLayerValue(v);
       loadLayer(v);
+    },
+    adoptFile: (ref2) => {
+      clearTimeout(saveTimer2);
+      const path = `${ref2.subfolder ? ref2.subfolder + "/" : ""}${ref2.filename}`;
+      loadLayer(`${path} [${ref2.type || "temp"}]`, () => {
+        void saveLayer();
+      });
     },
     setUpstream: (c) => {
       upstream = c;
@@ -21335,6 +21411,59 @@ const blendFrame = (mode, bg, fg, opacity, out) => {
   }
 };
 const isBlended = (mode) => mode in CHANNEL || mode in HSL;
+function uiFileUrl(f) {
+  const q = new URLSearchParams({
+    filename: f.filename,
+    type: f.type || "temp",
+    subfolder: f.subfolder || ""
+  });
+  return api.apiURL ? api.apiURL(`/view?${q}`) : `/view?${q}`;
+}
+function uiFile(output, key) {
+  var _a;
+  const f = (_a = output == null ? void 0 : output[key]) == null ? void 0 : _a[0];
+  return f && typeof f.filename === "string" ? f : null;
+}
+function loadUiImage(f) {
+  return new Promise((resolve, reject) => {
+    const im = new Image();
+    im.crossOrigin = "anonymous";
+    im.onload = () => resolve(im);
+    im.onerror = () => reject(new Error(`could not load ${f.filename}`));
+    im.src = uiFileUrl(f);
+  });
+}
+async function uiImagePixels(f) {
+  let src;
+  try {
+    const blob = await (await fetch(uiFileUrl(f), { credentials: "include" })).blob();
+    src = await createImageBitmap(blob, { colorSpaceConversion: "none", premultiplyAlpha: "none" });
+  } catch {
+    src = await loadUiImage(f);
+  }
+  const w = src.width, h = src.height;
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext("2d", { willReadFrequently: true });
+  ctx.drawImage(src, 0, 0);
+  return ctx.getImageData(0, 0, w, h);
+}
+function sliceStrip(im, n) {
+  const tw = Math.round(im.naturalWidth / Math.max(1, n));
+  const th = im.naturalHeight;
+  return Array.from({ length: Math.max(1, n) }, (_, i) => {
+    const c = document.createElement("canvas");
+    c.width = tw;
+    c.height = th;
+    c.getContext("2d").drawImage(im, i * tw, 0, tw, th, 0, 0, tw, th);
+    return c;
+  });
+}
+function lastOutput(node) {
+  const outs = app.nodeOutputs;
+  return (outs == null ? void 0 : outs[String(node.id)]) ?? (outs == null ? void 0 : outs[node.id]) ?? null;
+}
 const NODE_NAME$6 = "NKDMerge";
 const EXT_NAME$4 = "NKD.BasicTools.Merge";
 console.log("[NKD Merge] rev 1.0.0");
@@ -21344,22 +21473,23 @@ const live = /* @__PURE__ */ new Map();
 const notify = (id) => {
   for (const [node, fn] of live) if (String(node.id) === id) fn();
 };
-function mergeSource(d) {
-  const load = (b64) => {
-    const im = new Image();
-    im.onload = () => notify(String(d.node));
-    im.src = `data:image/webp;base64,${b64}`;
-    return im;
-  };
-  sources.set(String(d.node), {
-    bg: d.bg.map(load),
-    fg: d.fg.map(load),
-    bgW: d.bg_size[0],
-    bgH: d.bg_size[1],
-    fgW: d.fg_size[0],
-    fgH: d.fg_size[1]
-  });
-  notify(String(d.node));
+async function mergeFromOutput(nodeId, output) {
+  const bgF = uiFile(output, "nkd_mg_bg"), fgF = uiFile(output, "nkd_mg_fg");
+  const size = output == null ? void 0 : output.nkd_mg_size;
+  if (!bgF || !fgF || !Array.isArray(size) || size.length < 5) return;
+  try {
+    const [bgIm, fgIm] = await Promise.all([loadUiImage(bgF), loadUiImage(fgF)]);
+    sources.set(nodeId, {
+      bg: sliceStrip(bgIm, size[4]),
+      fg: sliceStrip(fgIm, size[4]),
+      bgW: size[0],
+      bgH: size[1],
+      fgW: size[2],
+      fgH: size[3]
+    });
+    notify(nodeId);
+  } catch {
+  }
 }
 const BAR_H = 30;
 const TOGGLE_H = 24;
@@ -21425,16 +21555,9 @@ function baseScale(fit, s) {
   if (fit === "pixels") return 1;
   return Math.min(s.bgW / s.fgW, s.bgH / s.fgH);
 }
-async function fetchSource(nodeId) {
-  if (sources.has(nodeId)) return;
-  try {
-    const res = await api.fetchApi(
-      `/nkd/merge/source?node_id=${encodeURIComponent(nodeId)}`,
-      { cache: "no-store" }
-    );
-    if (res.ok) mergeSource(await res.json());
-  } catch {
-  }
+function restoreSource(node) {
+  const id = String(node.id);
+  if (!sources.has(id)) void mergeFromOutput(id, lastOutput(node));
 }
 function registerMerge() {
   app.registerExtension({
@@ -21448,6 +21571,11 @@ function registerMerge() {
         const r = origCreated == null ? void 0 : origCreated.apply(this, arguments);
         setupMergeWidget(this);
         return r;
+      };
+      const origExecuted = nodeType.prototype.onExecuted;
+      nodeType.prototype.onExecuted = function(output) {
+        origExecuted == null ? void 0 : origExecuted.apply(this, arguments);
+        void mergeFromOutput(String(this.id), output);
       };
     }
   });
@@ -21625,7 +21753,7 @@ function setupMergeWidget(node) {
     ctx.fillStyle = checker(ctx);
     ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
     const bgIm = s.bg[frame % s.bg.length];
-    if (bgIm == null ? void 0 : bgIm.complete) ctx.drawImage(bgIm, x0, y0, x1 - x0, y1 - y0);
+    if (bgIm) ctx.drawImage(bgIm, x0, y0, x1 - x0, y1 - y0);
     const p2 = placed();
     const fgIm = s.fg[frame % s.fg.length];
     const [ccx, ccy] = toCanvas2(p2.cx, p2.cy);
@@ -21633,11 +21761,11 @@ function setupMergeWidget(node) {
     ctx.globalAlpha = ((_a = findW(node, "opacity")) == null ? void 0 : _a.value) ?? 1;
     ctx.translate(ccx, ccy);
     ctx.rotate(p2.a);
-    if (fgIm == null ? void 0 : fgIm.complete) ctx.drawImage(fgIm, -p2.w * k / 2, -p2.h * k / 2, p2.w * k, p2.h * k);
+    if (fgIm) ctx.drawImage(fgIm, -p2.w * k / 2, -p2.h * k / 2, p2.w * k, p2.h * k);
     ctx.restore();
     const mode = ((_b = findW(node, "blend_mode")) == null ? void 0 : _b.value) ?? "normal";
-    if (isBlended(mode) && (bgIm == null ? void 0 : bgIm.complete) && (fgIm == null ? void 0 : fgIm.complete)) {
-      const ow = bgIm.naturalWidth, oh = bgIm.naturalHeight, f = ow / s.bgW;
+    if (isBlended(mode) && bgIm && fgIm) {
+      const ow = bgIm.width, oh = bgIm.height, f = ow / s.bgW;
       const mk = (c) => {
         c.width = ow;
         c.height = oh;
@@ -21971,7 +22099,7 @@ function setupMergeWidget(node) {
     syncFields();
     if (src()) fitMargin();
     applyPreview();
-    void fetchSource(String(node.id));
+    restoreSource(node);
   };
   const offTheme = onThemeChange(() => scheduleDraw());
   const origRemoved = node.onRemoved;
@@ -21985,7 +22113,7 @@ function setupMergeWidget(node) {
   requestAnimationFrame(() => {
     applyPreview();
     draw();
-    void fetchSource(String(node.id));
+    restoreSource(node);
   });
 }
 function impactColor(score, alpha = 1) {
@@ -22096,6 +22224,11 @@ function rowsFrom(analysis) {
     };
   });
 }
+const loraPresets = presetStore(
+  "nkd_lora_control_presets.json",
+  "/nkd/lora/presets",
+  (p2) => p2 && typeof p2.name === "string" && PRESET_NAME_RE.test(p2.name.trim()) && typeof p2.rules === "string" && p2.rules.length <= 16384 ? { name: p2.name.trim(), rules: p2.rules } : null
+);
 const openPanels = /* @__PURE__ */ new Set();
 const refreshAllPresets = () => Promise.all([...openPanels].map((f) => f()));
 const NODE_NAME$5 = "NKDLoraControl";
@@ -22243,22 +22376,13 @@ function setup$3(node) {
     if (raw === null) return;
     const name = raw.trim();
     if (!name) return;
-    if (!/^[\w \-().]{1,64}$/.test(name)) {
+    if (!PRESET_NAME_RE.test(name)) {
       window.alert("Invalid name. Use letters, numbers, spaces, or - _ ( ) .");
       return;
     }
     if (presets.some((p2) => p2.name.toLowerCase() === name.toLowerCase()) && !window.confirm(`Overwrite existing preset "${name}"?`)) return;
     try {
-      const res = await api.fetchApi("/nkd/lora/presets", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, rules: serialise(rows, threshold) })
-      });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        window.alert(`Save failed: ${err.error ?? res.statusText}`);
-        return;
-      }
+      await loraPresets.save({ name, rules: serialise(rows, threshold) });
       picked = name;
       await refreshAllPresets();
       commit();
@@ -22270,15 +22394,7 @@ function setup$3(node) {
     e.stopPropagation();
     if (!picked || !window.confirm(`Delete preset "${picked}"?`)) return;
     try {
-      const res = await api.fetchApi(
-        `/nkd/lora/presets/${encodeURIComponent(picked)}`,
-        { method: "DELETE" }
-      );
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        window.alert(`Delete failed: ${err.error ?? res.statusText}`);
-        return;
-      }
+      await loraPresets.remove(picked);
       picked = "";
       await refreshAllPresets();
       commit();
@@ -22308,6 +22424,10 @@ Yes: the file is ready to use at 1.0.
 No: only the block shape is saved, and you set the strength on the loader.`
     );
     const strength = bake ? current : 1;
+    if (noRoute) {
+      requestSaveOnRun(name, strength);
+      return;
+    }
     const post = (overwrite) => api.fetchApi("/nkd/lora/save", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -22324,6 +22444,11 @@ No: only the block shape is saved, and you set the strength on the loader.`
     bakeBtn.disabled = true;
     try {
       let res = await post(false);
+      if (routeMissing(res)) {
+        noRoute = true;
+        requestSaveOnRun(name, strength);
+        return;
+      }
       if (res.status === 409) {
         const d = await res.json();
         if (!window.confirm(`"${d.path}" already exists. Overwrite?`)) return;
@@ -22346,9 +22471,7 @@ No: only the block shape is saved, and you set the strength on the loader.`
   presetRow.append(dial, saveBtn, delBtn, bakeBtn);
   async function loadPresets() {
     try {
-      const res = await api.fetchApi("/nkd/lora/presets");
-      const data = await res.json();
-      presets = Array.isArray(data == null ? void 0 : data.user) ? data.user : [];
+      presets = await loraPresets.list();
     } catch {
       presets = [];
     }
@@ -22500,8 +22623,9 @@ No: only the block shape is saved, and you set the strength on the loader.`
     });
   }
   let mounted = null;
+  let pendingSave = "";
   function commit() {
-    if (blocksW && rows.length) blocksW.value = serialise(rows, threshold);
+    if (blocksW && rows.length) blocksW.value = serialise(rows, threshold) + pendingSave;
     const on = rows.filter((r) => r.on).length;
     info.textContent = rows.length ? `${on}/${rows.length} on` + (selection.size ? `, ${selection.size} selected` : "") : "";
     noteEl.textContent = note;
@@ -22646,6 +22770,20 @@ No: only the block shape is saved, and you set the strength on the loader.`
   });
   canvas.addEventListener("contextmenu", (e) => e.preventDefault());
   let loaded = "";
+  let noRoute = false;
+  const toast2 = (severity, detail, life = 8e3) => {
+    var _a, _b, _c;
+    return (_c = (_b = (_a = app.extensionManager) == null ? void 0 : _a.toast) == null ? void 0 : _b.add) == null ? void 0 : _c.call(_b, { severity, summary: "😺NKD LoRA Control", detail, life });
+  };
+  function requestSaveOnRun(name, strength) {
+    if (!blocksW) return;
+    pendingSave = `
+# nkd-save: ${name} | ${strength}`;
+    blocksW.value = serialise(rows, threshold) + pendingSave;
+    note = `will save "${name}" on the next run`;
+    info.textContent = note;
+    toast2("info", `"${name}" will be saved when the workflow next runs. Queue it to save.`);
+  }
   async function refresh(force = false) {
     var _a;
     const name = String((loraW == null ? void 0 : loraW.value) ?? "");
@@ -22664,6 +22802,16 @@ No: only the block shape is saved, and you set the strength on the loader.`
     commit();
     try {
       const res = await api.fetchApi(`/nkd/lora/blocks?name=${encodeURIComponent(name)}`);
+      if (routeMissing(res)) {
+        noRoute = true;
+        loaded = "";
+        rows = [];
+        status = "queue the workflow once to list its blocks";
+        selection.clear();
+        commit();
+        mounted == null ? void 0 : mounted.resizeToContent();
+        return;
+      }
       const data = await res.json();
       if (String((loraW == null ? void 0 : loraW.value) ?? "") !== name) return;
       if (!res.ok || data.error || !((_a = data.order) == null ? void 0 : _a.length)) {
@@ -22733,11 +22881,32 @@ No: only the block shape is saved, and you set the strength on the loader.`
     }
   }
   const onExecuted = (e) => {
-    var _a, _b;
+    var _a, _b, _c, _d;
     const detail = e.detail;
     const id = String((detail == null ? void 0 : detail.node) ?? ""), self2 = String(node.id);
     if (id !== self2 && !id.endsWith(`:${self2}`)) return;
-    note = String(((_b = (_a = detail == null ? void 0 : detail.output) == null ? void 0 : _a.nkd_note) == null ? void 0 : _b[0]) ?? "");
+    const out = detail == null ? void 0 : detail.output;
+    note = String(((_a = out == null ? void 0 : out.nkd_note) == null ? void 0 : _a[0]) ?? "");
+    const analysis = (_b = out == null ? void 0 : out.nkd_blocks) == null ? void 0 : _b[0];
+    if (noRoute && ((_c = analysis == null ? void 0 : analysis.order) == null ? void 0 : _c.length) && !rows.length) {
+      const rules = String((blocksW == null ? void 0 : blocksW.value) ?? "");
+      rows = rowsFrom(analysis);
+      applyRules(rules, rows);
+      threshold = readThreshold(rules);
+      rebuildDial();
+      status = "";
+      loaded = String((loraW == null ? void 0 : loraW.value) ?? "");
+      mounted == null ? void 0 : mounted.resizeToContent();
+    }
+    const saved = (_d = out == null ? void 0 : out.nkd_saved) == null ? void 0 : _d[0];
+    if (saved == null ? void 0 : saved.filename) {
+      toast2("success", `Saved ${saved.subfolder}/${saved.filename} in the output folder. Move it into your LoRAs folder by hand to load it.`, 12e3);
+      note = `saved output/${saved.subfolder}/${saved.filename}`;
+      pendingSave = "";
+    } else if (pendingSave && note.includes("save failed")) {
+      pendingSave = "";
+      toast2("error", note);
+    }
     commit();
   };
   api.addEventListener("executed", onExecuted);
@@ -22869,6 +23038,14 @@ function modelRefs(values, known = [], dirs = {}) {
   }
   return refs;
 }
+function modelDirectories(names, listings) {
+  const out = {};
+  for (const [folder, files] of Object.entries(listings)) {
+    const have = new Set(files);
+    for (const name of names) if (!(name in out) && have.has(name)) out[name] = folder;
+  }
+  return out;
+}
 const NODE_NAME$4 = "NKDLoader";
 const SETTING = "NKD.Loader.Presets";
 const MAX_OUTPUTS = 10;
@@ -22887,11 +23064,20 @@ function refreshNames() {
 }
 const isLink = (v) => Array.isArray(v) && v.length === 2 && typeof v[0] === "string" && typeof v[1] === "number";
 async function modelDirs(names) {
-  const q = [...new Set(names)].map((n) => `name=${encodeURIComponent(n)}`).join("&");
-  if (!q) return {};
+  const wanted = [...new Set(names)];
+  if (!wanted.length) return {};
   try {
-    const res = await api.fetchApi(`/nkd_loader/model_dirs?${q}`);
-    return res.ok ? await res.json() : {};
+    const res = await api.fetchApi("/models");
+    const folders = res.ok ? (await res.json()).filter((f) => f !== "custom_nodes") : [];
+    const lists = await Promise.all(folders.map(async (f) => {
+      try {
+        const r = await api.fetchApi(`/models/${encodeURIComponent(f)}`);
+        return [f, r.ok ? await r.json() : []];
+      } catch {
+        return [f, []];
+      }
+    }));
+    return modelDirectories(wanted, Object.fromEntries(lists));
   } catch {
     return {};
   }
@@ -24277,10 +24463,17 @@ function setup$1(node) {
   h.row1.insertBefore(reseed, h.row1.querySelector("button[title='Clear the layer']"));
   const origExecuted = node.onExecuted;
   node.onExecuted = function(out) {
-    var _a;
+    var _a, _b;
     origExecuted == null ? void 0 : origExecuted.apply(this, arguments);
-    if (out == null ? void 0 : out.nkd_layer) h.adopt(String(out.nkd_layer[0] ?? ""));
-    const ref2 = (_a = out == null ? void 0 : out.nkd_upstream) == null ? void 0 : _a[0];
+    if (Array.isArray(out == null ? void 0 : out.nkd_fp)) {
+      node.properties ?? (node.properties = {});
+      node.properties.nkd_image_fp = String(out.nkd_fp[0] ?? "");
+      node.properties.nkd_upstream_fp = String(out.nkd_fp[1] ?? "");
+    }
+    const bake = (_a = out == null ? void 0 : out.nkd_bake) == null ? void 0 : _a[0];
+    if (bake) h.adoptFile(bake);
+    else if (out == null ? void 0 : out.nkd_clear) h.adopt("");
+    const ref2 = (_b = out == null ? void 0 : out.nkd_upstream) == null ? void 0 : _b[0];
     if (!ref2) {
       h.setUpstream(null);
       return;
@@ -25848,33 +26041,57 @@ function b64Bytes(b64) {
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
   return bytes;
 }
-function framePayload(d) {
+async function frameFromOutput(output) {
+  const srcF = uiFile(output, "nkd_cw_source");
+  if (!srcF) return null;
   try {
-    const canvas = rgbBytesToCanvas(b64Bytes(d.data), d.width, d.height);
-    const s16 = d.scatter16 && d.s16_width && d.s16_height ? { data: new Uint16Array(b64Bytes(d.scatter16).buffer), width: d.s16_width, height: d.s16_height } : void 0;
-    return { canvas, w: d.width, h: d.height, s16 };
+    const px = await uiImagePixels(srcF);
+    const canvas = document.createElement("canvas");
+    canvas.width = px.width;
+    canvas.height = px.height;
+    canvas.getContext("2d").putImageData(px, 0, 0);
+    let s16;
+    const s16F = uiFile(output, "nkd_cw_s16");
+    if (s16F) {
+      try {
+        const p2 = await uiImagePixels(s16F);
+        const w = p2.width >> 1, h = p2.height;
+        const data = new Uint16Array(w * h * 3);
+        for (let y = 0; y < h; y++) {
+          for (let x = 0; x < w; x++) {
+            const hi = (y * p2.width + x) * 4, lo = hi + w * 4, o = (y * w + x) * 3;
+            for (let c = 0; c < 3; c++) data[o + c] = p2.data[hi + c] << 8 | p2.data[lo + c];
+          }
+        }
+        s16 = { data, width: w, height: h };
+      } catch {
+      }
+    }
+    return { canvas, w: px.width, h: px.height, s16 };
   } catch (err) {
     dbg("frame decode FAILED", err);
     return null;
   }
 }
-async function fetchPushedFrame(nodeId) {
-  try {
-    const res = await api.fetchApi(
-      `/nkd/colorwarp/source?node_id=${encodeURIComponent(nodeId)}`,
-      { cache: "no-store" }
-    );
-    if (!res.ok) {
-      dbg("no stored frame for node", nodeId, "(", res.status, ")");
-      return null;
-    }
-    const frame = framePayload(await res.json());
-    dbg("stored frame for node", nodeId, frame ? `${frame.w}x${frame.h}` : "undecodable");
-    return frame;
-  } catch (err) {
-    dbg("stored-frame fetch failed", err);
-    return null;
-  }
+function offerLut(node, output) {
+  var _a, _b, _c;
+  const f = uiFile(output, "nkd_lut");
+  if (!f) return;
+  node.__nkdLut = f;
+  if ((_a = node.widgets) == null ? void 0 : _a.some((w) => w.name === "⬇ Download LUT")) return;
+  const btn = node.addWidget("button", "⬇ Download LUT", null, () => {
+    const lut = node.__nkdLut;
+    if (!lut) return;
+    const a = document.createElement("a");
+    a.href = uiFileUrl(lut);
+    a.download = lut.filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  });
+  btn.serialize = false;
+  (_b = node.setSize) == null ? void 0 : _b.call(node, [node.size[0], node.computeSize()[1]]);
+  (_c = node.setDirtyCanvas) == null ? void 0 : _c.call(node, true, true);
 }
 app.registerExtension({
   name: "NKD.ColorWarp",
@@ -25930,7 +26147,7 @@ app.registerExtension({
             return;
           }
           if (cached) return;
-          const stored = await fetchPushedFrame(String(node.id));
+          const stored = await frameFromOutput(lastOutput(node));
           if (stored) {
             colorWarpFrames.set(String(node.id), stored);
             if (live2()) handle.setImage(stored.canvas, stored.w, stored.h, stored.s16);
@@ -25941,28 +26158,8 @@ app.registerExtension({
         })();
       });
       btn.serialize = false;
-      const onSource = (e) => {
-        const d = e == null ? void 0 : e.detail;
-        dbg(
-          "colorwarp-source push for node",
-          d == null ? void 0 : d.node,
-          "(this node:",
-          node.id,
-          ")",
-          d ? `${d.width}x${d.height}` : "no detail"
-        );
-        if (!d || String(d.node) !== String(node.id)) return;
-        const frame = framePayload(d);
-        if (!frame) return;
-        colorWarpFrames.set(String(node.id), frame);
-        const live2 = (activeColorWarp == null ? void 0 : activeColorWarp.nodeId) === String(node.id);
-        dbg("push decoded", frame.w + "x" + frame.h, live2 ? "→ setImage" : "(editor not open)");
-        if (live2) activeColorWarp.handle.setImage(frame.canvas, frame.w, frame.h, frame.s16);
-      };
-      api.addEventListener("nkd-colorwarp-source", onSource);
       const origRemoved = this.onRemoved;
       this.onRemoved = function() {
-        api.removeEventListener("nkd-colorwarp-source", onSource);
         if ((activeColorWarp == null ? void 0 : activeColorWarp.nodeId) === String(node.id)) {
           activeColorWarp.handle.close();
           activeColorWarp = null;
@@ -25970,6 +26167,19 @@ app.registerExtension({
         origRemoved == null ? void 0 : origRemoved.apply(this, arguments);
       };
       return result;
+    };
+    const origExecuted = nodeType.prototype.onExecuted;
+    nodeType.prototype.onExecuted = function(output) {
+      origExecuted == null ? void 0 : origExecuted.apply(this, arguments);
+      offerLut(this, output);
+      const id = String(this.id);
+      void frameFromOutput(output).then((frame) => {
+        if (!frame) return;
+        colorWarpFrames.set(id, frame);
+        const live2 = (activeColorWarp == null ? void 0 : activeColorWarp.nodeId) === id;
+        dbg("ui frame decoded", frame.w + "x" + frame.h, live2 ? "→ setImage" : "(editor not open)");
+        if (live2) activeColorWarp.handle.setImage(frame.canvas, frame.w, frame.h, frame.s16);
+      });
     };
   }
 });
@@ -25985,14 +26195,6 @@ api.addEventListener("nkd-paint-source", (e) => {
       d.full_width,
       d.full_height
     );
-  } catch {
-  }
-});
-api.addEventListener("nkd-merge-source", (e) => {
-  const d = e == null ? void 0 : e.detail;
-  if (!(d == null ? void 0 : d.bg) || !(d == null ? void 0 : d.fg)) return;
-  try {
-    mergeSource(d);
   } catch {
   }
 });
@@ -26217,6 +26419,8 @@ app.registerExtension({
       container.style.cssText = "width:100%;box-sizing:border-box;overflow:hidden;";
       const rig = mountFaceRig(container, {
         nodeId: () => String(node.id),
+        apiBase: api.api_base ?? "",
+        clientId: () => api.clientId ?? "",
         json: (dataW == null ? void 0 : dataW.value) || "",
         faceIndex: () => Number(widgetValues(node, ["face_index"]).face_index ?? 0),
         cropFactor: () => Number(widgetValues(node, ["crop_factor"]).crop_factor ?? 1.5),
@@ -26329,193 +26533,193 @@ console.log("[NKD Basic Tools] spline editors + color warp loaded (window.NKD_DE
   try {
     if (typeof document != "undefined") {
       var elementStyle = document.createElement("style");
-      elementStyle.appendChild(document.createTextNode(`/* Same look as Sigmas Curve: theme colours, borderless controls with a soft fill. Colour stays\r
+      elementStyle.appendChild(document.createTextNode(`/* Same look as Sigmas Curve: theme colours, borderless controls with a soft fill. Colour stays
    only where it names something: the kind of chip, the syntax highlight. */
-.nkd-pvar[data-v-9c740a42] {\r
-  position: relative;\r
-  display: flex;\r
-  flex-direction: column;\r
-  gap: 6px;\r
-  box-sizing: border-box;\r
-  padding: 2px;\r
+.nkd-pvar[data-v-7388b3d2] {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-sizing: border-box;
+  padding: 2px;
   color: var(--foreground);
 }
-.nkd-pvar-editor[data-v-9c740a42] {\r
-  height: 150px;\r
-  min-height: 90px;\r
-  overflow-y: auto;\r
-  background: var(--input);\r
-  border-radius: 8px;\r
-  padding: 6px 8px;\r
-  color: var(--foreground);\r
-  font-size: 12px;\r
-  line-height: 1.55;\r
-  white-space: pre-wrap;\r
-  word-break: break-word;\r
+.nkd-pvar-editor[data-v-7388b3d2] {
+  height: 150px;
+  min-height: 90px;
+  overflow-y: auto;
+  background: var(--input);
+  border-radius: 8px;
+  padding: 6px 8px;
+  color: var(--foreground);
+  font-size: 12px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
   outline: none;
 }
-.nkd-pvar.fill[data-v-9c740a42] {\r
-  flex: 1 1 auto;\r
+.nkd-pvar.fill[data-v-7388b3d2] {
+  flex: 1 1 auto;
   min-height: 0;
 }
-.nkd-pvar.fill .nkd-pvar-editor[data-v-9c740a42] {\r
-  flex: 1 1 0;\r
+.nkd-pvar.fill .nkd-pvar-editor[data-v-7388b3d2] {
+  flex: 1 1 0;
   height: auto;
 }
-.nkd-pvar-editor[data-v-9c740a42]:focus { box-shadow: inset 0 0 0 1px var(--ring);
+.nkd-pvar-editor[data-v-7388b3d2]:focus { box-shadow: inset 0 0 0 1px var(--ring);
 }
-.nkd-pvar-editor[data-v-9c740a42]:empty::before {\r
-  content: attr(data-placeholder);\r
-  color: var(--muted-foreground);\r
+.nkd-pvar-editor[data-v-7388b3d2]:empty::before {
+  content: attr(data-placeholder);
+  color: var(--muted-foreground);
   pointer-events: none;
 }
-.nkd-pvar-bar[data-v-9c740a42] {\r
-  display: flex;\r
-  flex-wrap: wrap;\r
-  align-items: center;\r
-  gap: 4px;\r
+.nkd-pvar-bar[data-v-7388b3d2] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
   flex: 0 0 auto;
 }
-.nkd-pvar-add[data-v-9c740a42],\r
-.nkd-pvar-syntax[data-v-9c740a42] {\r
-  border: 0;\r
-  border-radius: 6px;\r
-  padding: 3px 8px;\r
-  background: color-mix(in srgb, var(--foreground) 7%, transparent);\r
-  color: var(--foreground);\r
-  font-size: 11px;\r
-  cursor: pointer;\r
+.nkd-pvar-add[data-v-7388b3d2],
+.nkd-pvar-syntax[data-v-7388b3d2] {
+  border: 0;
+  border-radius: 6px;
+  padding: 3px 8px;
+  background: color-mix(in srgb, var(--foreground) 7%, transparent);
+  color: var(--foreground);
+  font-size: 11px;
+  cursor: pointer;
   outline: none;
 }
-.nkd-pvar-add[data-v-9c740a42]:hover,\r
-.nkd-pvar-syntax[data-v-9c740a42]:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent);
+.nkd-pvar-add[data-v-7388b3d2]:hover,
+.nkd-pvar-syntax[data-v-7388b3d2]:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent);
 }
-.nkd-pvar-add[data-v-9c740a42]:not(.connected):not(.nkd-pvar-lib-toggle) { color: var(--muted-foreground);
+.nkd-pvar-add[data-v-7388b3d2]:not(.connected):not(.nkd-pvar-lib-toggle) { color: var(--muted-foreground);
 }
-.nkd-pvar-syntax[data-v-9c740a42] { margin-left: auto; max-width: 150px;
+.nkd-pvar-syntax[data-v-7388b3d2] { margin-left: auto; max-width: 150px;
 }
-.nkd-pvar-syntax option[data-v-9c740a42] { background: var(--background); color: var(--foreground);
+.nkd-pvar-syntax option[data-v-7388b3d2] { background: var(--background); color: var(--foreground);
 }
-.nkd-pvar-lib-toggle.active[data-v-9c740a42] { background: color-mix(in srgb, var(--foreground) 16%, transparent);
-}\r
-/* The library is a list of cards from the shared editor kit (.nkd-ui-*, nkd_modal.ts): one\r
+.nkd-pvar-lib-toggle.active[data-v-7388b3d2] { background: color-mix(in srgb, var(--foreground) 16%, transparent);
+}
+/* The library is a list of cards from the shared editor kit (.nkd-ui-*, nkd_modal.ts): one
    per saved variable, its name and actions in the head, its value underneath. */
-.nkd-pvar-lib[data-v-9c740a42] {\r
-  display: flex;\r
-  flex-direction: column;\r
-  gap: 8px;\r
-  flex: 1 1 auto;\r
-  min-width: 0;\r
-  overflow-y: auto;\r
-  padding: 8px;\r
-  box-sizing: border-box;\r
+.nkd-pvar-lib[data-v-7388b3d2] {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-y: auto;
+  padding: 8px;
+  box-sizing: border-box;
   background: var(--card);
 }
-.nkd-pvar-lib-row[data-v-9c740a42] {\r
-  display: flex;\r
-  flex-direction: column;\r
-  gap: 8px;\r
-  flex: 0 0 auto;\r
-  padding: 10px 12px 12px;\r
-  background: color-mix(in srgb, var(--foreground) 4%, var(--card));\r
+.nkd-pvar-lib-row[data-v-7388b3d2] {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 0 0 auto;
+  padding: 10px 12px 12px;
+  background: color-mix(in srgb, var(--foreground) 4%, var(--card));
   border-radius: 12px;
 }
-.nkd-pvar-lib-head[data-v-9c740a42] {\r
-  display: flex;\r
-  align-items: center;\r
+.nkd-pvar-lib-head[data-v-7388b3d2] {
+  display: flex;
+  align-items: center;
   gap: 4px;
 }
-.nkd-pvar-lib-at[data-v-9c740a42] {\r
-  color: color-mix(in srgb, #b48cff 60%, var(--foreground));\r
-  font-size: 13px;\r
+.nkd-pvar-lib-at[data-v-7388b3d2] {
+  color: color-mix(in srgb, #b48cff 60%, var(--foreground));
+  font-size: 13px;
   font-weight: 600;
 }
-.nkd-pvar-lib-name[data-v-9c740a42],\r
-.nkd-pvar-lib-value[data-v-9c740a42] {\r
-  background: var(--input);\r
-  border: 1px solid transparent;\r
-  border-radius: 6px;\r
-  color: var(--foreground);\r
-  font-family: inherit;\r
+.nkd-pvar-lib-name[data-v-7388b3d2],
+.nkd-pvar-lib-value[data-v-7388b3d2] {
+  background: var(--input);
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: var(--foreground);
+  font-family: inherit;
   outline: none;
 }
-.nkd-pvar-lib-name[data-v-9c740a42] {\r
-  flex: 1 1 auto;\r
-  min-width: 0;\r
-  height: 24px;\r
-  padding: 0 8px;\r
-  font-size: 13px;\r
-  font-weight: 600;\r
+.nkd-pvar-lib-name[data-v-7388b3d2] {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 24px;
+  padding: 0 8px;
+  font-size: 13px;
+  font-weight: 600;
   background: transparent;
 }
-.nkd-pvar-lib-name[data-v-9c740a42]:hover { background: var(--input);
+.nkd-pvar-lib-name[data-v-7388b3d2]:hover { background: var(--input);
 }
-.nkd-pvar-lib-value[data-v-9c740a42] {\r
-  resize: vertical;\r
-  min-height: 40px;\r
-  padding: 6px 8px;\r
-  font-size: 12px;\r
+.nkd-pvar-lib-value[data-v-7388b3d2] {
+  resize: vertical;
+  min-height: 40px;
+  padding: 6px 8px;
+  font-size: 12px;
   line-height: 1.45;
 }
-.nkd-pvar-lib-name[data-v-9c740a42]:focus,\r
-.nkd-pvar-lib-value[data-v-9c740a42]:focus {\r
-  border-color: var(--ring);\r
+.nkd-pvar-lib-name[data-v-7388b3d2]:focus,
+.nkd-pvar-lib-value[data-v-7388b3d2]:focus {
+  border-color: var(--ring);
   background: var(--input);
 }
-.nkd-pvar-lib-name.nkd-pvar-lib-bad[data-v-9c740a42] { border-color: var(--destructive);
+.nkd-pvar-lib-name.nkd-pvar-lib-bad[data-v-7388b3d2] { border-color: var(--destructive);
 }
-.nkd-pvar-lib-empty[data-v-9c740a42] {\r
-  color: var(--muted-foreground);\r
-  font-size: 12px;\r
+.nkd-pvar-lib-empty[data-v-7388b3d2] {
+  color: var(--muted-foreground);
+  font-size: 12px;
   padding: 8px 4px;
 }
-.nkd-pvar-ac[data-v-9c740a42] {\r
-  position: absolute;\r
-  z-index: 100;\r
-  background: var(--popover, var(--background));\r
-  border-radius: 8px;\r
-  padding: 3px;\r
-  min-width: 120px;\r
-  max-height: 160px;\r
-  overflow-y: auto;\r
+.nkd-pvar-ac[data-v-7388b3d2] {
+  position: absolute;
+  z-index: 100;
+  background: var(--popover, var(--background));
+  border-radius: 8px;
+  padding: 3px;
+  min-width: 120px;
+  max-height: 160px;
+  overflow-y: auto;
   box-shadow: var(--shadow-lg);
 }
-.nkd-pvar-ac-item[data-v-9c740a42] {\r
-  display: flex;\r
-  align-items: center;\r
-  gap: 6px;\r
-  padding: 4px 8px;\r
-  border-radius: 5px;\r
-  font-size: 11px;\r
-  color: var(--foreground);\r
-  cursor: pointer;\r
+.nkd-pvar-ac-item[data-v-7388b3d2] {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 5px;
+  font-size: 11px;
+  color: var(--foreground);
+  cursor: pointer;
   white-space: nowrap;
 }
-.nkd-pvar-ac-item[data-v-9c740a42]:hover,\r
-.nkd-pvar-ac-item.active[data-v-9c740a42] { background: color-mix(in srgb, var(--foreground) 12%, transparent);
+.nkd-pvar-ac-item[data-v-7388b3d2]:hover,
+.nkd-pvar-ac-item.active[data-v-7388b3d2] { background: color-mix(in srgb, var(--foreground) 12%, transparent);
 }
-.nkd-pvar-ac-kind[data-v-9c740a42] {\r
-  width: 7px;\r
-  height: 7px;\r
-  border-radius: 2px;\r
-  flex: 0 0 auto;\r
+.nkd-pvar-ac-kind[data-v-7388b3d2] {
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  flex: 0 0 auto;
   background: #8fbcd8;
 }
-.nkd-pvar-k-video[data-v-9c740a42] { background: #b7a3d4;
+.nkd-pvar-k-video[data-v-7388b3d2] { background: #b7a3d4;
 }
-.nkd-pvar-k-audio[data-v-9c740a42] { background: #9cc6a6;
+.nkd-pvar-k-audio[data-v-7388b3d2] { background: #9cc6a6;
 }
-.nkd-pvar-k-subject[data-v-9c740a42] { background: #d4ad85;
+.nkd-pvar-k-subject[data-v-7388b3d2] { background: #d4ad85;
 }
-.nkd-pvar-k-object[data-v-9c740a42] { background: #d2c38e;
+.nkd-pvar-k-object[data-v-7388b3d2] { background: #d2c38e;
 }
-.nkd-pvar-k-dialogue[data-v-9c740a42],\r
-.nkd-pvar-k-tag[data-v-9c740a42] { background: #cf9db6;
+.nkd-pvar-k-dialogue[data-v-7388b3d2],
+.nkd-pvar-k-tag[data-v-7388b3d2] { background: #cf9db6;
 }
-.nkd-pvar-dot-off[data-v-9c740a42] {\r
-  background: transparent !important;\r
+.nkd-pvar-dot-off[data-v-7388b3d2] {
+  background: transparent !important;
   box-shadow: inset 0 0 0 1.5px var(--muted-foreground);
-}\r
+}
 
 ::highlight(nkd-pv-picture) { color: color-mix(in srgb, #8fbcd8 60%, var(--foreground)); background-color: rgba(143, 188, 216, 0.18);
 }
@@ -26537,39 +26741,39 @@ console.log("[NKD Basic Tools] spline editors + color warp loaded (window.NKD_DE
 }
 ::highlight(nkd-pv-bad) { color: color-mix(in srgb, var(--destructive) 70%, var(--foreground)); background-color: color-mix(in srgb, var(--destructive) 18%, transparent); text-decoration: underline wavy var(--destructive);
 }
-.nkd-pvar-chip {\r
-  --pv-hue: var(--foreground);\r
-  display: inline-flex;\r
-  align-items: baseline;\r
-  gap: 5px;\r
-  background: color-mix(in srgb, var(--pv-hue) 12%, transparent);\r
-  border: 1px solid color-mix(in srgb, var(--pv-hue) 55%, transparent);\r
-  color: color-mix(in srgb, var(--pv-hue) 45%, var(--foreground));\r
-  border-radius: 999px;\r
-  padding: 0 9px 0 7px;\r
-  margin: 0 2px;\r
-  font-size: 11px;\r
-  font-weight: 600;\r
-  letter-spacing: 0.2px;\r
-  line-height: 15px;\r
-  vertical-align: baseline;\r
-  user-select: none;\r
-  cursor: grab;\r
+.nkd-pvar-chip {
+  --pv-hue: var(--foreground);
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  background: color-mix(in srgb, var(--pv-hue) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--pv-hue) 55%, transparent);
+  color: color-mix(in srgb, var(--pv-hue) 45%, var(--foreground));
+  border-radius: 999px;
+  padding: 0 9px 0 7px;
+  margin: 0 2px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  line-height: 15px;
+  vertical-align: baseline;
+  user-select: none;
+  cursor: grab;
   white-space: nowrap;
 }
-.nkd-pvar-chip:active {\r
+.nkd-pvar-chip:active {
   cursor: grabbing;
 }
-.nkd-pvar-chip::selection,\r
-.nkd-pvar-chip *::selection {\r
+.nkd-pvar-chip::selection,
+.nkd-pvar-chip *::selection {
   background: transparent;
 }
-.nkd-pvar-dot {\r
-  align-self: center;\r
-  width: 6px;\r
-  height: 6px;\r
-  border-radius: 50%;\r
-  background: var(--pv-hue, var(--foreground));\r
+.nkd-pvar-dot {
+  align-self: center;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--pv-hue, var(--foreground));
   flex: 0 0 auto;
 }
 .nkd-pvar-chip-saved { --pv-hue: #b48cff;
@@ -26578,654 +26782,654 @@ console.log("[NKD Basic Tools] spline editors + color warp loaded (window.NKD_DE
 }
 .nkd-pvar-chip-cycle { --pv-hue: #3fbf88;
 }
-.nkd-pvar-chip-off {\r
-  --pv-hue: var(--muted-foreground);\r
-  border-style: dashed;\r
+.nkd-pvar-chip-off {
+  --pv-hue: var(--muted-foreground);
+  border-style: dashed;
   color: var(--muted-foreground);
 }
-.nkd-pvar-chip-off .nkd-pvar-dot {\r
-  background: transparent;\r
+.nkd-pvar-chip-off .nkd-pvar-dot {
+  background: transparent;
   box-shadow: inset 0 0 0 1.5px var(--muted-foreground);
 }
-.nkd-pvar-chip-rand::after {\r
-  content: "🎲";\r
-  font-size: 10px;\r
+.nkd-pvar-chip-rand::after {
+  content: "🎲";
+  font-size: 10px;
   line-height: 1;
 }
-.nkd-pvar-chip-cycle::after {\r
-  content: "🔁";\r
-  font-size: 10px;\r
+.nkd-pvar-chip-cycle::after {
+  content: "🔁";
+  font-size: 10px;
   line-height: 1;
-}\r
-/* The shared look of the node widgets, after Sigmas Curve: no frame, theme colours,\r
-   borderless controls with a soft fill, a neutral "on" state. Each widget pulls it in with\r
+}
+/* The shared look of the node widgets, after Sigmas Curve: no frame, theme colours,
+   borderless controls with a soft fill, a neutral "on" state. Each widget pulls it in with
    \\3c style scoped src="./nkdWidget.css">, so it never reaches another pack's .nkd-* classes. */
-.nkd-root[data-v-e7496a44] {\r
-  display: flex;\r
-  flex-direction: column;\r
-  width: 100%;\r
-  background: var(--background);\r
-  border-radius: 8px;\r
-  overflow: hidden;\r
-  font: 11px var(--font-family, Inter, sans-serif);\r
-  color: var(--foreground);\r
+.nkd-root[data-v-fdd0aec8] {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  background: var(--background);
+  border-radius: 8px;
+  overflow: hidden;
+  font: 11px var(--font-family, Inter, sans-serif);
+  color: var(--foreground);
   user-select: none;
 }
-.nkd-root[data-v-e7496a44], .nkd-root[data-v-e7496a44] *, .nkd-root[data-v-e7496a44] *::before, .nkd-root[data-v-e7496a44] *::after { box-sizing: border-box;
+.nkd-root[data-v-fdd0aec8], .nkd-root[data-v-fdd0aec8] *, .nkd-root[data-v-fdd0aec8] *::before, .nkd-root[data-v-fdd0aec8] *::after { box-sizing: border-box;
 }
-.nkd-bar[data-v-e7496a44] { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; flex: 0 0 auto;
+.nkd-bar[data-v-fdd0aec8] { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; flex: 0 0 auto;
 }
-.nkd-row[data-v-e7496a44] { display: flex; align-items: center; gap: 6px; min-height: 24px; min-width: 0;
+.nkd-row[data-v-fdd0aec8] { display: flex; align-items: center; gap: 6px; min-height: 24px; min-width: 0;
 }
-.nkd-spacer[data-v-e7496a44] { flex: 1 1 auto;
+.nkd-spacer[data-v-fdd0aec8] { flex: 1 1 auto;
 }
-.nkd-hint[data-v-e7496a44] { color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+.nkd-hint[data-v-fdd0aec8] { color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
 }
-.nkd-hint--warn[data-v-e7496a44] { color: var(--warning);
+.nkd-hint--warn[data-v-fdd0aec8] { color: var(--warning);
 }
-.nkd-label[data-v-e7496a44] { color: var(--muted-foreground); white-space: nowrap;
+.nkd-label[data-v-fdd0aec8] { color: var(--muted-foreground); white-space: nowrap;
 }
-.nkd-info[data-v-e7496a44] { font: 10px monospace; font-variant-numeric: tabular-nums; color: var(--muted-foreground); white-space: nowrap;
+.nkd-info[data-v-fdd0aec8] { font: 10px monospace; font-variant-numeric: tabular-nums; color: var(--muted-foreground); white-space: nowrap;
 }
-.nkd-btn[data-v-e7496a44], .nkd-select[data-v-e7496a44] {\r
-  border: 0;\r
-  border-radius: 6px;\r
-  padding: 3px 8px;\r
-  background: color-mix(in srgb, var(--foreground) 7%, transparent);\r
-  color: var(--foreground);\r
-  font: inherit;\r
-  white-space: nowrap;\r
-  flex-shrink: 0;\r
-  cursor: pointer;\r
+.nkd-btn[data-v-fdd0aec8], .nkd-select[data-v-fdd0aec8] {
+  border: 0;
+  border-radius: 6px;
+  padding: 3px 8px;
+  background: color-mix(in srgb, var(--foreground) 7%, transparent);
+  color: var(--foreground);
+  font: inherit;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
   outline: none;
 }
-.nkd-btn[data-v-e7496a44]:hover:not(:disabled), .nkd-select[data-v-e7496a44]:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent);
+.nkd-btn[data-v-fdd0aec8]:hover:not(:disabled), .nkd-select[data-v-fdd0aec8]:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent);
 }
-.nkd-btn.on[data-v-e7496a44] { background: color-mix(in srgb, var(--foreground) 16%, transparent);
+.nkd-btn.on[data-v-fdd0aec8] { background: color-mix(in srgb, var(--foreground) 16%, transparent);
 }
-.nkd-btn[data-v-e7496a44]:disabled { opacity: 0.35; cursor: not-allowed;
+.nkd-btn[data-v-fdd0aec8]:disabled { opacity: 0.35; cursor: not-allowed;
 }
-.nkd-select option[data-v-e7496a44] { background: var(--background); color: var(--foreground);
+.nkd-select option[data-v-fdd0aec8] { background: var(--background); color: var(--foreground);
 }
-.nkd-ib[data-v-e7496a44] { width: 24px; height: 24px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; flex-shrink: 0;
+.nkd-ib[data-v-fdd0aec8] { width: 24px; height: 24px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; flex-shrink: 0;
 }
-.nkd-ib[data-v-e7496a44]:hover:not(:disabled) { background: color-mix(in srgb, var(--foreground) 8%, transparent);
+.nkd-ib[data-v-fdd0aec8]:hover:not(:disabled) { background: color-mix(in srgb, var(--foreground) 8%, transparent);
 }
-.nkd-ib.on[data-v-e7496a44] { background: color-mix(in srgb, var(--foreground) 14%, transparent);
+.nkd-ib.on[data-v-fdd0aec8] { background: color-mix(in srgb, var(--foreground) 14%, transparent);
 }
-.nkd-ib svg[data-v-e7496a44] { width: 14px; height: 14px; display: block;
+.nkd-ib svg[data-v-fdd0aec8] { width: 14px; height: 14px; display: block;
 }
-.nkd-seg[data-v-e7496a44] { display: flex; padding: 2px; border-radius: 7px; background: color-mix(in srgb, var(--foreground) 7%, transparent); flex-shrink: 0;
+.nkd-seg[data-v-fdd0aec8] { display: flex; padding: 2px; border-radius: 7px; background: color-mix(in srgb, var(--foreground) 7%, transparent); flex-shrink: 0;
 }
-.nkd-seg button[data-v-e7496a44] { border: 0; background: transparent; color: var(--muted-foreground); padding: 2px 9px; border-radius: 5px; font: inherit; cursor: pointer;
+.nkd-seg button[data-v-fdd0aec8] { border: 0; background: transparent; color: var(--muted-foreground); padding: 2px 9px; border-radius: 5px; font: inherit; cursor: pointer;
 }
-.nkd-seg button[data-v-e7496a44]:hover { color: var(--foreground);
+.nkd-seg button[data-v-fdd0aec8]:hover { color: var(--foreground);
 }
-.nkd-seg button.on[data-v-e7496a44] { background: color-mix(in srgb, var(--foreground) 16%, transparent); color: var(--foreground);
-}\r
-\r
+.nkd-seg button.on[data-v-fdd0aec8] { background: color-mix(in srgb, var(--foreground) 16%, transparent); color: var(--foreground);
+}
+
 /* Slider: set --nkd-fill (0–100%) for the filled part of the track. */
-.nkd-slider[data-v-e7496a44] { height: 14px; margin: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none;
+.nkd-slider[data-v-fdd0aec8] { height: 14px; margin: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none;
 }
-.nkd-slider[data-v-e7496a44]::-webkit-slider-runnable-track {\r
-  height: 5px; border-radius: 3px;\r
-  background: linear-gradient(to right, var(--foreground) 0 var(--nkd-fill, 0%),\r
+.nkd-slider[data-v-fdd0aec8]::-webkit-slider-runnable-track {
+  height: 5px; border-radius: 3px;
+  background: linear-gradient(to right, var(--foreground) 0 var(--nkd-fill, 0%),
     color-mix(in srgb, var(--foreground) 16%, transparent) var(--nkd-fill, 0%) 100%);
 }
-.nkd-slider[data-v-e7496a44]::-webkit-slider-thumb {\r
-  -webkit-appearance: none; appearance: none; margin-top: -4px; width: 13px; height: 13px;\r
+.nkd-slider[data-v-fdd0aec8]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; margin-top: -4px; width: 13px; height: 13px;
   border-radius: 50%; background: var(--foreground); border: 1px solid var(--border); box-shadow: var(--shadow-sm);
 }
-.nkd-slider[data-v-e7496a44]::-moz-range-track { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--foreground) 16%, transparent);
+.nkd-slider[data-v-fdd0aec8]::-moz-range-track { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--foreground) 16%, transparent);
 }
-.nkd-slider[data-v-e7496a44]::-moz-range-progress { height: 5px; border-radius: 3px; background: var(--foreground);
+.nkd-slider[data-v-fdd0aec8]::-moz-range-progress { height: 5px; border-radius: 3px; background: var(--foreground);
 }
-.nkd-slider[data-v-e7496a44]::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: var(--foreground); border: 1px solid var(--border);
-}\r
+.nkd-slider[data-v-fdd0aec8]::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: var(--foreground); border: 1px solid var(--border);
+}
 
-.nkd-canvas[data-v-e7496a44] { width: 100%; aspect-ratio: 380 / 64; height: auto; display: block; cursor: crosshair; flex: 0 0 auto;
+.nkd-canvas[data-v-fdd0aec8] { width: 100%; aspect-ratio: 380 / 64; height: auto; display: block; cursor: crosshair; flex: 0 0 auto;
 }
-.nkd-color-input[data-v-e7496a44] { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none;
+.nkd-color-input[data-v-fdd0aec8] { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none;
 }
-.nkd-select--preset[data-v-e7496a44] { flex: 1 1 auto; min-width: 0; max-width: 240px;
-}\r
-/* The shared look of the node widgets, after Sigmas Curve: no frame, theme colours,\r
-   borderless controls with a soft fill, a neutral "on" state. Each widget pulls it in with\r
+.nkd-select--preset[data-v-fdd0aec8] { flex: 1 1 auto; min-width: 0; max-width: 240px;
+}
+/* The shared look of the node widgets, after Sigmas Curve: no frame, theme colours,
+   borderless controls with a soft fill, a neutral "on" state. Each widget pulls it in with
    \\3c style scoped src="./nkdWidget.css">, so it never reaches another pack's .nkd-* classes. */
-.nkd-root[data-v-f4056c5f] {\r
-  display: flex;\r
-  flex-direction: column;\r
-  width: 100%;\r
-  background: var(--background);\r
-  border-radius: 8px;\r
-  overflow: hidden;\r
-  font: 11px var(--font-family, Inter, sans-serif);\r
-  color: var(--foreground);\r
+.nkd-root[data-v-50437f64] {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  background: var(--background);
+  border-radius: 8px;
+  overflow: hidden;
+  font: 11px var(--font-family, Inter, sans-serif);
+  color: var(--foreground);
   user-select: none;
 }
-.nkd-root[data-v-f4056c5f], .nkd-root[data-v-f4056c5f] *, .nkd-root[data-v-f4056c5f] *::before, .nkd-root[data-v-f4056c5f] *::after { box-sizing: border-box;
+.nkd-root[data-v-50437f64], .nkd-root[data-v-50437f64] *, .nkd-root[data-v-50437f64] *::before, .nkd-root[data-v-50437f64] *::after { box-sizing: border-box;
 }
-.nkd-bar[data-v-f4056c5f] { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; flex: 0 0 auto;
+.nkd-bar[data-v-50437f64] { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; flex: 0 0 auto;
 }
-.nkd-row[data-v-f4056c5f] { display: flex; align-items: center; gap: 6px; min-height: 24px; min-width: 0;
+.nkd-row[data-v-50437f64] { display: flex; align-items: center; gap: 6px; min-height: 24px; min-width: 0;
 }
-.nkd-spacer[data-v-f4056c5f] { flex: 1 1 auto;
+.nkd-spacer[data-v-50437f64] { flex: 1 1 auto;
 }
-.nkd-hint[data-v-f4056c5f] { color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+.nkd-hint[data-v-50437f64] { color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
 }
-.nkd-hint--warn[data-v-f4056c5f] { color: var(--warning);
+.nkd-hint--warn[data-v-50437f64] { color: var(--warning);
 }
-.nkd-label[data-v-f4056c5f] { color: var(--muted-foreground); white-space: nowrap;
+.nkd-label[data-v-50437f64] { color: var(--muted-foreground); white-space: nowrap;
 }
-.nkd-info[data-v-f4056c5f] { font: 10px monospace; font-variant-numeric: tabular-nums; color: var(--muted-foreground); white-space: nowrap;
+.nkd-info[data-v-50437f64] { font: 10px monospace; font-variant-numeric: tabular-nums; color: var(--muted-foreground); white-space: nowrap;
 }
-.nkd-btn[data-v-f4056c5f], .nkd-select[data-v-f4056c5f] {\r
-  border: 0;\r
-  border-radius: 6px;\r
-  padding: 3px 8px;\r
-  background: color-mix(in srgb, var(--foreground) 7%, transparent);\r
-  color: var(--foreground);\r
-  font: inherit;\r
-  white-space: nowrap;\r
-  flex-shrink: 0;\r
-  cursor: pointer;\r
+.nkd-btn[data-v-50437f64], .nkd-select[data-v-50437f64] {
+  border: 0;
+  border-radius: 6px;
+  padding: 3px 8px;
+  background: color-mix(in srgb, var(--foreground) 7%, transparent);
+  color: var(--foreground);
+  font: inherit;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
   outline: none;
 }
-.nkd-btn[data-v-f4056c5f]:hover:not(:disabled), .nkd-select[data-v-f4056c5f]:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent);
+.nkd-btn[data-v-50437f64]:hover:not(:disabled), .nkd-select[data-v-50437f64]:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent);
 }
-.nkd-btn.on[data-v-f4056c5f] { background: color-mix(in srgb, var(--foreground) 16%, transparent);
+.nkd-btn.on[data-v-50437f64] { background: color-mix(in srgb, var(--foreground) 16%, transparent);
 }
-.nkd-btn[data-v-f4056c5f]:disabled { opacity: 0.35; cursor: not-allowed;
+.nkd-btn[data-v-50437f64]:disabled { opacity: 0.35; cursor: not-allowed;
 }
-.nkd-select option[data-v-f4056c5f] { background: var(--background); color: var(--foreground);
+.nkd-select option[data-v-50437f64] { background: var(--background); color: var(--foreground);
 }
-.nkd-ib[data-v-f4056c5f] { width: 24px; height: 24px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; flex-shrink: 0;
+.nkd-ib[data-v-50437f64] { width: 24px; height: 24px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; flex-shrink: 0;
 }
-.nkd-ib[data-v-f4056c5f]:hover:not(:disabled) { background: color-mix(in srgb, var(--foreground) 8%, transparent);
+.nkd-ib[data-v-50437f64]:hover:not(:disabled) { background: color-mix(in srgb, var(--foreground) 8%, transparent);
 }
-.nkd-ib.on[data-v-f4056c5f] { background: color-mix(in srgb, var(--foreground) 14%, transparent);
+.nkd-ib.on[data-v-50437f64] { background: color-mix(in srgb, var(--foreground) 14%, transparent);
 }
-.nkd-ib svg[data-v-f4056c5f] { width: 14px; height: 14px; display: block;
+.nkd-ib svg[data-v-50437f64] { width: 14px; height: 14px; display: block;
 }
-.nkd-seg[data-v-f4056c5f] { display: flex; padding: 2px; border-radius: 7px; background: color-mix(in srgb, var(--foreground) 7%, transparent); flex-shrink: 0;
+.nkd-seg[data-v-50437f64] { display: flex; padding: 2px; border-radius: 7px; background: color-mix(in srgb, var(--foreground) 7%, transparent); flex-shrink: 0;
 }
-.nkd-seg button[data-v-f4056c5f] { border: 0; background: transparent; color: var(--muted-foreground); padding: 2px 9px; border-radius: 5px; font: inherit; cursor: pointer;
+.nkd-seg button[data-v-50437f64] { border: 0; background: transparent; color: var(--muted-foreground); padding: 2px 9px; border-radius: 5px; font: inherit; cursor: pointer;
 }
-.nkd-seg button[data-v-f4056c5f]:hover { color: var(--foreground);
+.nkd-seg button[data-v-50437f64]:hover { color: var(--foreground);
 }
-.nkd-seg button.on[data-v-f4056c5f] { background: color-mix(in srgb, var(--foreground) 16%, transparent); color: var(--foreground);
-}\r
-\r
+.nkd-seg button.on[data-v-50437f64] { background: color-mix(in srgb, var(--foreground) 16%, transparent); color: var(--foreground);
+}
+
 /* Slider: set --nkd-fill (0–100%) for the filled part of the track. */
-.nkd-slider[data-v-f4056c5f] { height: 14px; margin: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none;
+.nkd-slider[data-v-50437f64] { height: 14px; margin: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none;
 }
-.nkd-slider[data-v-f4056c5f]::-webkit-slider-runnable-track {\r
-  height: 5px; border-radius: 3px;\r
-  background: linear-gradient(to right, var(--foreground) 0 var(--nkd-fill, 0%),\r
+.nkd-slider[data-v-50437f64]::-webkit-slider-runnable-track {
+  height: 5px; border-radius: 3px;
+  background: linear-gradient(to right, var(--foreground) 0 var(--nkd-fill, 0%),
     color-mix(in srgb, var(--foreground) 16%, transparent) var(--nkd-fill, 0%) 100%);
 }
-.nkd-slider[data-v-f4056c5f]::-webkit-slider-thumb {\r
-  -webkit-appearance: none; appearance: none; margin-top: -4px; width: 13px; height: 13px;\r
+.nkd-slider[data-v-50437f64]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; margin-top: -4px; width: 13px; height: 13px;
   border-radius: 50%; background: var(--foreground); border: 1px solid var(--border); box-shadow: var(--shadow-sm);
 }
-.nkd-slider[data-v-f4056c5f]::-moz-range-track { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--foreground) 16%, transparent);
+.nkd-slider[data-v-50437f64]::-moz-range-track { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--foreground) 16%, transparent);
 }
-.nkd-slider[data-v-f4056c5f]::-moz-range-progress { height: 5px; border-radius: 3px; background: var(--foreground);
+.nkd-slider[data-v-50437f64]::-moz-range-progress { height: 5px; border-radius: 3px; background: var(--foreground);
 }
-.nkd-slider[data-v-f4056c5f]::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: var(--foreground); border: 1px solid var(--border);
-}\r
+.nkd-slider[data-v-50437f64]::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: var(--foreground); border: 1px solid var(--border);
+}
 
-.nkd-canvas[data-v-f4056c5f] { width: 100%; aspect-ratio: 320 / 210; height: auto; display: block; cursor: default; flex: 0 0 auto;
-}\r
-/* The shared look of the node widgets, after Sigmas Curve: no frame, theme colours,\r
-   borderless controls with a soft fill, a neutral "on" state. Each widget pulls it in with\r
+.nkd-canvas[data-v-50437f64] { width: 100%; aspect-ratio: 320 / 210; height: auto; display: block; cursor: default; flex: 0 0 auto;
+}
+/* The shared look of the node widgets, after Sigmas Curve: no frame, theme colours,
+   borderless controls with a soft fill, a neutral "on" state. Each widget pulls it in with
    \\3c style scoped src="./nkdWidget.css">, so it never reaches another pack's .nkd-* classes. */
-.nkd-root[data-v-a4e65768] {\r
-  display: flex;\r
-  flex-direction: column;\r
-  width: 100%;\r
-  background: var(--background);\r
-  border-radius: 8px;\r
-  overflow: hidden;\r
-  font: 11px var(--font-family, Inter, sans-serif);\r
-  color: var(--foreground);\r
+.nkd-root[data-v-04a33ae6] {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  background: var(--background);
+  border-radius: 8px;
+  overflow: hidden;
+  font: 11px var(--font-family, Inter, sans-serif);
+  color: var(--foreground);
   user-select: none;
 }
-.nkd-root[data-v-a4e65768], .nkd-root[data-v-a4e65768] *, .nkd-root[data-v-a4e65768] *::before, .nkd-root[data-v-a4e65768] *::after { box-sizing: border-box;
+.nkd-root[data-v-04a33ae6], .nkd-root[data-v-04a33ae6] *, .nkd-root[data-v-04a33ae6] *::before, .nkd-root[data-v-04a33ae6] *::after { box-sizing: border-box;
 }
-.nkd-bar[data-v-a4e65768] { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; flex: 0 0 auto;
+.nkd-bar[data-v-04a33ae6] { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; flex: 0 0 auto;
 }
-.nkd-row[data-v-a4e65768] { display: flex; align-items: center; gap: 6px; min-height: 24px; min-width: 0;
+.nkd-row[data-v-04a33ae6] { display: flex; align-items: center; gap: 6px; min-height: 24px; min-width: 0;
 }
-.nkd-spacer[data-v-a4e65768] { flex: 1 1 auto;
+.nkd-spacer[data-v-04a33ae6] { flex: 1 1 auto;
 }
-.nkd-hint[data-v-a4e65768] { color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+.nkd-hint[data-v-04a33ae6] { color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
 }
-.nkd-hint--warn[data-v-a4e65768] { color: var(--warning);
+.nkd-hint--warn[data-v-04a33ae6] { color: var(--warning);
 }
-.nkd-label[data-v-a4e65768] { color: var(--muted-foreground); white-space: nowrap;
+.nkd-label[data-v-04a33ae6] { color: var(--muted-foreground); white-space: nowrap;
 }
-.nkd-info[data-v-a4e65768] { font: 10px monospace; font-variant-numeric: tabular-nums; color: var(--muted-foreground); white-space: nowrap;
+.nkd-info[data-v-04a33ae6] { font: 10px monospace; font-variant-numeric: tabular-nums; color: var(--muted-foreground); white-space: nowrap;
 }
-.nkd-btn[data-v-a4e65768], .nkd-select[data-v-a4e65768] {\r
-  border: 0;\r
-  border-radius: 6px;\r
-  padding: 3px 8px;\r
-  background: color-mix(in srgb, var(--foreground) 7%, transparent);\r
-  color: var(--foreground);\r
-  font: inherit;\r
-  white-space: nowrap;\r
-  flex-shrink: 0;\r
-  cursor: pointer;\r
+.nkd-btn[data-v-04a33ae6], .nkd-select[data-v-04a33ae6] {
+  border: 0;
+  border-radius: 6px;
+  padding: 3px 8px;
+  background: color-mix(in srgb, var(--foreground) 7%, transparent);
+  color: var(--foreground);
+  font: inherit;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
   outline: none;
 }
-.nkd-btn[data-v-a4e65768]:hover:not(:disabled), .nkd-select[data-v-a4e65768]:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent);
+.nkd-btn[data-v-04a33ae6]:hover:not(:disabled), .nkd-select[data-v-04a33ae6]:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent);
 }
-.nkd-btn.on[data-v-a4e65768] { background: color-mix(in srgb, var(--foreground) 16%, transparent);
+.nkd-btn.on[data-v-04a33ae6] { background: color-mix(in srgb, var(--foreground) 16%, transparent);
 }
-.nkd-btn[data-v-a4e65768]:disabled { opacity: 0.35; cursor: not-allowed;
+.nkd-btn[data-v-04a33ae6]:disabled { opacity: 0.35; cursor: not-allowed;
 }
-.nkd-select option[data-v-a4e65768] { background: var(--background); color: var(--foreground);
+.nkd-select option[data-v-04a33ae6] { background: var(--background); color: var(--foreground);
 }
-.nkd-ib[data-v-a4e65768] { width: 24px; height: 24px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; flex-shrink: 0;
+.nkd-ib[data-v-04a33ae6] { width: 24px; height: 24px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; flex-shrink: 0;
 }
-.nkd-ib[data-v-a4e65768]:hover:not(:disabled) { background: color-mix(in srgb, var(--foreground) 8%, transparent);
+.nkd-ib[data-v-04a33ae6]:hover:not(:disabled) { background: color-mix(in srgb, var(--foreground) 8%, transparent);
 }
-.nkd-ib.on[data-v-a4e65768] { background: color-mix(in srgb, var(--foreground) 14%, transparent);
+.nkd-ib.on[data-v-04a33ae6] { background: color-mix(in srgb, var(--foreground) 14%, transparent);
 }
-.nkd-ib svg[data-v-a4e65768] { width: 14px; height: 14px; display: block;
+.nkd-ib svg[data-v-04a33ae6] { width: 14px; height: 14px; display: block;
 }
-.nkd-seg[data-v-a4e65768] { display: flex; padding: 2px; border-radius: 7px; background: color-mix(in srgb, var(--foreground) 7%, transparent); flex-shrink: 0;
+.nkd-seg[data-v-04a33ae6] { display: flex; padding: 2px; border-radius: 7px; background: color-mix(in srgb, var(--foreground) 7%, transparent); flex-shrink: 0;
 }
-.nkd-seg button[data-v-a4e65768] { border: 0; background: transparent; color: var(--muted-foreground); padding: 2px 9px; border-radius: 5px; font: inherit; cursor: pointer;
+.nkd-seg button[data-v-04a33ae6] { border: 0; background: transparent; color: var(--muted-foreground); padding: 2px 9px; border-radius: 5px; font: inherit; cursor: pointer;
 }
-.nkd-seg button[data-v-a4e65768]:hover { color: var(--foreground);
+.nkd-seg button[data-v-04a33ae6]:hover { color: var(--foreground);
 }
-.nkd-seg button.on[data-v-a4e65768] { background: color-mix(in srgb, var(--foreground) 16%, transparent); color: var(--foreground);
-}\r
-\r
+.nkd-seg button.on[data-v-04a33ae6] { background: color-mix(in srgb, var(--foreground) 16%, transparent); color: var(--foreground);
+}
+
 /* Slider: set --nkd-fill (0–100%) for the filled part of the track. */
-.nkd-slider[data-v-a4e65768] { height: 14px; margin: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none;
+.nkd-slider[data-v-04a33ae6] { height: 14px; margin: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none;
 }
-.nkd-slider[data-v-a4e65768]::-webkit-slider-runnable-track {\r
-  height: 5px; border-radius: 3px;\r
-  background: linear-gradient(to right, var(--foreground) 0 var(--nkd-fill, 0%),\r
+.nkd-slider[data-v-04a33ae6]::-webkit-slider-runnable-track {
+  height: 5px; border-radius: 3px;
+  background: linear-gradient(to right, var(--foreground) 0 var(--nkd-fill, 0%),
     color-mix(in srgb, var(--foreground) 16%, transparent) var(--nkd-fill, 0%) 100%);
 }
-.nkd-slider[data-v-a4e65768]::-webkit-slider-thumb {\r
-  -webkit-appearance: none; appearance: none; margin-top: -4px; width: 13px; height: 13px;\r
+.nkd-slider[data-v-04a33ae6]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; margin-top: -4px; width: 13px; height: 13px;
   border-radius: 50%; background: var(--foreground); border: 1px solid var(--border); box-shadow: var(--shadow-sm);
 }
-.nkd-slider[data-v-a4e65768]::-moz-range-track { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--foreground) 16%, transparent);
+.nkd-slider[data-v-04a33ae6]::-moz-range-track { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--foreground) 16%, transparent);
 }
-.nkd-slider[data-v-a4e65768]::-moz-range-progress { height: 5px; border-radius: 3px; background: var(--foreground);
+.nkd-slider[data-v-04a33ae6]::-moz-range-progress { height: 5px; border-radius: 3px; background: var(--foreground);
 }
-.nkd-slider[data-v-a4e65768]::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: var(--foreground); border: 1px solid var(--border);
-}\r
+.nkd-slider[data-v-04a33ae6]::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: var(--foreground); border: 1px solid var(--border);
+}
 
-.nkd-canvas[data-v-a4e65768] { width: 100%; height: auto; display: block; flex: 0 0 auto;
-}\r
-/* The shared look of the node widgets, after Sigmas Curve: no frame, theme colours,\r
-   borderless controls with a soft fill, a neutral "on" state. Each widget pulls it in with\r
+.nkd-canvas[data-v-04a33ae6] { width: 100%; height: auto; display: block; flex: 0 0 auto;
+}
+/* The shared look of the node widgets, after Sigmas Curve: no frame, theme colours,
+   borderless controls with a soft fill, a neutral "on" state. Each widget pulls it in with
    \\3c style scoped src="./nkdWidget.css">, so it never reaches another pack's .nkd-* classes. */
-.nkd-root[data-v-498a1541] {\r
-  display: flex;\r
-  flex-direction: column;\r
-  width: 100%;\r
-  background: var(--background);\r
-  border-radius: 8px;\r
-  overflow: hidden;\r
-  font: 11px var(--font-family, Inter, sans-serif);\r
-  color: var(--foreground);\r
+.nkd-root[data-v-076ed8e6] {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  background: var(--background);
+  border-radius: 8px;
+  overflow: hidden;
+  font: 11px var(--font-family, Inter, sans-serif);
+  color: var(--foreground);
   user-select: none;
 }
-.nkd-root[data-v-498a1541], .nkd-root[data-v-498a1541] *, .nkd-root[data-v-498a1541] *::before, .nkd-root[data-v-498a1541] *::after { box-sizing: border-box;
+.nkd-root[data-v-076ed8e6], .nkd-root[data-v-076ed8e6] *, .nkd-root[data-v-076ed8e6] *::before, .nkd-root[data-v-076ed8e6] *::after { box-sizing: border-box;
 }
-.nkd-bar[data-v-498a1541] { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; flex: 0 0 auto;
+.nkd-bar[data-v-076ed8e6] { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; flex: 0 0 auto;
 }
-.nkd-row[data-v-498a1541] { display: flex; align-items: center; gap: 6px; min-height: 24px; min-width: 0;
+.nkd-row[data-v-076ed8e6] { display: flex; align-items: center; gap: 6px; min-height: 24px; min-width: 0;
 }
-.nkd-spacer[data-v-498a1541] { flex: 1 1 auto;
+.nkd-spacer[data-v-076ed8e6] { flex: 1 1 auto;
 }
-.nkd-hint[data-v-498a1541] { color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+.nkd-hint[data-v-076ed8e6] { color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
 }
-.nkd-hint--warn[data-v-498a1541] { color: var(--warning);
+.nkd-hint--warn[data-v-076ed8e6] { color: var(--warning);
 }
-.nkd-label[data-v-498a1541] { color: var(--muted-foreground); white-space: nowrap;
+.nkd-label[data-v-076ed8e6] { color: var(--muted-foreground); white-space: nowrap;
 }
-.nkd-info[data-v-498a1541] { font: 10px monospace; font-variant-numeric: tabular-nums; color: var(--muted-foreground); white-space: nowrap;
+.nkd-info[data-v-076ed8e6] { font: 10px monospace; font-variant-numeric: tabular-nums; color: var(--muted-foreground); white-space: nowrap;
 }
-.nkd-btn[data-v-498a1541], .nkd-select[data-v-498a1541] {\r
-  border: 0;\r
-  border-radius: 6px;\r
-  padding: 3px 8px;\r
-  background: color-mix(in srgb, var(--foreground) 7%, transparent);\r
-  color: var(--foreground);\r
-  font: inherit;\r
-  white-space: nowrap;\r
-  flex-shrink: 0;\r
-  cursor: pointer;\r
+.nkd-btn[data-v-076ed8e6], .nkd-select[data-v-076ed8e6] {
+  border: 0;
+  border-radius: 6px;
+  padding: 3px 8px;
+  background: color-mix(in srgb, var(--foreground) 7%, transparent);
+  color: var(--foreground);
+  font: inherit;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
   outline: none;
 }
-.nkd-btn[data-v-498a1541]:hover:not(:disabled), .nkd-select[data-v-498a1541]:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent);
+.nkd-btn[data-v-076ed8e6]:hover:not(:disabled), .nkd-select[data-v-076ed8e6]:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent);
 }
-.nkd-btn.on[data-v-498a1541] { background: color-mix(in srgb, var(--foreground) 16%, transparent);
+.nkd-btn.on[data-v-076ed8e6] { background: color-mix(in srgb, var(--foreground) 16%, transparent);
 }
-.nkd-btn[data-v-498a1541]:disabled { opacity: 0.35; cursor: not-allowed;
+.nkd-btn[data-v-076ed8e6]:disabled { opacity: 0.35; cursor: not-allowed;
 }
-.nkd-select option[data-v-498a1541] { background: var(--background); color: var(--foreground);
+.nkd-select option[data-v-076ed8e6] { background: var(--background); color: var(--foreground);
 }
-.nkd-ib[data-v-498a1541] { width: 24px; height: 24px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; flex-shrink: 0;
+.nkd-ib[data-v-076ed8e6] { width: 24px; height: 24px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; flex-shrink: 0;
 }
-.nkd-ib[data-v-498a1541]:hover:not(:disabled) { background: color-mix(in srgb, var(--foreground) 8%, transparent);
+.nkd-ib[data-v-076ed8e6]:hover:not(:disabled) { background: color-mix(in srgb, var(--foreground) 8%, transparent);
 }
-.nkd-ib.on[data-v-498a1541] { background: color-mix(in srgb, var(--foreground) 14%, transparent);
+.nkd-ib.on[data-v-076ed8e6] { background: color-mix(in srgb, var(--foreground) 14%, transparent);
 }
-.nkd-ib svg[data-v-498a1541] { width: 14px; height: 14px; display: block;
+.nkd-ib svg[data-v-076ed8e6] { width: 14px; height: 14px; display: block;
 }
-.nkd-seg[data-v-498a1541] { display: flex; padding: 2px; border-radius: 7px; background: color-mix(in srgb, var(--foreground) 7%, transparent); flex-shrink: 0;
+.nkd-seg[data-v-076ed8e6] { display: flex; padding: 2px; border-radius: 7px; background: color-mix(in srgb, var(--foreground) 7%, transparent); flex-shrink: 0;
 }
-.nkd-seg button[data-v-498a1541] { border: 0; background: transparent; color: var(--muted-foreground); padding: 2px 9px; border-radius: 5px; font: inherit; cursor: pointer;
+.nkd-seg button[data-v-076ed8e6] { border: 0; background: transparent; color: var(--muted-foreground); padding: 2px 9px; border-radius: 5px; font: inherit; cursor: pointer;
 }
-.nkd-seg button[data-v-498a1541]:hover { color: var(--foreground);
+.nkd-seg button[data-v-076ed8e6]:hover { color: var(--foreground);
 }
-.nkd-seg button.on[data-v-498a1541] { background: color-mix(in srgb, var(--foreground) 16%, transparent); color: var(--foreground);
-}\r
-\r
+.nkd-seg button.on[data-v-076ed8e6] { background: color-mix(in srgb, var(--foreground) 16%, transparent); color: var(--foreground);
+}
+
 /* Slider: set --nkd-fill (0–100%) for the filled part of the track. */
-.nkd-slider[data-v-498a1541] { height: 14px; margin: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none;
+.nkd-slider[data-v-076ed8e6] { height: 14px; margin: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none;
 }
-.nkd-slider[data-v-498a1541]::-webkit-slider-runnable-track {\r
-  height: 5px; border-radius: 3px;\r
-  background: linear-gradient(to right, var(--foreground) 0 var(--nkd-fill, 0%),\r
+.nkd-slider[data-v-076ed8e6]::-webkit-slider-runnable-track {
+  height: 5px; border-radius: 3px;
+  background: linear-gradient(to right, var(--foreground) 0 var(--nkd-fill, 0%),
     color-mix(in srgb, var(--foreground) 16%, transparent) var(--nkd-fill, 0%) 100%);
 }
-.nkd-slider[data-v-498a1541]::-webkit-slider-thumb {\r
-  -webkit-appearance: none; appearance: none; margin-top: -4px; width: 13px; height: 13px;\r
+.nkd-slider[data-v-076ed8e6]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; margin-top: -4px; width: 13px; height: 13px;
   border-radius: 50%; background: var(--foreground); border: 1px solid var(--border); box-shadow: var(--shadow-sm);
 }
-.nkd-slider[data-v-498a1541]::-moz-range-track { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--foreground) 16%, transparent);
+.nkd-slider[data-v-076ed8e6]::-moz-range-track { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--foreground) 16%, transparent);
 }
-.nkd-slider[data-v-498a1541]::-moz-range-progress { height: 5px; border-radius: 3px; background: var(--foreground);
+.nkd-slider[data-v-076ed8e6]::-moz-range-progress { height: 5px; border-radius: 3px; background: var(--foreground);
 }
-.nkd-slider[data-v-498a1541]::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: var(--foreground); border: 1px solid var(--border);
-}\r
+.nkd-slider[data-v-076ed8e6]::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: var(--foreground); border: 1px solid var(--border);
+}
 
-.nkd-canvas[data-v-498a1541] { width: 100%; height: auto; display: block; flex: 0 0 auto;
-}\r
-/* The shared look of the node widgets, after Sigmas Curve: no frame, theme colours,\r
-   borderless controls with a soft fill, a neutral "on" state. Each widget pulls it in with\r
+.nkd-canvas[data-v-076ed8e6] { width: 100%; height: auto; display: block; flex: 0 0 auto;
+}
+/* The shared look of the node widgets, after Sigmas Curve: no frame, theme colours,
+   borderless controls with a soft fill, a neutral "on" state. Each widget pulls it in with
    \\3c style scoped src="./nkdWidget.css">, so it never reaches another pack's .nkd-* classes. */
-.nkd-root[data-v-a471c7b4] {\r
-  display: flex;\r
-  flex-direction: column;\r
-  width: 100%;\r
-  background: var(--background);\r
-  border-radius: 8px;\r
-  overflow: hidden;\r
-  font: 11px var(--font-family, Inter, sans-serif);\r
-  color: var(--foreground);\r
+.nkd-root[data-v-0d841561] {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  background: var(--background);
+  border-radius: 8px;
+  overflow: hidden;
+  font: 11px var(--font-family, Inter, sans-serif);
+  color: var(--foreground);
   user-select: none;
 }
-.nkd-root[data-v-a471c7b4], .nkd-root[data-v-a471c7b4] *, .nkd-root[data-v-a471c7b4] *::before, .nkd-root[data-v-a471c7b4] *::after { box-sizing: border-box;
+.nkd-root[data-v-0d841561], .nkd-root[data-v-0d841561] *, .nkd-root[data-v-0d841561] *::before, .nkd-root[data-v-0d841561] *::after { box-sizing: border-box;
 }
-.nkd-bar[data-v-a471c7b4] { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; flex: 0 0 auto;
+.nkd-bar[data-v-0d841561] { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; flex: 0 0 auto;
 }
-.nkd-row[data-v-a471c7b4] { display: flex; align-items: center; gap: 6px; min-height: 24px; min-width: 0;
+.nkd-row[data-v-0d841561] { display: flex; align-items: center; gap: 6px; min-height: 24px; min-width: 0;
 }
-.nkd-spacer[data-v-a471c7b4] { flex: 1 1 auto;
+.nkd-spacer[data-v-0d841561] { flex: 1 1 auto;
 }
-.nkd-hint[data-v-a471c7b4] { color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+.nkd-hint[data-v-0d841561] { color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
 }
-.nkd-hint--warn[data-v-a471c7b4] { color: var(--warning);
+.nkd-hint--warn[data-v-0d841561] { color: var(--warning);
 }
-.nkd-label[data-v-a471c7b4] { color: var(--muted-foreground); white-space: nowrap;
+.nkd-label[data-v-0d841561] { color: var(--muted-foreground); white-space: nowrap;
 }
-.nkd-info[data-v-a471c7b4] { font: 10px monospace; font-variant-numeric: tabular-nums; color: var(--muted-foreground); white-space: nowrap;
+.nkd-info[data-v-0d841561] { font: 10px monospace; font-variant-numeric: tabular-nums; color: var(--muted-foreground); white-space: nowrap;
 }
-.nkd-btn[data-v-a471c7b4], .nkd-select[data-v-a471c7b4] {\r
-  border: 0;\r
-  border-radius: 6px;\r
-  padding: 3px 8px;\r
-  background: color-mix(in srgb, var(--foreground) 7%, transparent);\r
-  color: var(--foreground);\r
-  font: inherit;\r
-  white-space: nowrap;\r
-  flex-shrink: 0;\r
-  cursor: pointer;\r
+.nkd-btn[data-v-0d841561], .nkd-select[data-v-0d841561] {
+  border: 0;
+  border-radius: 6px;
+  padding: 3px 8px;
+  background: color-mix(in srgb, var(--foreground) 7%, transparent);
+  color: var(--foreground);
+  font: inherit;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
   outline: none;
 }
-.nkd-btn[data-v-a471c7b4]:hover:not(:disabled), .nkd-select[data-v-a471c7b4]:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent);
+.nkd-btn[data-v-0d841561]:hover:not(:disabled), .nkd-select[data-v-0d841561]:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent);
 }
-.nkd-btn.on[data-v-a471c7b4] { background: color-mix(in srgb, var(--foreground) 16%, transparent);
+.nkd-btn.on[data-v-0d841561] { background: color-mix(in srgb, var(--foreground) 16%, transparent);
 }
-.nkd-btn[data-v-a471c7b4]:disabled { opacity: 0.35; cursor: not-allowed;
+.nkd-btn[data-v-0d841561]:disabled { opacity: 0.35; cursor: not-allowed;
 }
-.nkd-select option[data-v-a471c7b4] { background: var(--background); color: var(--foreground);
+.nkd-select option[data-v-0d841561] { background: var(--background); color: var(--foreground);
 }
-.nkd-ib[data-v-a471c7b4] { width: 24px; height: 24px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; flex-shrink: 0;
+.nkd-ib[data-v-0d841561] { width: 24px; height: 24px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; flex-shrink: 0;
 }
-.nkd-ib[data-v-a471c7b4]:hover:not(:disabled) { background: color-mix(in srgb, var(--foreground) 8%, transparent);
+.nkd-ib[data-v-0d841561]:hover:not(:disabled) { background: color-mix(in srgb, var(--foreground) 8%, transparent);
 }
-.nkd-ib.on[data-v-a471c7b4] { background: color-mix(in srgb, var(--foreground) 14%, transparent);
+.nkd-ib.on[data-v-0d841561] { background: color-mix(in srgb, var(--foreground) 14%, transparent);
 }
-.nkd-ib svg[data-v-a471c7b4] { width: 14px; height: 14px; display: block;
+.nkd-ib svg[data-v-0d841561] { width: 14px; height: 14px; display: block;
 }
-.nkd-seg[data-v-a471c7b4] { display: flex; padding: 2px; border-radius: 7px; background: color-mix(in srgb, var(--foreground) 7%, transparent); flex-shrink: 0;
+.nkd-seg[data-v-0d841561] { display: flex; padding: 2px; border-radius: 7px; background: color-mix(in srgb, var(--foreground) 7%, transparent); flex-shrink: 0;
 }
-.nkd-seg button[data-v-a471c7b4] { border: 0; background: transparent; color: var(--muted-foreground); padding: 2px 9px; border-radius: 5px; font: inherit; cursor: pointer;
+.nkd-seg button[data-v-0d841561] { border: 0; background: transparent; color: var(--muted-foreground); padding: 2px 9px; border-radius: 5px; font: inherit; cursor: pointer;
 }
-.nkd-seg button[data-v-a471c7b4]:hover { color: var(--foreground);
+.nkd-seg button[data-v-0d841561]:hover { color: var(--foreground);
 }
-.nkd-seg button.on[data-v-a471c7b4] { background: color-mix(in srgb, var(--foreground) 16%, transparent); color: var(--foreground);
-}\r
-\r
+.nkd-seg button.on[data-v-0d841561] { background: color-mix(in srgb, var(--foreground) 16%, transparent); color: var(--foreground);
+}
+
 /* Slider: set --nkd-fill (0–100%) for the filled part of the track. */
-.nkd-slider[data-v-a471c7b4] { height: 14px; margin: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none;
+.nkd-slider[data-v-0d841561] { height: 14px; margin: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none;
 }
-.nkd-slider[data-v-a471c7b4]::-webkit-slider-runnable-track {\r
-  height: 5px; border-radius: 3px;\r
-  background: linear-gradient(to right, var(--foreground) 0 var(--nkd-fill, 0%),\r
+.nkd-slider[data-v-0d841561]::-webkit-slider-runnable-track {
+  height: 5px; border-radius: 3px;
+  background: linear-gradient(to right, var(--foreground) 0 var(--nkd-fill, 0%),
     color-mix(in srgb, var(--foreground) 16%, transparent) var(--nkd-fill, 0%) 100%);
 }
-.nkd-slider[data-v-a471c7b4]::-webkit-slider-thumb {\r
-  -webkit-appearance: none; appearance: none; margin-top: -4px; width: 13px; height: 13px;\r
+.nkd-slider[data-v-0d841561]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; margin-top: -4px; width: 13px; height: 13px;
   border-radius: 50%; background: var(--foreground); border: 1px solid var(--border); box-shadow: var(--shadow-sm);
 }
-.nkd-slider[data-v-a471c7b4]::-moz-range-track { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--foreground) 16%, transparent);
+.nkd-slider[data-v-0d841561]::-moz-range-track { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--foreground) 16%, transparent);
 }
-.nkd-slider[data-v-a471c7b4]::-moz-range-progress { height: 5px; border-radius: 3px; background: var(--foreground);
+.nkd-slider[data-v-0d841561]::-moz-range-progress { height: 5px; border-radius: 3px; background: var(--foreground);
 }
-.nkd-slider[data-v-a471c7b4]::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: var(--foreground); border: 1px solid var(--border);
-}\r
+.nkd-slider[data-v-0d841561]::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: var(--foreground); border: 1px solid var(--border);
+}
 
-.nkd-canvas[data-v-a471c7b4] { width: 100%; height: auto; display: block; flex: 0 0 auto;
+.nkd-canvas[data-v-0d841561] { width: 100%; height: auto; display: block; flex: 0 0 auto;
 }
-.nkd-canvas--pan[data-v-a471c7b4] { cursor: grab;
+.nkd-canvas--pan[data-v-0d841561] { cursor: grab;
 }
-.nkd-canvas--pan[data-v-a471c7b4]:active { cursor: grabbing;
+.nkd-canvas--pan[data-v-0d841561]:active { cursor: grabbing;
 }
-.nkd-slider[data-v-a471c7b4] { flex: 1 1 auto; min-width: 40px; cursor: ew-resize;
-}\r
-/* The shared look of the node widgets, after Sigmas Curve: no frame, theme colours,\r
-   borderless controls with a soft fill, a neutral "on" state. Each widget pulls it in with\r
+.nkd-slider[data-v-0d841561] { flex: 1 1 auto; min-width: 40px; cursor: ew-resize;
+}
+/* The shared look of the node widgets, after Sigmas Curve: no frame, theme colours,
+   borderless controls with a soft fill, a neutral "on" state. Each widget pulls it in with
    \\3c style scoped src="./nkdWidget.css">, so it never reaches another pack's .nkd-* classes. */
-.nkd-root[data-v-1023ddc0] {\r
-  display: flex;\r
-  flex-direction: column;\r
-  width: 100%;\r
-  background: var(--background);\r
-  border-radius: 8px;\r
-  overflow: hidden;\r
-  font: 11px var(--font-family, Inter, sans-serif);\r
-  color: var(--foreground);\r
+.nkd-root[data-v-4e540c0d] {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  background: var(--background);
+  border-radius: 8px;
+  overflow: hidden;
+  font: 11px var(--font-family, Inter, sans-serif);
+  color: var(--foreground);
   user-select: none;
 }
-.nkd-root[data-v-1023ddc0], .nkd-root[data-v-1023ddc0] *, .nkd-root[data-v-1023ddc0] *::before, .nkd-root[data-v-1023ddc0] *::after { box-sizing: border-box;
+.nkd-root[data-v-4e540c0d], .nkd-root[data-v-4e540c0d] *, .nkd-root[data-v-4e540c0d] *::before, .nkd-root[data-v-4e540c0d] *::after { box-sizing: border-box;
 }
-.nkd-bar[data-v-1023ddc0] { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; flex: 0 0 auto;
+.nkd-bar[data-v-4e540c0d] { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; flex: 0 0 auto;
 }
-.nkd-row[data-v-1023ddc0] { display: flex; align-items: center; gap: 6px; min-height: 24px; min-width: 0;
+.nkd-row[data-v-4e540c0d] { display: flex; align-items: center; gap: 6px; min-height: 24px; min-width: 0;
 }
-.nkd-spacer[data-v-1023ddc0] { flex: 1 1 auto;
+.nkd-spacer[data-v-4e540c0d] { flex: 1 1 auto;
 }
-.nkd-hint[data-v-1023ddc0] { color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+.nkd-hint[data-v-4e540c0d] { color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
 }
-.nkd-hint--warn[data-v-1023ddc0] { color: var(--warning);
+.nkd-hint--warn[data-v-4e540c0d] { color: var(--warning);
 }
-.nkd-label[data-v-1023ddc0] { color: var(--muted-foreground); white-space: nowrap;
+.nkd-label[data-v-4e540c0d] { color: var(--muted-foreground); white-space: nowrap;
 }
-.nkd-info[data-v-1023ddc0] { font: 10px monospace; font-variant-numeric: tabular-nums; color: var(--muted-foreground); white-space: nowrap;
+.nkd-info[data-v-4e540c0d] { font: 10px monospace; font-variant-numeric: tabular-nums; color: var(--muted-foreground); white-space: nowrap;
 }
-.nkd-btn[data-v-1023ddc0], .nkd-select[data-v-1023ddc0] {\r
-  border: 0;\r
-  border-radius: 6px;\r
-  padding: 3px 8px;\r
-  background: color-mix(in srgb, var(--foreground) 7%, transparent);\r
-  color: var(--foreground);\r
-  font: inherit;\r
-  white-space: nowrap;\r
-  flex-shrink: 0;\r
-  cursor: pointer;\r
+.nkd-btn[data-v-4e540c0d], .nkd-select[data-v-4e540c0d] {
+  border: 0;
+  border-radius: 6px;
+  padding: 3px 8px;
+  background: color-mix(in srgb, var(--foreground) 7%, transparent);
+  color: var(--foreground);
+  font: inherit;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
   outline: none;
 }
-.nkd-btn[data-v-1023ddc0]:hover:not(:disabled), .nkd-select[data-v-1023ddc0]:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent);
+.nkd-btn[data-v-4e540c0d]:hover:not(:disabled), .nkd-select[data-v-4e540c0d]:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent);
 }
-.nkd-btn.on[data-v-1023ddc0] { background: color-mix(in srgb, var(--foreground) 16%, transparent);
+.nkd-btn.on[data-v-4e540c0d] { background: color-mix(in srgb, var(--foreground) 16%, transparent);
 }
-.nkd-btn[data-v-1023ddc0]:disabled { opacity: 0.35; cursor: not-allowed;
+.nkd-btn[data-v-4e540c0d]:disabled { opacity: 0.35; cursor: not-allowed;
 }
-.nkd-select option[data-v-1023ddc0] { background: var(--background); color: var(--foreground);
+.nkd-select option[data-v-4e540c0d] { background: var(--background); color: var(--foreground);
 }
-.nkd-ib[data-v-1023ddc0] { width: 24px; height: 24px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; flex-shrink: 0;
+.nkd-ib[data-v-4e540c0d] { width: 24px; height: 24px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; flex-shrink: 0;
 }
-.nkd-ib[data-v-1023ddc0]:hover:not(:disabled) { background: color-mix(in srgb, var(--foreground) 8%, transparent);
+.nkd-ib[data-v-4e540c0d]:hover:not(:disabled) { background: color-mix(in srgb, var(--foreground) 8%, transparent);
 }
-.nkd-ib.on[data-v-1023ddc0] { background: color-mix(in srgb, var(--foreground) 14%, transparent);
+.nkd-ib.on[data-v-4e540c0d] { background: color-mix(in srgb, var(--foreground) 14%, transparent);
 }
-.nkd-ib svg[data-v-1023ddc0] { width: 14px; height: 14px; display: block;
+.nkd-ib svg[data-v-4e540c0d] { width: 14px; height: 14px; display: block;
 }
-.nkd-seg[data-v-1023ddc0] { display: flex; padding: 2px; border-radius: 7px; background: color-mix(in srgb, var(--foreground) 7%, transparent); flex-shrink: 0;
+.nkd-seg[data-v-4e540c0d] { display: flex; padding: 2px; border-radius: 7px; background: color-mix(in srgb, var(--foreground) 7%, transparent); flex-shrink: 0;
 }
-.nkd-seg button[data-v-1023ddc0] { border: 0; background: transparent; color: var(--muted-foreground); padding: 2px 9px; border-radius: 5px; font: inherit; cursor: pointer;
+.nkd-seg button[data-v-4e540c0d] { border: 0; background: transparent; color: var(--muted-foreground); padding: 2px 9px; border-radius: 5px; font: inherit; cursor: pointer;
 }
-.nkd-seg button[data-v-1023ddc0]:hover { color: var(--foreground);
+.nkd-seg button[data-v-4e540c0d]:hover { color: var(--foreground);
 }
-.nkd-seg button.on[data-v-1023ddc0] { background: color-mix(in srgb, var(--foreground) 16%, transparent); color: var(--foreground);
-}\r
-\r
+.nkd-seg button.on[data-v-4e540c0d] { background: color-mix(in srgb, var(--foreground) 16%, transparent); color: var(--foreground);
+}
+
 /* Slider: set --nkd-fill (0–100%) for the filled part of the track. */
-.nkd-slider[data-v-1023ddc0] { height: 14px; margin: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none;
+.nkd-slider[data-v-4e540c0d] { height: 14px; margin: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none;
 }
-.nkd-slider[data-v-1023ddc0]::-webkit-slider-runnable-track {\r
-  height: 5px; border-radius: 3px;\r
-  background: linear-gradient(to right, var(--foreground) 0 var(--nkd-fill, 0%),\r
+.nkd-slider[data-v-4e540c0d]::-webkit-slider-runnable-track {
+  height: 5px; border-radius: 3px;
+  background: linear-gradient(to right, var(--foreground) 0 var(--nkd-fill, 0%),
     color-mix(in srgb, var(--foreground) 16%, transparent) var(--nkd-fill, 0%) 100%);
 }
-.nkd-slider[data-v-1023ddc0]::-webkit-slider-thumb {\r
-  -webkit-appearance: none; appearance: none; margin-top: -4px; width: 13px; height: 13px;\r
+.nkd-slider[data-v-4e540c0d]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; margin-top: -4px; width: 13px; height: 13px;
   border-radius: 50%; background: var(--foreground); border: 1px solid var(--border); box-shadow: var(--shadow-sm);
 }
-.nkd-slider[data-v-1023ddc0]::-moz-range-track { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--foreground) 16%, transparent);
+.nkd-slider[data-v-4e540c0d]::-moz-range-track { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--foreground) 16%, transparent);
 }
-.nkd-slider[data-v-1023ddc0]::-moz-range-progress { height: 5px; border-radius: 3px; background: var(--foreground);
+.nkd-slider[data-v-4e540c0d]::-moz-range-progress { height: 5px; border-radius: 3px; background: var(--foreground);
 }
-.nkd-slider[data-v-1023ddc0]::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: var(--foreground); border: 1px solid var(--border);
-}\r
+.nkd-slider[data-v-4e540c0d]::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: var(--foreground); border: 1px solid var(--border);
+}
 
-.nkd-preview[data-v-1023ddc0] { width: 100%; height: auto; display: block; flex: 0 0 auto;
+.nkd-preview[data-v-4e540c0d] { width: 100%; height: auto; display: block; flex: 0 0 auto;
 }
-.nkd-canvas[data-v-1023ddc0] { width: 100%; aspect-ratio: 320 / 240; height: auto; display: block; flex: 0 0 auto; touch-action: none;
+.nkd-canvas[data-v-4e540c0d] { width: 100%; aspect-ratio: 320 / 240; height: auto; display: block; flex: 0 0 auto; touch-action: none;
 }
-.nkd-row--hint[data-v-1023ddc0] { min-height: 16px;
-}\r
-/* The shared look of the node widgets, after Sigmas Curve: no frame, theme colours,\r
-   borderless controls with a soft fill, a neutral "on" state. Each widget pulls it in with\r
+.nkd-row--hint[data-v-4e540c0d] { min-height: 16px;
+}
+/* The shared look of the node widgets, after Sigmas Curve: no frame, theme colours,
+   borderless controls with a soft fill, a neutral "on" state. Each widget pulls it in with
    \\3c style scoped src="./nkdWidget.css">, so it never reaches another pack's .nkd-* classes. */
-.nkd-root[data-v-407de9d1] {\r
-  display: flex;\r
-  flex-direction: column;\r
-  width: 100%;\r
-  background: var(--background);\r
-  border-radius: 8px;\r
-  overflow: hidden;\r
-  font: 11px var(--font-family, Inter, sans-serif);\r
-  color: var(--foreground);\r
+.nkd-root[data-v-1ae0cb7d] {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  background: var(--background);
+  border-radius: 8px;
+  overflow: hidden;
+  font: 11px var(--font-family, Inter, sans-serif);
+  color: var(--foreground);
   user-select: none;
 }
-.nkd-root[data-v-407de9d1], .nkd-root[data-v-407de9d1] *, .nkd-root[data-v-407de9d1] *::before, .nkd-root[data-v-407de9d1] *::after { box-sizing: border-box;
+.nkd-root[data-v-1ae0cb7d], .nkd-root[data-v-1ae0cb7d] *, .nkd-root[data-v-1ae0cb7d] *::before, .nkd-root[data-v-1ae0cb7d] *::after { box-sizing: border-box;
 }
-.nkd-bar[data-v-407de9d1] { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; flex: 0 0 auto;
+.nkd-bar[data-v-1ae0cb7d] { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; flex: 0 0 auto;
 }
-.nkd-row[data-v-407de9d1] { display: flex; align-items: center; gap: 6px; min-height: 24px; min-width: 0;
+.nkd-row[data-v-1ae0cb7d] { display: flex; align-items: center; gap: 6px; min-height: 24px; min-width: 0;
 }
-.nkd-spacer[data-v-407de9d1] { flex: 1 1 auto;
+.nkd-spacer[data-v-1ae0cb7d] { flex: 1 1 auto;
 }
-.nkd-hint[data-v-407de9d1] { color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+.nkd-hint[data-v-1ae0cb7d] { color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
 }
-.nkd-hint--warn[data-v-407de9d1] { color: var(--warning);
+.nkd-hint--warn[data-v-1ae0cb7d] { color: var(--warning);
 }
-.nkd-label[data-v-407de9d1] { color: var(--muted-foreground); white-space: nowrap;
+.nkd-label[data-v-1ae0cb7d] { color: var(--muted-foreground); white-space: nowrap;
 }
-.nkd-info[data-v-407de9d1] { font: 10px monospace; font-variant-numeric: tabular-nums; color: var(--muted-foreground); white-space: nowrap;
+.nkd-info[data-v-1ae0cb7d] { font: 10px monospace; font-variant-numeric: tabular-nums; color: var(--muted-foreground); white-space: nowrap;
 }
-.nkd-btn[data-v-407de9d1], .nkd-select[data-v-407de9d1] {\r
-  border: 0;\r
-  border-radius: 6px;\r
-  padding: 3px 8px;\r
-  background: color-mix(in srgb, var(--foreground) 7%, transparent);\r
-  color: var(--foreground);\r
-  font: inherit;\r
-  white-space: nowrap;\r
-  flex-shrink: 0;\r
-  cursor: pointer;\r
+.nkd-btn[data-v-1ae0cb7d], .nkd-select[data-v-1ae0cb7d] {
+  border: 0;
+  border-radius: 6px;
+  padding: 3px 8px;
+  background: color-mix(in srgb, var(--foreground) 7%, transparent);
+  color: var(--foreground);
+  font: inherit;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
   outline: none;
 }
-.nkd-btn[data-v-407de9d1]:hover:not(:disabled), .nkd-select[data-v-407de9d1]:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent);
+.nkd-btn[data-v-1ae0cb7d]:hover:not(:disabled), .nkd-select[data-v-1ae0cb7d]:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent);
 }
-.nkd-btn.on[data-v-407de9d1] { background: color-mix(in srgb, var(--foreground) 16%, transparent);
+.nkd-btn.on[data-v-1ae0cb7d] { background: color-mix(in srgb, var(--foreground) 16%, transparent);
 }
-.nkd-btn[data-v-407de9d1]:disabled { opacity: 0.35; cursor: not-allowed;
+.nkd-btn[data-v-1ae0cb7d]:disabled { opacity: 0.35; cursor: not-allowed;
 }
-.nkd-select option[data-v-407de9d1] { background: var(--background); color: var(--foreground);
+.nkd-select option[data-v-1ae0cb7d] { background: var(--background); color: var(--foreground);
 }
-.nkd-ib[data-v-407de9d1] { width: 24px; height: 24px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; flex-shrink: 0;
+.nkd-ib[data-v-1ae0cb7d] { width: 24px; height: 24px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; flex-shrink: 0;
 }
-.nkd-ib[data-v-407de9d1]:hover:not(:disabled) { background: color-mix(in srgb, var(--foreground) 8%, transparent);
+.nkd-ib[data-v-1ae0cb7d]:hover:not(:disabled) { background: color-mix(in srgb, var(--foreground) 8%, transparent);
 }
-.nkd-ib.on[data-v-407de9d1] { background: color-mix(in srgb, var(--foreground) 14%, transparent);
+.nkd-ib.on[data-v-1ae0cb7d] { background: color-mix(in srgb, var(--foreground) 14%, transparent);
 }
-.nkd-ib svg[data-v-407de9d1] { width: 14px; height: 14px; display: block;
+.nkd-ib svg[data-v-1ae0cb7d] { width: 14px; height: 14px; display: block;
 }
-.nkd-seg[data-v-407de9d1] { display: flex; padding: 2px; border-radius: 7px; background: color-mix(in srgb, var(--foreground) 7%, transparent); flex-shrink: 0;
+.nkd-seg[data-v-1ae0cb7d] { display: flex; padding: 2px; border-radius: 7px; background: color-mix(in srgb, var(--foreground) 7%, transparent); flex-shrink: 0;
 }
-.nkd-seg button[data-v-407de9d1] { border: 0; background: transparent; color: var(--muted-foreground); padding: 2px 9px; border-radius: 5px; font: inherit; cursor: pointer;
+.nkd-seg button[data-v-1ae0cb7d] { border: 0; background: transparent; color: var(--muted-foreground); padding: 2px 9px; border-radius: 5px; font: inherit; cursor: pointer;
 }
-.nkd-seg button[data-v-407de9d1]:hover { color: var(--foreground);
+.nkd-seg button[data-v-1ae0cb7d]:hover { color: var(--foreground);
 }
-.nkd-seg button.on[data-v-407de9d1] { background: color-mix(in srgb, var(--foreground) 16%, transparent); color: var(--foreground);
-}\r
-\r
+.nkd-seg button.on[data-v-1ae0cb7d] { background: color-mix(in srgb, var(--foreground) 16%, transparent); color: var(--foreground);
+}
+
 /* Slider: set --nkd-fill (0–100%) for the filled part of the track. */
-.nkd-slider[data-v-407de9d1] { height: 14px; margin: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none;
+.nkd-slider[data-v-1ae0cb7d] { height: 14px; margin: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none;
 }
-.nkd-slider[data-v-407de9d1]::-webkit-slider-runnable-track {\r
-  height: 5px; border-radius: 3px;\r
-  background: linear-gradient(to right, var(--foreground) 0 var(--nkd-fill, 0%),\r
+.nkd-slider[data-v-1ae0cb7d]::-webkit-slider-runnable-track {
+  height: 5px; border-radius: 3px;
+  background: linear-gradient(to right, var(--foreground) 0 var(--nkd-fill, 0%),
     color-mix(in srgb, var(--foreground) 16%, transparent) var(--nkd-fill, 0%) 100%);
 }
-.nkd-slider[data-v-407de9d1]::-webkit-slider-thumb {\r
-  -webkit-appearance: none; appearance: none; margin-top: -4px; width: 13px; height: 13px;\r
+.nkd-slider[data-v-1ae0cb7d]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; margin-top: -4px; width: 13px; height: 13px;
   border-radius: 50%; background: var(--foreground); border: 1px solid var(--border); box-shadow: var(--shadow-sm);
 }
-.nkd-slider[data-v-407de9d1]::-moz-range-track { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--foreground) 16%, transparent);
+.nkd-slider[data-v-1ae0cb7d]::-moz-range-track { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--foreground) 16%, transparent);
 }
-.nkd-slider[data-v-407de9d1]::-moz-range-progress { height: 5px; border-radius: 3px; background: var(--foreground);
+.nkd-slider[data-v-1ae0cb7d]::-moz-range-progress { height: 5px; border-radius: 3px; background: var(--foreground);
 }
-.nkd-slider[data-v-407de9d1]::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: var(--foreground); border: 1px solid var(--border);
-}\r
+.nkd-slider[data-v-1ae0cb7d]::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: var(--foreground); border: 1px solid var(--border);
+}
 
-.nkd-canvas[data-v-407de9d1] { width: 100%; aspect-ratio: 400 / 160; height: auto; display: block; flex: 0 0 auto; touch-action: none;
+.nkd-canvas[data-v-1ae0cb7d] { width: 100%; aspect-ratio: 400 / 160; height: auto; display: block; flex: 0 0 auto; touch-action: none;
 }`));
       document.head.appendChild(elementStyle);
     }

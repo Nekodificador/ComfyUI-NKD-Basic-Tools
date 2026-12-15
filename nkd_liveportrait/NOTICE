@@ -22,7 +22,8 @@ What was copied, and what was deliberately left out:
   NOT copied:  utils/dependencies/insightface/ and utils/dependencies/XPose/.
                InsightFace carries a "non-commercial research purposes only"
                clause, and XPose is only needed for the animals model. Face
-               detection here is MediaPipe (Apache-2.0) instead, which keeps
-               the whole node MIT/Apache.
+               detection here is YuNet (MIT, from OpenCV's model zoo, run by
+               OpenCV's own FaceDetectorYN) instead, which keeps the whole
+               node MIT/Apache.
 
 Upstream commit: main branch as of 2026-08-20.

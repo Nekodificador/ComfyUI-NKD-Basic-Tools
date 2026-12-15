@@ -5,21 +5,22 @@
  * trap) is the source of truth: `{x, y, scale, angle}`, x/y the foreground's CENTRE as a
  * fraction of the background. This widget is a view onto it, same split as Crop's `region`.
  *
- * Pixels only exist after a run: execute() pushes a few sampled frames of both inputs
- * (`nkd-merge-source`). Until then the node says so instead of drawing a guess.
+ * Pixels only exist after a run: execute() returns a strip of sampled frames of each
+ * input in its `ui` (`nkd_mg_bg`, `nkd_mg_fg`, `nkd_mg_size`). Until then the node says
+ * so instead of drawing a guess.
  *
  * Geometry mirrors `place_matrix` in nkd_merge.py: the foreground is drawn `s` times its
  * size, `s = base(fit) * scale`, centred on (x*W, y*H) and turned `angle` degrees clockwise.
  * Keep the two in lock-step, or the node shows a placement the render doesn't produce.
  */
 import { app as comfyApp } from "../../scripts/app.js";
-import { api } from "../../scripts/api.js";
 import { findW, hideWidget, mountDomWidget } from "./domHost";
 import { checker } from "./paint";
 import { FINE_GAIN } from "./fine_drag";
 import { blendFrame, isBlended } from "./merge_blend";
 import { themeFg, themeBg, onThemeChange } from "./canvasTheme";
 import { nkdLucide } from "./nkd_modal";
+import { lastOutput, loadUiImage, sliceStrip, uiFile } from "./uiImages";
 
 const NODE_NAME = "NKDMerge";
 const EXT_NAME = "NKD.BasicTools.Merge";
@@ -27,7 +28,7 @@ const EXT_NAME = "NKD.BasicTools.Merge";
 console.log("[NKD Merge] rev 1.0.0");
 
 type T = { x: number; y: number; scale: number; angle: number };
-type Source = { bg: HTMLImageElement[]; fg: HTMLImageElement[];
+type Source = { bg: HTMLCanvasElement[]; fg: HTMLCanvasElement[];
                 bgW: number; bgH: number; fgW: number; fgH: number };
 
 const DEFAULT: T = { x: 0.5, y: 0.5, scale: 1, angle: 0 };
@@ -39,19 +40,20 @@ const notify = (id: string) => {
   for (const [node, fn] of live) if (String(node.id) === id) fn();
 };
 
-/** Called by main.ts when an `nkd-merge-source` payload arrives. */
-export function mergeSource(d: any): void {
-  const load = (b64: string) => {
-    const im = new Image();
-    im.onload = () => notify(String(d.node));
-    im.src = `data:image/webp;base64,${b64}`;
-    return im;
-  };
-  sources.set(String(d.node), {
-    bg: d.bg.map(load), fg: d.fg.map(load),
-    bgW: d.bg_size[0], bgH: d.bg_size[1], fgW: d.fg_size[0], fgH: d.fg_size[1],
-  });
-  notify(String(d.node));
+/** Read the backdrop strips out of the node's `ui` output (the `executed` event, or what
+ *  the frontend kept from the last run). */
+export async function mergeFromOutput(nodeId: string, output: any): Promise<void> {
+  const bgF = uiFile(output, "nkd_mg_bg"), fgF = uiFile(output, "nkd_mg_fg");
+  const size = output?.nkd_mg_size;
+  if (!bgF || !fgF || !Array.isArray(size) || size.length < 5) return;
+  try {
+    const [bgIm, fgIm] = await Promise.all([loadUiImage(bgF), loadUiImage(fgF)]);
+    sources.set(nodeId, {
+      bg: sliceStrip(bgIm, size[4]), fg: sliceStrip(fgIm, size[4]),
+      bgW: size[0], bgH: size[1], fgW: size[2], fgH: size[3],
+    });
+    notify(nodeId);
+  } catch { /* the node keeps saying "run once" */ }
 }
 
 const BAR_H = 30;
@@ -114,15 +116,11 @@ function baseScale(fit: string, s: Source): number {
   return Math.min(s.bgW / s.fgW, s.bgH / s.fgH);
 }
 
-/** The preview the backend kept from this node's last run, when the page has none (after
- *  a reload the run is cached and never pushes again). */
-async function fetchSource(nodeId: string): Promise<void> {
-  if (sources.has(nodeId)) return;
-  try {
-    const res = await api.fetchApi(`/nkd/merge/source?node_id=${encodeURIComponent(nodeId)}`,
-                                   { cache: "no-store" });
-    if (res.ok) mergeSource(await res.json());
-  } catch { /* no preview yet: the node says "run once" */ }
+/** After a reload: the outputs the frontend kept, if it kept any. Otherwise a run (served
+ *  from cache, so instant) sends the `ui` again. */
+function restoreSource(node: any): void {
+  const id = String(node.id);
+  if (!sources.has(id)) void mergeFromOutput(id, lastOutput(node));
 }
 
 export function registerMerge(): void {
@@ -137,6 +135,11 @@ export function registerMerge(): void {
         const r = origCreated?.apply(this, arguments);
         setupMergeWidget(this);
         return r;
+      };
+      const origExecuted = nodeType.prototype.onExecuted;
+      nodeType.prototype.onExecuted = function (this: any, output: any) {
+        origExecuted?.apply(this, arguments);
+        void mergeFromOutput(String(this.id), output);
       };
     },
   });
@@ -297,7 +300,7 @@ function setupMergeWidget(node: any): void {
     ctx.fillStyle = checker(ctx);
     ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
     const bgIm = s.bg[frame % s.bg.length];
-    if (bgIm?.complete) ctx.drawImage(bgIm, x0, y0, x1 - x0, y1 - y0);
+    if (bgIm) ctx.drawImage(bgIm, x0, y0, x1 - x0, y1 - y0);
 
     const p = placed();
     const fgIm = s.fg[frame % s.fg.length];
@@ -306,14 +309,14 @@ function setupMergeWidget(node: any): void {
     ctx.globalAlpha = findW(node, "opacity")?.value ?? 1;
     ctx.translate(ccx, ccy);
     ctx.rotate(p.a);
-    if (fgIm?.complete) ctx.drawImage(fgIm, (-p.w * k) / 2, (-p.h * k) / 2, p.w * k, p.h * k);
+    if (fgIm) ctx.drawImage(fgIm, (-p.w * k) / 2, (-p.h * k) / 2, p.w * k, p.h * k);
     ctx.restore();
 
     const mode = findW(node, "blend_mode")?.value ?? "normal";
-    if (isBlended(mode) && bgIm?.complete && fgIm?.complete) {
+    if (isBlended(mode) && bgIm && fgIm) {
       // The render blends inside the background only; redraw that area with the real maths,
       // on a scratch canvas at the preview's own resolution.
-      const ow = bgIm.naturalWidth, oh = bgIm.naturalHeight, f = ow / s.bgW;
+      const ow = bgIm.width, oh = bgIm.height, f = ow / s.bgW;
       const mk = (c: HTMLCanvasElement) => {
         c.width = ow; c.height = oh;
         return c.getContext("2d", { willReadFrequently: true })!;
@@ -603,7 +606,7 @@ function setupMergeWidget(node: any): void {
     syncFields();
     if (src()) fitMargin();
     applyPreview();
-    void fetchSource(String(node.id));
+    restoreSource(node);
   };
   const offTheme = onThemeChange(() => scheduleDraw());
   const origRemoved = node.onRemoved;
@@ -615,5 +618,5 @@ function setupMergeWidget(node: any): void {
   };
 
   syncFields();
-  requestAnimationFrame(() => { applyPreview(); draw(); void fetchSource(String(node.id)); });
+  requestAnimationFrame(() => { applyPreview(); draw(); restoreSource(node); });
 }

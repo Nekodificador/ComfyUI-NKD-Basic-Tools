@@ -33,7 +33,8 @@ thumbnail.
   scope, the `Luma` strip or `Trails` when you want to see what the grade is
   doing.
 - **`save_lut`** also writes the grade to the output folder as a `.cube` you can
-  load in Resolve, Premiere or anywhere else.
+  load in Resolve, Premiere or anywhere else. After the run the node shows a
+  `⬇ Download LUT` button, which is how you get the file on Comfy Cloud.
 
 Hue shifts don't drag brightness along with them, and colors pushed past what the
 screen can show are brought back in gracefully instead of clipping to a flat

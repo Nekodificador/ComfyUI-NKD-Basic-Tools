@@ -1,0 +1,9 @@
+# Same as [project] dependencies in pyproject.toml. Some installers (Comfy Cloud
+# among them) read only this file, so keep the two in step.
+#
+# onnxruntime runs the face landmark model (Face Crop / Mask / Stitch, Face Rig).
+# If you already have onnxruntime-gpu, skip it: both install the same `onnxruntime`
+# module and the CPU one would replace the GPU one. The landmark model is small
+# and runs fine on either.
+onnxruntime
+huggingface_hub

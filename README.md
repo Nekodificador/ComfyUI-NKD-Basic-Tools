@@ -140,6 +140,22 @@ See which blocks of a LoRA actually do the work, then shape it block by block.
 
 ---
 
+## Comfy Cloud and shared servers
+
+Every node runs on Comfy Cloud and on a ComfyUI that several people share. Three
+editors have an instant live preview that has to talk to the machine running the
+node: the blur under a spline (Vector Mask, Path Blur, Field Blur), the Face Rig,
+and the LoRA Control block list and `Save LoRA`. On a ComfyUI you run yourself they
+work as always. On a hosted server that machine is out of reach, so those editors
+show their result when the node runs instead, and LoRA Control saves to
+`output/loras/NKD/` (see [its page](docs/lora-control.md#on-comfy-cloud)).
+
+Set `COMFY_CLOUD=1` (or `NKD_LOCAL_ROUTES=0`) to switch the live previews off on a
+server of your own. Presets (Color Ramp, LoRA Control) live in ComfyUI's own
+per-user storage, so they follow you on both.
+
+---
+
 ## Credits
 
 ### Shipped with the pack

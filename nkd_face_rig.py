@@ -26,7 +26,7 @@ from typing_extensions import override
 from comfy_api.latest import ComfyExtension, io
 
 from . import nkd_face_rig_axes as axes
-from .helpers import node_id, push_source
+from .helpers import cache_key, current_client, node_id, push_source
 from .nkd_face_rig_engine import Engine
 
 NKDExpression = io.Custom("NKD_EXPRESSION")
@@ -54,10 +54,13 @@ class Expression:
         return Expression(self.exp * k, self.rot * k, self.scale * k, self.trans * k)
 
 
-# node_id -> (fingerprint, PreparedSource). One entry per node: a graph with
-# three rigs on three photos keeps three, and re-running with the same photo
-# reuses them.
+# (session, node_id) -> (fingerprint, PreparedSource). One entry per node: a
+# graph with three rigs on three photos keeps three, and re-running with the same
+# photo reuses them. Keyed by the browser session too, so the preview route never
+# hands one person's face to another who happens to have a node "5". Bounded: a
+# PreparedSource holds feature volumes, and a shared server sees many sessions.
 _SOURCES: dict = {}
+_SOURCES_MAX = 6
 
 
 def _fingerprint(rgb: np.ndarray, crop_factor: float, face_index: int) -> str:
@@ -65,21 +68,27 @@ def _fingerprint(rgb: np.ndarray, crop_factor: float, face_index: int) -> str:
                            salt=b"nkdfacerig").hexdigest() + ":%.3f:%d" % (crop_factor, face_index)
 
 
-def prepared_source(node_id, rgb: np.ndarray, crop_factor: float, face_index: int = 0):
-    """The cached `PreparedSource` for this node, rebuilt only when it must be."""
-    key = str(node_id)
+def prepared_source(node_id, rgb: np.ndarray, crop_factor: float, face_index: int = 0,
+                    client=None):
+    """The cached `PreparedSource` for this node, rebuilt only when it must be.
+    `client` is the browser session; None = the one whose prompt is executing."""
+    key = cache_key(node_id, client or current_client())
     fp = _fingerprint(rgb, crop_factor, face_index)
     hit = _SOURCES.get(key)
     if hit is not None and hit[0] == fp:
         return hit[1]
     src = Engine.get().prepare(rgb, crop_factor, face_index)
+    _SOURCES.pop(key, None)
     _SOURCES[key] = (fp, src)
+    while len(_SOURCES) > _SOURCES_MAX:
+        _SOURCES.pop(next(iter(_SOURCES)))
     return src
 
 
-def cached_source(node_id):
-    """Whatever this node last prepared, or None. Used by the preview route."""
-    hit = _SOURCES.get(str(node_id))
+def cached_source(node_id, client=None):
+    """Whatever this node last prepared for this session, or None. Used by the
+    preview route, which passes the session the request came from."""
+    hit = _SOURCES.get(cache_key(node_id, client))
     return hit[1] if hit else None
 
 
