@@ -1,0 +1,812 @@
+{
+ "id": "b0d291ce-e5ab-4d29-9a9b-5706c4d639b7",
+ "revision": 0,
+ "last_node_id": 8,
+ "last_link_id": 9,
+ "nodes": [
+  {
+   "id": 1,
+   "type": "LoadImage",
+   "pos": [
+    0,
+    0
+   ],
+   "size": [
+    270,
+    314
+   ],
+   "flags": {},
+   "order": 0,
+   "mode": 0,
+   "properties": {
+    "Node name for S&R": "LoadImage"
+   },
+   "inputs": [
+    {
+     "localized_name": "imagen",
+     "name": "image",
+     "type": "COMBO",
+     "widget": {
+      "name": "image"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "IMAGEN",
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "links": [
+      1
+     ]
+    },
+    {
+     "localized_name": "MASK",
+     "name": "MASK",
+     "type": "MASK",
+     "links": null
+    }
+   ],
+   "widgets_values": [
+    "example.png",
+    "image"
+   ],
+   "widgets_values_named": {
+    "image": "example.png",
+    "upload": "image"
+   }
+  },
+  {
+   "id": 2,
+   "type": "NKDVectorMask",
+   "pos": [
+    340,
+    0
+   ],
+   "size": [
+    270,
+    150
+   ],
+   "flags": {},
+   "order": 1,
+   "mode": 0,
+   "properties": {
+    "Node name for S&R": "NKDVectorMask",
+    "nkdSchema": 1
+   },
+   "inputs": [
+    {
+     "localized_name": "image",
+     "name": "image",
+     "type": "IMAGE",
+     "link": 1
+    },
+    {
+     "localized_name": "Expand / Contract",
+     "name": "expand",
+     "type": "INT",
+     "widget": {
+      "name": "expand"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "Feather",
+     "name": "feather",
+     "type": "INT",
+     "widget": {
+      "name": "feather"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "Invert",
+     "name": "invert",
+     "type": "BOOLEAN",
+     "widget": {
+      "name": "invert"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "mask",
+     "name": "mask",
+     "type": "MASK",
+     "links": [
+      2
+     ]
+    },
+    {
+     "localized_name": "image",
+     "name": "image",
+     "type": "IMAGE",
+     "links": [
+      3
+     ]
+    }
+   ],
+   "widgets_values": [
+    "{\"v\":1,\"t\":0,\"aspect\":1,\"shapes\":[{\"type\":\"bezier\",\"closed\":true,\"op\":\"add\",\"feather\":0,\"pts\":[{\"x\":0.36,\"y\":0.4,\"corner\":true},{\"x\":0.64,\"y\":0.4,\"corner\":true},{\"x\":0.72,\"y\":0.98,\"corner\":true},{\"x\":0.28,\"y\":0.98,\"corner\":true}],\"poly\":[[0.36,0.4],[0.64,0.4],[0.72,0.98],[0.28,0.98]]}]}",
+    0,
+    0,
+    false
+   ],
+   "widgets_values_named": {
+    "shapes": "{\"v\":1,\"t\":0,\"aspect\":1,\"shapes\":[{\"type\":\"bezier\",\"closed\":true,\"op\":\"add\",\"feather\":0,\"pts\":[{\"x\":0.36,\"y\":0.4,\"corner\":true},{\"x\":0.64,\"y\":0.4,\"corner\":true},{\"x\":0.72,\"y\":0.98,\"corner\":true},{\"x\":0.28,\"y\":0.98,\"corner\":true}],\"poly\":[[0.36,0.4],[0.64,0.4],[0.72,0.98],[0.28,0.98]]}]}",
+    "expand": 0,
+    "feather": 0,
+    "invert": false
+   }
+  },
+  {
+   "id": 3,
+   "type": "NKDMaskOps",
+   "pos": [
+    680,
+    0
+   ],
+   "size": [
+    210,
+    386
+   ],
+   "flags": {},
+   "order": 2,
+   "mode": 0,
+   "properties": {
+    "Node name for S&R": "NKDMaskOps",
+    "nkdSchema": 1
+   },
+   "inputs": [
+    {
+     "localized_name": "mask",
+     "name": "mask",
+     "type": "MASK",
+     "link": 2
+    },
+    {
+     "localized_name": "Invert",
+     "name": "invert",
+     "type": "BOOLEAN",
+     "widget": {
+      "name": "invert"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "Black Point",
+     "name": "black_point",
+     "type": "FLOAT",
+     "widget": {
+      "name": "black_point"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "White Point",
+     "name": "white_point",
+     "type": "FLOAT",
+     "widget": {
+      "name": "white_point"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "Remove Specks",
+     "name": "despeckle",
+     "type": "INT",
+     "widget": {
+      "name": "despeckle"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "Fill Holes",
+     "name": "fill_holes",
+     "type": "BOOLEAN",
+     "widget": {
+      "name": "fill_holes"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "Close Gaps",
+     "name": "close_gaps",
+     "type": "INT",
+     "widget": {
+      "name": "close_gaps"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "Expand In Time",
+     "name": "temporal_expand",
+     "type": "INT",
+     "widget": {
+      "name": "temporal_expand"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "Smooth In Time",
+     "name": "temporal_smooth",
+     "type": "INT",
+     "widget": {
+      "name": "temporal_smooth"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "Expand / Contract",
+     "name": "expand",
+     "type": "INT",
+     "widget": {
+      "name": "expand"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "Blockify",
+     "name": "blockify",
+     "type": "INT",
+     "widget": {
+      "name": "blockify"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "Block Coverage",
+     "name": "blockify_threshold",
+     "type": "FLOAT",
+     "widget": {
+      "name": "blockify_threshold"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "Feather",
+     "name": "feather",
+     "type": "INT",
+     "widget": {
+      "name": "feather"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "Edge Low",
+     "name": "edge_low",
+     "type": "FLOAT",
+     "widget": {
+      "name": "edge_low"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "Edge High",
+     "name": "edge_high",
+     "type": "FLOAT",
+     "widget": {
+      "name": "edge_high"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "vae",
+     "name": "vae",
+     "shape": 7,
+     "type": "VAE",
+     "link": null
+    },
+    {
+     "localized_name": "model",
+     "name": "model",
+     "shape": 7,
+     "type": "MODEL",
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "mask",
+     "name": "mask",
+     "type": "MASK",
+     "links": [
+      4
+     ]
+    },
+    {
+     "localized_name": "mask_inverted",
+     "name": "mask_inverted",
+     "type": "MASK",
+     "links": null
+    },
+    {
+     "localized_name": "latent_mask",
+     "name": "latent_mask",
+     "type": "MASK",
+     "links": null
+    }
+   ],
+   "widgets_values": [
+    false,
+    0,
+    1,
+    0,
+    false,
+    0,
+    0,
+    0,
+    8,
+    0,
+    0.5,
+    12,
+    0,
+    1
+   ],
+   "widgets_values_named": {
+    "invert": false,
+    "black_point": 0,
+    "white_point": 1,
+    "despeckle": 0,
+    "fill_holes": false,
+    "close_gaps": 0,
+    "temporal_expand": 0,
+    "temporal_smooth": 0,
+    "expand": 8,
+    "blockify": 0,
+    "blockify_threshold": 0.5,
+    "feather": 12,
+    "edge_low": 0,
+    "edge_high": 1
+   }
+  },
+  {
+   "id": 4,
+   "type": "NKDMaskPainter",
+   "pos": [
+    960,
+    0
+   ],
+   "size": [
+    210,
+    428
+   ],
+   "flags": {},
+   "order": 3,
+   "mode": 0,
+   "properties": {
+    "Node name for S&R": "NKDMaskPainter",
+    "nkdSchema": 1,
+    "nkdPaintTool": "brush",
+    "nkdPaintColor": "#ffffff",
+    "nkdPaintSize": 24,
+    "nkdPaintOpacity": 1,
+    "nkdPaintHardness": 0.8,
+    "nkdPaintBase": 1,
+    "nkdPaintLasso": false,
+    "nkdMaskView": "overlay"
+   },
+   "inputs": [
+    {
+     "localized_name": "images",
+     "name": "images",
+     "type": "IMAGE",
+     "link": 3
+    },
+    {
+     "localized_name": "On Image Change",
+     "name": "on_image_change",
+     "type": "COMBO",
+     "widget": {
+      "name": "on_image_change"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "Mask Input Mode",
+     "name": "mask_input_mode",
+     "type": "COMBO",
+     "widget": {
+      "name": "mask_input_mode"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "mask",
+     "name": "mask",
+     "shape": 7,
+     "type": "MASK",
+     "link": 4
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "IMAGEN",
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "links": [
+      5
+     ]
+    },
+    {
+     "localized_name": "MASK",
+     "name": "MASK",
+     "type": "MASK",
+     "links": [
+      7,
+      9
+     ]
+    },
+    {
+     "localized_name": "MASK (inverted)",
+     "name": "MASK (inverted)",
+     "type": "MASK",
+     "links": null
+    }
+   ],
+   "widgets_values": [
+    "",
+    "clear_mask",
+    "Add",
+    ""
+   ],
+   "widgets_values_named": {
+    "image": "",
+    "on_image_change": "clear_mask",
+    "mask_input_mode": "Add",
+    "nkd_paint_editor": ""
+   }
+  },
+  {
+   "id": 5,
+   "type": "NKDPaint",
+   "pos": [
+    1240,
+    0
+   ],
+   "size": [
+    210,
+    468
+   ],
+   "flags": {},
+   "order": 4,
+   "mode": 0,
+   "properties": {
+    "Node name for S&R": "NKDPaint",
+    "nkdSchema": 1,
+    "nkdPaintTool": "brush",
+    "nkdPaintColor": "#ffffff",
+    "nkdPaintSize": 24,
+    "nkdPaintOpacity": 1,
+    "nkdPaintHardness": 0.8,
+    "nkdPaintBase": 1,
+    "nkdPaintLasso": false
+   },
+   "inputs": [
+    {
+     "localized_name": "Width",
+     "name": "width",
+     "type": "INT",
+     "widget": {
+      "name": "width"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "Height",
+     "name": "height",
+     "type": "INT",
+     "widget": {
+      "name": "height"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "Background",
+     "name": "bg_color",
+     "type": "COLOR",
+     "widget": {
+      "name": "bg_color"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "Scribble Mode",
+     "name": "controlnet",
+     "type": "BOOLEAN",
+     "widget": {
+      "name": "controlnet"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "image",
+     "name": "image",
+     "shape": 7,
+     "type": "IMAGE",
+     "link": 5
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "image",
+     "name": "image",
+     "type": "IMAGE",
+     "links": null
+    },
+    {
+     "localized_name": "painted",
+     "name": "painted",
+     "type": "IMAGE",
+     "links": [
+      6
+     ]
+    },
+    {
+     "localized_name": "strokes",
+     "name": "strokes",
+     "type": "IMAGE",
+     "links": null
+    },
+    {
+     "localized_name": "mask",
+     "name": "mask",
+     "type": "MASK",
+     "links": null
+    },
+    {
+     "localized_name": "inverted mask",
+     "name": "inverted mask",
+     "type": "MASK",
+     "links": null
+    }
+   ],
+   "widgets_values": [
+    "",
+    1024,
+    1024,
+    "#000000",
+    false,
+    ""
+   ],
+   "widgets_values_named": {
+    "layer": "",
+    "width": 1024,
+    "height": 1024,
+    "bg_color": "#000000",
+    "controlnet": false,
+    "nkd_paint_editor": ""
+   }
+  },
+  {
+   "id": 6,
+   "type": "NKDGradientMap",
+   "pos": [
+    1520,
+    0
+   ],
+   "size": [
+    380,
+    468
+   ],
+   "flags": {},
+   "order": 6,
+   "mode": 0,
+   "properties": {
+    "Node name for S&R": "NKDGradientMap",
+    "nkdSchema": 1
+   },
+   "inputs": [
+    {
+     "localized_name": "image",
+     "name": "image",
+     "type": "IMAGE",
+     "link": 6
+    },
+    {
+     "localized_name": "Invert",
+     "name": "invert",
+     "type": "BOOLEAN",
+     "widget": {
+      "name": "invert"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "Strength",
+     "name": "strength",
+     "type": "FLOAT",
+     "widget": {
+      "name": "strength"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "mask",
+     "name": "mask",
+     "shape": 7,
+     "type": "MASK",
+     "link": 7
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "image",
+     "name": "image",
+     "type": "IMAGE",
+     "links": [
+      8
+     ]
+    },
+    {
+     "localized_name": "mask",
+     "name": "mask",
+     "type": "MASK",
+     "links": null
+    }
+   ],
+   "widgets_values": [
+    "{\"stops\":[{\"pos\":0,\"color\":\"#102040\"},{\"pos\":1,\"color\":\"#ffd166\"}]}",
+    false,
+    1,
+    "",
+    "{\"stops\":[{\"pos\":0,\"color\":\"#102040\"},{\"pos\":1,\"color\":\"#ffd166\"}]}"
+   ],
+   "widgets_values_named": {
+    "ramp": "{\"stops\":[{\"pos\":0,\"color\":\"#102040\"},{\"pos\":1,\"color\":\"#ffd166\"}]}",
+    "invert": false,
+    "strength": 1,
+    "gradmap_preview": "",
+    "ramp_editor": "{\"stops\":[{\"pos\":0,\"color\":\"#102040\"},{\"pos\":1,\"color\":\"#ffd166\"}]}"
+   }
+  },
+  {
+   "id": 7,
+   "type": "PreviewImage",
+   "pos": [
+    1970,
+    0
+   ],
+   "size": [
+    190.550390625,
+    26
+   ],
+   "flags": {},
+   "order": 7,
+   "mode": 0,
+   "properties": {
+    "Node name for S&R": "PreviewImage"
+   },
+   "inputs": [
+    {
+     "localized_name": "imágenes",
+     "name": "images",
+     "type": "IMAGE",
+     "link": 8
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "images",
+     "name": "images",
+     "type": "IMAGE",
+     "links": null
+    }
+   ]
+  },
+  {
+   "id": 8,
+   "type": "MaskPreview",
+   "pos": [
+    1970,
+    96
+   ],
+   "size": [
+    184.780859375,
+    26
+   ],
+   "flags": {},
+   "order": 5,
+   "mode": 0,
+   "properties": {
+    "Node name for S&R": "MaskPreview"
+   },
+   "inputs": [
+    {
+     "localized_name": "máscara",
+     "name": "mask",
+     "type": "MASK",
+     "link": 9
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "mask",
+     "name": "mask",
+     "type": "MASK",
+     "links": null
+    }
+   ]
+  }
+ ],
+ "links": [
+  [
+   1,
+   1,
+   0,
+   2,
+   0,
+   "IMAGE"
+  ],
+  [
+   2,
+   2,
+   0,
+   3,
+   0,
+   "MASK"
+  ],
+  [
+   3,
+   2,
+   1,
+   4,
+   0,
+   "IMAGE"
+  ],
+  [
+   4,
+   3,
+   0,
+   4,
+   3,
+   "MASK"
+  ],
+  [
+   5,
+   4,
+   0,
+   5,
+   4,
+   "IMAGE"
+  ],
+  [
+   6,
+   5,
+   1,
+   6,
+   0,
+   "IMAGE"
+  ],
+  [
+   7,
+   4,
+   1,
+   6,
+   3,
+   "MASK"
+  ],
+  [
+   8,
+   6,
+   0,
+   7,
+   0,
+   "IMAGE"
+  ],
+  [
+   9,
+   4,
+   1,
+   8,
+   0,
+   "MASK"
+  ]
+ ],
+ "groups": [],
+ "config": {},
+ "extra": {},
+ "version": 0.4
+}
