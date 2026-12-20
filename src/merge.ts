@@ -20,7 +20,7 @@ import { FINE_GAIN } from "./fine_drag";
 import { blendFrame, isBlended } from "./merge_blend";
 import { themeFg, themeBg, onThemeChange } from "./canvasTheme";
 import { nkdLucide } from "./nkd_modal";
-import { lastOutput, loadUiImage, sliceStrip, uiFile } from "./uiImages";
+import { lastOutput, loadUiImage, readable, sliceStrip, uiFile } from "./uiImages";
 
 const NODE_NAME = "NKDMerge";
 const EXT_NAME = "NKD.BasicTools.Merge";
@@ -29,7 +29,8 @@ console.log("[NKD Merge] rev 1.0.0");
 
 type T = { x: number; y: number; scale: number; angle: number };
 type Source = { bg: HTMLCanvasElement[]; fg: HTMLCanvasElement[];
-                bgW: number; bgH: number; fgW: number; fgH: number };
+                bgW: number; bgH: number; fgW: number; fgH: number;
+                readable: boolean };   // its pixels, for the blend modes
 
 const DEFAULT: T = { x: 0.5, y: 0.5, scale: 1, angle: 0 };
 const sources = new Map<string, Source>();
@@ -51,6 +52,7 @@ export async function mergeFromOutput(nodeId: string, output: any): Promise<void
     sources.set(nodeId, {
       bg: sliceStrip(bgIm, size[4]), fg: sliceStrip(fgIm, size[4]),
       bgW: size[0], bgH: size[1], fgW: size[2], fgH: size[3],
+      readable: readable(bgIm) && readable(fgIm),
     });
     notify(nodeId);
   } catch { /* the node keeps saying "run once" */ }
@@ -313,7 +315,7 @@ function setupMergeWidget(node: any): void {
     ctx.restore();
 
     const mode = findW(node, "blend_mode")?.value ?? "normal";
-    if (isBlended(mode) && bgIm && fgIm) {
+    if (isBlended(mode) && bgIm && fgIm && s.readable) {
       // The render blends inside the background only; redraw that area with the real maths,
       // on a scratch canvas at the preview's own resolution.
       const ow = bgIm.width, oh = bgIm.height, f = ow / s.bgW;

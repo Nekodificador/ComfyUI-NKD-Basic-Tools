@@ -4,7 +4,9 @@ Transport mirrors ComfyUI core's Painter (comfy_extras/nodes_painter.py): the
 frontend paints an RGBA layer, uploads it as a PNG to `input/nkd_paint/` and only
 the filename crosses in the socketless `layer` string. The filename is the SHA-1
 of the PNG, so the default execution cache keys on the content for free and no
-fingerprint hook is needed. Compositing happens here, never in the browser.
+fingerprint hook is needed. On a server that is not the user's own the prompt (never
+the saved workflow) carries the PNG itself as a `data:` URL instead of the name.
+Compositing happens here, never in the browser.
 """
 from __future__ import annotations
 
@@ -15,11 +17,7 @@ from PIL import Image
 from typing_extensions import override
 from comfy_api.latest import ComfyExtension, io
 
-import os
-import folder_paths
-import node_helpers
-
-from .helpers import node_id, push_source, _safe_annotated_path
+from .helpers import node_id, open_layer, source_ui
 
 
 def _hex_rgb(hex_color: str) -> tuple[float, float, float]:
@@ -83,24 +81,23 @@ class NKDPaint(io.ComfyNode):
             base = _solid(h, w, bg)
 
         # Clone copies these pixels, so they come at the layer's own size (≤2048), area-resampled:
-        # push_source's stride would send a 2100 px base at 1050.
+        # source_ui's stride would send a 2100 px base at 1050.
         frame = base
         if max(h, w) > 2048:
             k = 2048 / max(h, w)
             frame = F.interpolate(base.movedim(-1, 1), size=(round(h * k), round(w * k)), mode="area").movedim(1, -1)
-        push_source(node_id(cls, unique_id), frame, event="nkd-paint-source", max_side=2048)
+        shown = source_ui(node_id(cls, unique_id), frame, max_side=2048)
+        if shown:
+            shown["nkd_src_size"] = [w, h]
 
         stroke_bg = _solid(h, w, (0.0, 0.0, 0.0) if controlnet else bg)
 
         layer = (layer or "").strip()
         if not layer:
             empty = torch.zeros((1, h, w), dtype=torch.float32)
-            return io.NodeOutput(base, base, stroke_bg, empty, 1.0 - empty)
+            return io.NodeOutput(base, base, stroke_bg, empty, 1.0 - empty, ui=shown)
 
-        path = _safe_annotated_path(layer)   # only inside ComfyUI's input / output / temp
-        if not path or not os.path.isfile(path):
-            raise ValueError(f"😺NKD Paint: layer file not found in ComfyUI's input/output/temp folders: {layer!r}")
-        png = node_helpers.pillow(Image.open, path).convert("RGBA")
+        png = open_layer(layer, "😺NKD Painter Node")
         if png.size != (w, h):
             png = png.resize((w, h), Image.LANCZOS)
         arr = torch.from_numpy(np.asarray(png, dtype=np.float32) / 255.0).unsqueeze(0)  # [1,H,W,4]
@@ -116,7 +113,7 @@ class NKDPaint(io.ComfyNode):
             # Straight (unpremultiplied) colour: pair with `mask` in Join Image with Alpha and
             # the soft edges come out clean instead of darkened by bg_color.
             strokes = torch.where(a > 0, rgb, stroke_bg)
-        return io.NodeOutput(base, blended, strokes, a[..., 0], 1.0 - a[..., 0])
+        return io.NodeOutput(base, blended, strokes, a[..., 0], 1.0 - a[..., 0], ui=shown)
 
 
 class NKDPaintExtension(ComfyExtension):

@@ -180,8 +180,22 @@ export interface FaceRigMount {
   /** The upstream picture changed (new file, new run): resend the frame so
    *  the backend re-prepares. Fingerprinted, so a false alarm costs nothing. */
   refreshSource(): void;
+  /** The node ran: ask the live preview for a frame or, where there is none, show what the
+   *  run returned (`nkd_fr_face`, `nkd_fr_rig` in nkd_face_rig.py). */
+  showRun(face: HTMLImageElement, info: RunInfo): void;
   destroy(): void;
 }
+
+export interface RunInfo {
+  anchors: Record<string, [number, number]>;
+  outlines: Record<string, [number, number][]>;
+  settled: boolean;
+  crop_valid: number[];
+  axes: AxisInfo[];
+}
+
+const NO_FACE = "could not lock onto a face: the controls may not line up. " +
+  "A closer portrait, or a larger Crop Factor, usually fixes it.";
 
 export function mountFaceRig(host: HTMLElement, opts: FaceRigOpts): FaceRigMount {
   ensureNkdModalStyles();          // the shared button/slider/label classes
@@ -357,7 +371,25 @@ export function mountFaceRig(host: HTMLElement, opts: FaceRigOpts): FaceRigMount
     void pump();
   }
 
-  let noRoute = false;   // set once the preview route answers 404 (hosted server)
+  let noRoute = false;   // set once the preview route turns out to be missing (hosted server)
+  let ran: { face: HTMLImageElement; info: RunInfo } | null = null;
+
+  // Without the live preview, the last run's face is what the handles sit on.
+  function showLastRun() {
+    if (!ran) {
+      warn.textContent = "";
+      status.textContent = "run once to load the face";
+      drawAll();
+      return;
+    }
+    frameImg = ran.face;
+    ({ anchors, outlines } = ran.info);
+    cropValid = ran.info.crop_valid;
+    for (const a of ran.info.axes) axisInfo.set(a.name, a);
+    warn.textContent = ran.info.settled ? "" : NO_FACE;
+    layout();
+    drawAll();
+  }
 
   async function pump() {
     while (wanted) {
@@ -374,7 +406,11 @@ export function mountFaceRig(host: HTMLElement, opts: FaceRigOpts): FaceRigMount
         drawAll();
         break;
       }
-      if (noRoute) break;
+      if (noRoute) {
+        showLastRun();
+        if (ran) status.textContent = "run to see this pose";
+        break;
+      }
       inflight = true;
       loadingSoon();
       const t0 = performance.now();
@@ -405,7 +441,7 @@ export function mountFaceRig(host: HTMLElement, opts: FaceRigOpts): FaceRigMount
           // yourself. On a hosted one, the node's own output is the preview.
           noRoute = true;
           status.textContent = "";
-          warn.textContent = "live preview only on a local ComfyUI · run the node to see the result";
+          showLastRun();
           break;
         }
         if (!res.ok) { warn.textContent = `preview failed (HTTP ${res.status})`; break; }
@@ -729,7 +765,8 @@ export function mountFaceRig(host: HTMLElement, opts: FaceRigOpts): FaceRigMount
       ctx.fillStyle = "rgba(255,255,255,0.25)";
       ctx.font = "12px system-ui, sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText("connect an image", view.size / 2, view.size / 2);
+      ctx.fillText(noRoute && opts.hasSource?.() ? "run the node to load the face" : "connect an image",
+                   view.size / 2, view.size / 2);
       ctx.textAlign = "left";
     }
     drawOverlay(true);
@@ -1083,6 +1120,12 @@ export function mountFaceRig(host: HTMLElement, opts: FaceRigOpts): FaceRigMount
       sentPrep = null;                // forces the frame onto the next request
       askedForRun = false;            // a new picture deserves a new attempt
       requestRender("final");
+    },
+    showRun(face: HTMLImageElement, info: RunInfo) {
+      ran = { face, info };
+      if (!noRoute) { requestRender("final"); return; }
+      status.textContent = "";
+      if (!opts.hasSource || opts.hasSource()) showLastRun();
     },
     setJson(json: string) {
       const p = state.p;              // the dials belong to the node widgets

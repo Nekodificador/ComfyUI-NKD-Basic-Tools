@@ -17,14 +17,19 @@ export interface ColorWarpViewerOpts {
   image: HTMLImageElement | HTMLCanvasElement | null;
   mesh: string;
   onChange?: (json: string) => void;
-  onClose?: (json: string) => void;
+  /** `edited`: the mesh is not the one it opened with. */
+  onClose?: (json: string, edited: boolean) => void;
+  /** Run the node, to get a picture that only exists once the graph has run. */
+  onRun?: () => void;
 }
 
 export interface ColorWarpViewerHandle {
-  // Feed a resolved frame after open (e.g. the nkd-colorwarp-source push event).
+  // Feed a resolved frame after open (e.g. the one a run returned).
   // scatter16: optional 16-bit RGB companion for a quantization-free cloud.
   setImage(src: CanvasImageSource, w: number, h: number,
            scatter16?: { data: Uint16Array; width: number; height: number }): void;
+  /** There is no picture to show: offer to run the node for one. */
+  offerRun(): void;
   close(): void;
 }
 
@@ -90,7 +95,10 @@ export function openColorWarpViewer(opts: ColorWarpViewerOpts): ColorWarpViewerH
   catch { mesh = meshIdentity(12, 6, wheelColumnHues(12)); }
   if (DEBUG_GRID) mesh = meshIdentity(6, 4, wheelColumnHues(6));
 
+  let opened = "";   // the mesh as the editor first shows it
+
   let sourceCanvas = toCanvas(opts.image);
+  let runBtn: HTMLButtonElement | null = null;
 
   // --- Shell: the shared modal. Any way out saves, except a programmatic close. --------
   let silent = false;
@@ -100,7 +108,7 @@ export function openColorWarpViewer(opts: ColorWarpViewerOpts): ColorWarpViewerH
     onClose: () => {
       const json = meshJson(mesh);
       teardown();
-      if (!silent) opts.onClose?.(json);
+      if (!silent) opts.onClose?.(json, json !== opened);
     },
   });
   const body = modal.body;
@@ -234,7 +242,8 @@ export function openColorWarpViewer(opts: ColorWarpViewerOpts): ColorWarpViewerH
     else preview.clearMask();
   };
 
-  grid.setMesh(mesh);
+  grid.setMesh(mesh);          // gives an untouched mesh this wheel's columns
+  opened = meshJson(mesh);
   preview.setMesh(mesh);
   scope.setMesh(mesh);
   if (sourceCanvas) {
@@ -424,12 +433,23 @@ export function openColorWarpViewer(opts: ColorWarpViewerOpts): ColorWarpViewerH
              scatter16?: { data: Uint16Array; width: number; height: number }) {
       const c = toCanvas(src, w, h);
       if (!c) return;
+      runBtn?.remove();
+      runBtn = null;
       sourceCanvas = c;
       grid.setSource(c);
       grid.setScatter16(scatter16 ?? null);
       preview.setSource(c);
       scope.setSource(c, scatter16 ?? null);
       render();
+    },
+    offerRun() {
+      if (sourceCanvas || runBtn || !opts.onRun) return;
+      const b = runBtn = document.createElement("button");
+      b.className = "nkd-modal-btn run";
+      b.textContent = "Run node to load the image";
+      b.style.cssText = "position:absolute;left:0;right:0;top:50%;margin:0 auto;width:fit-content;z-index:4;";
+      b.onclick = () => { b.disabled = true; b.textContent = "Running…"; opts.onRun!(); };
+      previewCanvas.parentElement!.appendChild(b);
     },
     close() { destroy(); },
   };

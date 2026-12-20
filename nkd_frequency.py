@@ -24,9 +24,9 @@ from typing_extensions import override
 from comfy_api.latest import ComfyExtension, io
 
 try:
-    from .helpers import _luminance, _resize_mask, _srgb_to_linear, _linear_to_srgb, send_to_client
+    from .helpers import _luminance, _resize_mask, _srgb_to_linear, _linear_to_srgb, temp_image_ref
 except ImportError:  # standalone (tests) vs. package (ComfyUI) import context
-    from helpers import _luminance, _resize_mask, _srgb_to_linear, _linear_to_srgb, send_to_client
+    from helpers import _luminance, _resize_mask, _srgb_to_linear, _linear_to_srgb, temp_image_ref
 
 _EPS = 1e-6
 
@@ -142,36 +142,33 @@ def _to_nhwc(x: torch.Tensor) -> torch.Tensor:
     return x.permute(0, 2, 3, 1).contiguous()
 
 
-def _send_source_to_widget(unique_id, image: torch.Tensor,
-                           event: str = "nkd-freq-source", mask: torch.Tensor | None = None) -> None:
-    """Push the RESOLVED input image (post resize/subgraph) to this node's live
-    preview widget, so partial-executing the node loads the image into the
-    preview even when the source isn't a directly-connected Load Image. Sends
-    raw RGB bytes (≤512px) as base64 — no ui.PreviewImage, so no thumbnails.
-    `src_width`/`src_height` carry the FULL resolution the node actually renders
-    at, so a preview can scale radius-like params to its own downscale.
-    `mask`, when given, rides along at the same preview size as one byte per
-    pixel, so a mask from any source shows in the preview."""
-    if not unique_id:
-        return
-    import base64
-    t = image[0:1, ..., :3]
-    h, w = int(t.shape[1]), int(t.shape[2])
-    scale = min(512.0 / h, 512.0 / w, 1.0)
-    s = t.permute(0, 3, 1, 2).float()
-    if scale < 1.0:
-        s = F.interpolate(s, size=(int(h * scale), int(w * scale)), mode="area")
-    s = s.squeeze(0).permute(1, 2, 0)  # HWC
-    ph, pw = int(s.shape[0]), int(s.shape[1])
-    arr = s.clamp(0.0, 1.0).mul(255).byte().cpu().numpy()
-    payload = {"node_id": unique_id, "img": base64.b64encode(arr.tobytes()).decode("ascii"),
-               "width": pw, "height": ph, "src_width": w, "src_height": h}
-    if mask is not None:
-        m = (mask if mask.dim() == 3 else mask.unsqueeze(0))[0:1].unsqueeze(1).float()
-        m = F.interpolate(m, size=(ph, pw), mode="bilinear", align_corners=False)
-        payload["mask"] = base64.b64encode(
-            m.clamp(0.0, 1.0).mul(255).byte().cpu().numpy().tobytes()).decode("ascii")
-    send_to_client(event, payload)
+def preview_source_ui(image: torch.Tensor, mask: torch.Tensor | None = None) -> dict:
+    """The RESOLVED input image (post resize/subgraph) as `ui` items for this node's
+    live preview widget, so partial-executing the node loads the image into the
+    preview even when the source isn't a directly-connected Load Image. `nkd_src` is
+    the first frame at <=512px; under its own key, so no thumbnail shows on the node.
+    `nkd_src_size` carries the FULL resolution the node actually renders at, so a
+    preview can scale radius-like params to its own downscale.
+    `nkd_src_mask`, when a mask is given, is it at the same preview size, so a mask
+    from any source shows in the preview. Never raises."""
+    try:
+        t = image[0:1, ..., :3]
+        h, w = int(t.shape[1]), int(t.shape[2])
+        scale = min(512.0 / h, 512.0 / w, 1.0)
+        s = t.permute(0, 3, 1, 2).float()
+        if scale < 1.0:
+            s = F.interpolate(s, size=(max(1, int(h * scale)), max(1, int(w * scale))), mode="area")
+        s = s.squeeze(0).permute(1, 2, 0)  # HWC
+        arr = s.clamp(0.0, 1.0).mul(255).byte().cpu().numpy()
+        out = {"nkd_src": [temp_image_ref(arr, "nkd_src", compress_level=1)], "nkd_src_size": [w, h]}
+        if mask is not None:
+            m = (mask if mask.dim() == 3 else mask.unsqueeze(0))[0:1].unsqueeze(1).float()
+            m = F.interpolate(m, size=arr.shape[:2], mode="bilinear", align_corners=False)
+            out["nkd_src_mask"] = [temp_image_ref(
+                m[0, 0].clamp(0.0, 1.0).mul(255).byte().cpu().numpy(), "nkd_src_mask", compress_level=1)]
+        return out
+    except Exception:
+        return {}
 
 
 class NKDFrequencySeparate(io.ComfyNode):
@@ -284,8 +281,7 @@ class NKDFrequencySeparate(io.ComfyNode):
         hf_masked_out = _to_nhwc(hf_masked).to(image.device)
         # Feed the resolved input to the live preview widget (partial-execution
         # loads the image even when it arrives via a resize/subgraph).
-        _send_source_to_widget(getattr(getattr(cls, "hidden", None), "unique_id", None), image)
-        return io.NodeOutput(hf_out, lf_out, hf_masked_out)
+        return io.NodeOutput(hf_out, lf_out, hf_masked_out, ui=preview_source_ui(image))
 
 
 class NKDFrequencyCombine(io.ComfyNode):

@@ -6,7 +6,7 @@ from comfy_api.latest import ComfyExtension, io
 
 from .nkd_color_ramp import _DEFAULT_RAMP, _parse_interp, _parse_ramp, _sample_ramp
 from .helpers import _luminance, _resize_mask
-from .nkd_frequency import _send_source_to_widget
+from .nkd_frequency import preview_source_ui
 
 
 class NKDGradientMap(io.ComfyNode):
@@ -76,9 +76,7 @@ class NKDGradientMap(io.ComfyNode):
         # Feed the resolved input to the live preview widget (it applies the
         # ramp client-side); partial-execution loads the image even when it
         # arrives via a resize/subgraph.
-        _send_source_to_widget(getattr(getattr(cls, "hidden", None), "unique_id", None),
-                               image, event="nkd-gradmap-source", mask=mask)
-        return io.NodeOutput(out, mask_out)
+        return io.NodeOutput(out, mask_out, ui=preview_source_ui(image, mask))
 
 
 class NKDGradientMapExtension(ComfyExtension):

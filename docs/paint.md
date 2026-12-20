@@ -84,7 +84,9 @@ Each time you finish a stroke the layer is saved as a PNG under
 `ComfyUI/input/nkd_paint/`, and only that filename is stored in the workflow. The
 name is a hash of the picture, so an unchanged layer is a cache hit and the graph
 doesn't re-run the node. It also means the drawing travels with the ComfyUI
-install, like a Load Image file, not inside the workflow JSON. Old layers you no
+install, like a Load Image file, not inside the workflow JSON. On a hosted service
+such as Comfy Cloud the layer also goes along with each run, so the images you save
+there carry it in their metadata. Old layers you no
 longer reference stay in that folder until you delete them.
 
 <br clear="left">

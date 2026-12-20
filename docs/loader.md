@@ -57,6 +57,13 @@ links: whoever opens the workflow is offered the models it needs with a download
 button, which a single opaque node can't do. The subgraph holds only the loaders
 themselves, so the workflow opens and runs without NKD Basic Tools installed.
 
+## On Comfy Cloud
+
+A hosted service decides which models to prepare by reading the workflow, and the
+preset keeps them out of sight. Right-click the node and choose **Convert NKD Loader
+to subgraph** first: the real loaders take its place, with the same outputs and the
+cables where they were.
+
 ## Outputs
 
 Up to 10 outputs, whatever the preset's loaders produce.

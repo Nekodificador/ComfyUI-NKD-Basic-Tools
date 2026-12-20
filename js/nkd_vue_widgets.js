@@ -14581,7 +14581,9 @@ function openColorWarpViewer(opts) {
   } catch {
     mesh = meshIdentity(12, 6, wheelColumnHues(12));
   }
+  let opened = "";
   let sourceCanvas = toCanvas(opts.image);
+  let runBtn = null;
   let silent = false;
   const modal = openNkdModal({
     title: "😺 Color Warp",
@@ -14590,7 +14592,7 @@ function openColorWarpViewer(opts) {
       var _a;
       const json = meshJson(mesh);
       teardown();
-      if (!silent) (_a = opts.onClose) == null ? void 0 : _a.call(opts, json);
+      if (!silent) (_a = opts.onClose) == null ? void 0 : _a.call(opts, json, json !== opened);
     }
   });
   const body = modal.body;
@@ -14705,6 +14707,7 @@ dh ${info.dh.toFixed(1)}  ds ${info.ds.toFixed(2)}  dl ${info.dl.toFixed(2)}`;
     else preview.clearMask();
   };
   grid.setMesh(mesh);
+  opened = meshJson(mesh);
   preview.setMesh(mesh);
   scope.setMesh(mesh);
   if (sourceCanvas) {
@@ -14885,12 +14888,27 @@ dh ${info.dh.toFixed(1)}  ds ${info.ds.toFixed(2)}  dl ${info.dl.toFixed(2)}`;
     setImage(src, w, h, scatter16) {
       const c = toCanvas(src, w, h);
       if (!c) return;
+      runBtn == null ? void 0 : runBtn.remove();
+      runBtn = null;
       sourceCanvas = c;
       grid.setSource(c);
       grid.setScatter16(scatter16 ?? null);
       preview.setSource(c);
       scope.setSource(c, scatter16 ?? null);
       render();
+    },
+    offerRun() {
+      if (sourceCanvas || runBtn || !opts.onRun) return;
+      const b = runBtn = document.createElement("button");
+      b.className = "nkd-modal-btn run";
+      b.textContent = "Run node to load the image";
+      b.style.cssText = "position:absolute;left:0;right:0;top:50%;margin:0 auto;width:fit-content;z-index:4;";
+      b.onclick = () => {
+        b.disabled = true;
+        b.textContent = "Running…";
+        opts.onRun();
+      };
+      previewCanvas.parentElement.appendChild(b);
     },
     close() {
       destroy();
@@ -17039,7 +17057,7 @@ const round2 = (v) => Math.round(v * 100) / 100;
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
 const num$1 = (v, d) => Number.isFinite(Number(v)) ? Number(v) : d;
 function routeMissing(res) {
-  if (res.status === 404 || res.status === 405) return true;
+  if ([401, 403, 404, 405, 501].includes(res.status)) return true;
   const type = res.headers.get("Content-Type") || "";
   return res.ok && type.includes("text/html");
 }
@@ -17662,6 +17680,7 @@ const HANDLE_R$2 = 17;
 const FINE = 0.1;
 const ROT_MAX = 20;
 const UNDO_DEPTH = 30;
+const NO_FACE = "could not lock onto a face: the controls may not line up. A closer portrait, or a larger Crop Factor, usually fixes it.";
 function mountFaceRig(host, opts) {
   ensureNkdModalStyles();
   const api2 = opts.apiBase ?? "";
@@ -17787,6 +17806,22 @@ function mountFaceRig(host, opts) {
     void pump();
   }
   let noRoute = false;
+  let ran = null;
+  function showLastRun() {
+    if (!ran) {
+      warn.textContent = "";
+      status.textContent = "run once to load the face";
+      drawAll();
+      return;
+    }
+    frameImg = ran.face;
+    ({ anchors, outlines } = ran.info);
+    cropValid = ran.info.crop_valid;
+    for (const a of ran.info.axes) axisInfo.set(a.name, a);
+    warn.textContent = ran.info.settled ? "" : NO_FACE;
+    layout();
+    drawAll();
+  }
   async function pump() {
     var _a, _b, _c;
     while (wanted) {
@@ -17802,7 +17837,11 @@ function mountFaceRig(host, opts) {
         drawAll();
         break;
       }
-      if (noRoute) break;
+      if (noRoute) {
+        showLastRun();
+        if (ran) status.textContent = "run to see this pose";
+        break;
+      }
       inflight = true;
       loadingSoon();
       const t0 = performance.now();
@@ -17835,7 +17874,7 @@ function mountFaceRig(host, opts) {
         if (routeMissing(res)) {
           noRoute = true;
           status.textContent = "";
-          warn.textContent = "live preview only on a local ComfyUI · run the node to see the result";
+          showLastRun();
           break;
         }
         if (!res.ok) {
@@ -17897,7 +17936,7 @@ function mountFaceRig(host, opts) {
     inflight = false;
     loadingDone();
   }
-  function setFrame(dataUrl) {
+  function setFrame(dataUrl2) {
     return new Promise((resolve) => {
       const img = new Image();
       img.onload = () => {
@@ -17907,7 +17946,7 @@ function mountFaceRig(host, opts) {
         resolve();
       };
       img.onerror = () => resolve();
-      img.src = dataUrl;
+      img.src = dataUrl2;
     });
   }
   let view = { size: 300, dpr: 1 };
@@ -18121,6 +18160,7 @@ function mountFaceRig(host, opts) {
     return a;
   }
   function drawAll() {
+    var _a;
     ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
     ctx.clearRect(0, 0, view.size, view.size);
     if (frameImg) {
@@ -18130,7 +18170,11 @@ function mountFaceRig(host, opts) {
       ctx.fillStyle = "rgba(255,255,255,0.25)";
       ctx.font = "12px system-ui, sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText("connect an image", view.size / 2, view.size / 2);
+      ctx.fillText(
+        noRoute && ((_a = opts.hasSource) == null ? void 0 : _a.call(opts)) ? "run the node to load the face" : "connect an image",
+        view.size / 2,
+        view.size / 2
+      );
       ctx.textAlign = "left";
     }
     drawOverlay(true);
@@ -18487,6 +18531,15 @@ function mountFaceRig(host, opts) {
       sentPrep = null;
       askedForRun = false;
       requestRender("final");
+    },
+    showRun(face, info) {
+      ran = { face, info };
+      if (!noRoute) {
+        requestRender("final");
+        return;
+      }
+      status.textContent = "";
+      if (!opts.hasSource || opts.hasSource()) showLastRun();
     },
     setJson(json) {
       const p2 = state.p;
@@ -18889,6 +18942,113 @@ function attachFineRange(root) {
     root.removeEventListener("dblclick", onDblClick, true);
   };
 }
+function uiFileUrl(f) {
+  const q = new URLSearchParams({
+    filename: f.filename,
+    type: f.type || "temp",
+    subfolder: f.subfolder || ""
+  });
+  return api.apiURL ? api.apiURL(`/view?${q}`) : `/view?${q}`;
+}
+function uiFile(output, key) {
+  var _a;
+  const f = (_a = output == null ? void 0 : output[key]) == null ? void 0 : _a[0];
+  return f && typeof f.filename === "string" ? f : null;
+}
+const locked = /* @__PURE__ */ new WeakSet();
+const readable = (im) => !locked.has(im);
+function loadImage(url, im = new Image()) {
+  return new Promise((resolve, reject) => {
+    im.crossOrigin = "anonymous";
+    im.onload = () => resolve(im);
+    im.onerror = () => {
+      if (locked.has(im)) {
+        reject(new Error(`could not load ${url}`));
+        return;
+      }
+      locked.add(im);
+      im.crossOrigin = null;
+      im.src = url;
+    };
+    im.src = url;
+  });
+}
+const loadUiImage = (f) => loadImage(uiFileUrl(f));
+async function uiImagePixels(f) {
+  let src;
+  try {
+    const blob = await (await fetch(uiFileUrl(f), { credentials: "include" })).blob();
+    src = await createImageBitmap(blob, { colorSpaceConversion: "none", premultiplyAlpha: "none" });
+  } catch {
+    src = await loadUiImage(f);
+  }
+  const w = src.width, h = src.height;
+  const c = document.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext("2d", { willReadFrequently: true });
+  ctx.drawImage(src, 0, 0);
+  return ctx.getImageData(0, 0, w, h);
+}
+function sliceStrip(im, n) {
+  const tw = Math.round(im.naturalWidth / Math.max(1, n));
+  const th = im.naturalHeight;
+  return Array.from({ length: Math.max(1, n) }, (_, i) => {
+    const c = document.createElement("canvas");
+    c.width = tw;
+    c.height = th;
+    c.getContext("2d").drawImage(im, i * tw, 0, tw, th, 0, 0, tw, th);
+    return c;
+  });
+}
+function lastOutput(node) {
+  const outs = app.nodeOutputs;
+  return (outs == null ? void 0 : outs[String(node.id)]) ?? (outs == null ? void 0 : outs[node.id]) ?? null;
+}
+function onOutput(node, use) {
+  const origExecuted = node.onExecuted;
+  node.onExecuted = function(output) {
+    origExecuted == null ? void 0 : origExecuted.apply(this, arguments);
+    if (output) use(output);
+  };
+  setTimeout(() => {
+    const last = lastOutput(node);
+    if (last) use(last);
+  }, 0);
+}
+function onSourceFrame(node, use) {
+  let seq = 0;
+  onOutput(node, async (output) => {
+    const f = uiFile(output, "nkd_src");
+    if (!f) return;
+    const mine = ++seq;
+    try {
+      const im = await loadUiImage(f);
+      const [w, h] = output.nkd_src_size ?? [];
+      if (mine === seq) use(im, w || im.naturalWidth, h || im.naturalHeight, output);
+    } catch {
+    }
+  });
+}
+function onSourcePixels(node, use) {
+  let seq = 0;
+  const bytes = (d, n) => {
+    const out = new Uint8Array(d.width * d.height * n);
+    for (let i = 0, j = 0; i < d.data.length; i += 4) for (let c = 0; c < n; c++) out[j++] = d.data[i + c];
+    return out;
+  };
+  onOutput(node, async (output) => {
+    const f = uiFile(output, "nkd_src"), m = uiFile(output, "nkd_src_mask");
+    if (!f) return;
+    const mine = ++seq;
+    try {
+      const [px, mask] = await Promise.all([uiImagePixels(f), m ? uiImagePixels(m) : null]);
+      const [w, h] = output.nkd_src_size ?? [px.width, px.height];
+      if (mine === seq) use(bytes(px, 3), px.width, px.height, mask && bytes(mask, 1), w, h);
+    } catch {
+    }
+  });
+}
 const shift = (c) => [-Math.round(c.dx), -Math.round(c.dy)];
 const SIZE_MAX = 400;
 const coreRadius = (r, hardness) => r * (0.5 + 0.5 * hardness);
@@ -19269,8 +19429,6 @@ const PAINT_OPTS = {
   title: "😺 Painter Node",
   mask: false
 };
-const frames$1 = /* @__PURE__ */ new Map();
-const live$2 = /* @__PURE__ */ new Map();
 window.addEventListener("pointerdown", (e) => {
   var _a;
   const down = (_a = e.target) == null ? void 0 : _a._nkdAltDown;
@@ -19278,18 +19436,6 @@ window.addEventListener("pointerdown", (e) => {
   e.stopImmediatePropagation();
   down(e);
 }, true);
-function paintSource(nodeId, canvas, fullW, fullH) {
-  var _a;
-  const b = {
-    el: canvas,
-    w: canvas.width,
-    h: canvas.height,
-    fullW: fullW || canvas.width,
-    fullH: fullH || canvas.height
-  };
-  frames$1.set(nodeId, b);
-  (_a = live$2.get(nodeId)) == null ? void 0 : _a(b);
-}
 function registerPaint() {
   app.registerExtension({
     name: EXT_NAME$6,
@@ -19345,6 +19491,22 @@ async function sha1Name(blob, prefix) {
   const d = new Uint8Array(await crypto.subtle.digest("SHA-1", await blob.arrayBuffer()));
   return prefix + Array.from(d.slice(0, 8), (b) => b.toString(16).padStart(2, "0")).join("") + ".png";
 }
+let hosted = null;
+function hostedServer() {
+  return hosted ?? (hosted = api.fetchApi("/nkd_color_ramp/presets", { cache: "no-store" }).then(async (res) => {
+    var _a;
+    return !(res.ok && Array.isArray((_a = await res.json()) == null ? void 0 : _a.user));
+  }).catch(() => {
+    hosted = null;
+    return true;
+  }));
+}
+const dataUrl = (blob) => new Promise((resolve, reject) => {
+  const r = new FileReader();
+  r.onload = () => resolve(String(r.result));
+  r.onerror = () => reject(r.error);
+  r.readAsDataURL(blob);
+});
 const FG = "var(--foreground,#efefef)";
 const BTN_CSS = `color:${FG};border:0;border-radius:6px;font:11px sans-serif;padding:0 7px;cursor:pointer;flex:0 0 auto;height:24px;min-width:24px;display:inline-flex;align-items:center;justify-content:center;gap:4px;`;
 const ON_CSS = `background:color-mix(in srgb,${FG} 16%,transparent);`;
@@ -19902,13 +20064,22 @@ function setupPaintWidget(node, o) {
     ctx.setLineDash([]);
   }
   function startClone(pt) {
-    var _a, _b, _c;
+    var _a, _b, _c, _d, _e, _f;
     if (!cloneSrc) {
       (_c = (_b = (_a = app.extensionManager) == null ? void 0 : _a.toast) == null ? void 0 : _b.add) == null ? void 0 : _c.call(_b, {
         severity: "info",
         summary: "NKD Painter Node",
         detail: "Alt+click where to copy from first.",
         life: 3e3
+      });
+      return false;
+    }
+    if (base && !base.readable) {
+      (_f = (_e = (_d = app.extensionManager) == null ? void 0 : _d.toast) == null ? void 0 : _e.add) == null ? void 0 : _f.call(_e, {
+        severity: "warn",
+        summary: "NKD Painter Node",
+        detail: "This server doesn't let the page read the image, so it can't be cloned.",
+        life: 5e3
       });
       return false;
     }
@@ -19980,7 +20151,7 @@ function setupPaintWidget(node, o) {
     const [lx, ly] = dispToLayer(px, py);
     if (lx < 0 || ly < 0 || lx >= L.width || ly >= L.height) return;
     const c = mkCanvas(1, 1), x = c.getContext("2d");
-    if (base) x.drawImage(base.el, lx * base.w / L.width, ly * base.h / L.height, 1, 1, 0, 0, 1, 1);
+    if (base == null ? void 0 : base.readable) x.drawImage(base.el, lx * base.w / L.width, ly * base.h / L.height, 1, 1, 0, 0, 1, 1);
     else if (bgW == null ? void 0 : bgW.value) {
       x.fillStyle = String(bgW.value);
       x.fillRect(0, 0, 1, 1);
@@ -20248,20 +20419,25 @@ function setupPaintWidget(node, o) {
     (_c = (_b = node.graph) == null ? void 0 : _b.setDirtyCanvas) == null ? void 0 : _c.call(_b, true, true);
   }
   let saveTimer2 = 0, saving = false, saveAgain = false;
+  let unsaved = false;
+  let file = null;
+  let sent = null;
   function scheduleSave() {
+    unsaved = true;
     clearTimeout(saveTimer2);
     saveTimer2 = window.setTimeout(saveLayer, 300);
   }
+  const layerPng = () => new Promise((r) => L.layer.toBlob(r, "image/png"));
   async function saveLayer() {
     var _a, _b, _c;
     if (saving) {
       saveAgain = true;
-      return;
+      return false;
     }
     saving = true;
     try {
-      const blob = await new Promise((r) => L.layer.toBlob(r, "image/png"));
-      if (!blob) return;
+      const blob = await layerPng();
+      if (!blob) return false;
       const name = await sha1Name(blob, o.prefix);
       const fd = new FormData();
       fd.append("image", blob, name);
@@ -20270,7 +20446,10 @@ function setupPaintWidget(node, o) {
       const res = await api.fetchApi("/upload/image", { method: "POST", body: fd });
       if (!res.ok) throw new Error(`upload ${res.status}`);
       const d = await res.json();
-      setLayerValue(`${d.subfolder ? d.subfolder + "/" : ""}${d.name}`);
+      file = { name: `${d.subfolder ? d.subfolder + "/" : ""}${d.name}`, blob };
+      setLayerValue(file.name);
+      if (!saveAgain) unsaved = false;
+      return true;
     } catch (err) {
       console.warn("[NKD Paint] layer upload failed", err);
       (_c = (_b = (_a = app.extensionManager) == null ? void 0 : _a.toast) == null ? void 0 : _b.add) == null ? void 0 : _c.call(_b, {
@@ -20279,6 +20458,7 @@ function setupPaintWidget(node, o) {
         detail: "Could not upload the painted layer.",
         life: 5e3
       });
+      return false;
     } finally {
       saving = false;
       if (saveAgain) {
@@ -20287,36 +20467,76 @@ function setupPaintWidget(node, o) {
       }
     }
   }
-  function loadLayer(v, then) {
+  function layerRef(v) {
+    const m = /^(.*?)\s*\[(\w+)\]$/.exec(v);
+    const clean = m ? m[1] : v;
+    const cut = clean.lastIndexOf("/");
+    return {
+      filename: cut >= 0 ? clean.slice(cut + 1) : clean,
+      subfolder: cut >= 0 ? clean.slice(0, cut) : "",
+      type: m ? m[2] : "input"
+    };
+  }
+  layerW.serializeValue = async () => {
+    const v = String(layerW.value ?? "");
+    if (v.startsWith("$") || !await hostedServer()) return v;
+    if (unsaved) {
+      const blob = L.hasStrokes ? await layerPng() : null;
+      return blob ? dataUrl(blob) : "";
+    }
+    if (!v || (sent == null ? void 0 : sent.name) === v) return sent && v ? sent.url : v;
+    try {
+      if ((file == null ? void 0 : file.name) !== v) {
+        const res = await fetch(viewUrl$1(layerRef(v)));
+        const blob = res.ok ? await res.blob() : null;
+        if ((blob == null ? void 0 : blob.type) !== "image/png") throw new Error(`view ${res.status}`);
+        file = { name: v, blob };
+      }
+      sent = { name: v, url: await dataUrl(file.blob) };
+      return sent.url;
+    } catch (err) {
+      console.warn("[NKD Paint] painted layer not readable", err);
+      return v;
+    }
+  };
+  let loads = 0;
+  async function loadLayer(v) {
+    var _a, _b, _c;
+    const mine = ++loads;
+    unsaved = false;
     if (!v) {
       L.layer.getContext("2d").clearRect(0, 0, L.width, L.height);
       L.hasStrokes = false;
       scheduleDraw();
-      return;
+      return true;
     }
     const legacy = o.mask && v.startsWith("$");
-    const m = /^(.*?)\s*\[(\w+)\]$/.exec(v);
-    const clean = legacy ? `${o.subfolder}/${String(node.id).replace(/:/g, "_")}_mask.png` : m ? m[1] : v;
-    const cut = clean.lastIndexOf("/");
-    const ref2 = {
-      filename: cut >= 0 ? clean.slice(cut + 1) : clean,
-      subfolder: cut >= 0 ? clean.slice(0, cut) : "",
-      type: m && !legacy ? m[2] : "input"
-    };
-    const img = new Image();
-    img.onload = () => {
-      if (!base && (L.width !== img.naturalWidth || L.height !== img.naturalHeight) && !imageLinked()) {
-        const [w, h] = capSize(img.naturalWidth, img.naturalHeight);
-        L.resize(w, h, false);
-        cv.style.aspectRatio = `${w}/${h}`;
-        mounted == null ? void 0 : mounted.resizeToContent();
-      }
-      L.load(legacy ? greyToAlpha(img, img.naturalWidth, img.naturalHeight) : img);
-      scheduleDraw();
-      then == null ? void 0 : then();
-    };
-    if (then) img.crossOrigin = "anonymous";
-    img.src = viewUrl$1(ref2);
+    const ref2 = layerRef(legacy ? `${o.subfolder}/${String(node.id).replace(/:/g, "_")}_mask.png` : v);
+    let img;
+    try {
+      img = await loadImage(viewUrl$1(ref2));
+    } catch {
+      return false;
+    }
+    if (unsaved || mine !== loads) return false;
+    if (!readable(img)) {
+      (_c = (_b = (_a = app.extensionManager) == null ? void 0 : _a.toast) == null ? void 0 : _b.add) == null ? void 0 : _c.call(_b, {
+        severity: "warn",
+        summary: o.title.replace("😺 ", "NKD "),
+        detail: "This server doesn't let the page read the saved layer. It isn't shown, and painting starts a new one.",
+        life: 8e3
+      });
+      return false;
+    }
+    if (!base && (L.width !== img.naturalWidth || L.height !== img.naturalHeight) && !imageLinked()) {
+      const [w, h] = capSize(img.naturalWidth, img.naturalHeight);
+      L.resize(w, h, false);
+      cv.style.aspectRatio = `${w}/${h}`;
+      mounted == null ? void 0 : mounted.resizeToContent();
+    }
+    L.load(legacy ? greyToAlpha(img, img.naturalWidth, img.naturalHeight) : img);
+    scheduleDraw();
+    return true;
   }
   const imageLinked = () => {
     var _a, _b;
@@ -20329,18 +20549,21 @@ function setupPaintWidget(node, o) {
     scheduleDraw();
   }
   const directRef = () => resolveSource(node, o.input, 0);
+  let ran = null;
   function loadFile(ref2) {
     if (lastRef && ref2.filename === lastRef.filename && ref2.subfolder === lastRef.subfolder && ref2.type === lastRef.type) return;
     lastRef = ref2;
-    const img = new Image();
-    img.onload = () => setBase({
-      el: img,
-      w: img.naturalWidth,
-      h: img.naturalHeight,
-      fullW: img.naturalWidth,
-      fullH: img.naturalHeight
+    loadImage(viewUrl$1(ref2)).then((img) => {
+      if (lastRef === ref2) setBase({
+        el: img,
+        w: img.naturalWidth,
+        h: img.naturalHeight,
+        fullW: img.naturalWidth,
+        fullH: img.naturalHeight,
+        readable: readable(img)
+      });
+    }, () => {
     });
-    img.src = viewUrl$1(ref2);
   }
   function refreshSource() {
     if (!imageLinked()) {
@@ -20355,20 +20578,17 @@ function setupPaintWidget(node, o) {
       loadFile(direct);
       return;
     }
-    const f = frames$1.get(String(node.id));
-    if (f) {
+    if (ran) {
       lastRef = null;
-      if (base !== f) setBase(f);
+      if (base !== ran) setBase(ran);
       return;
     }
     const far = resolveSource(node, o.input);
     if (far) loadFile(far);
   }
-  live$2.set(String(node.id), (b) => {
-    if (imageLinked() && !directRef()) {
-      lastRef = null;
-      setBase(b);
-    }
+  onSourceFrame(node, (el, fullW, fullH) => {
+    ran = { el, w: el.naturalWidth, h: el.naturalHeight, fullW, fullH, readable: readable(el) };
+    refreshSource();
   });
   function syncDims() {
     const linked = imageLinked();
@@ -20441,7 +20661,6 @@ function setupPaintWidget(node, o) {
     window.removeEventListener("keydown", onKeyDown, true);
     window.removeEventListener("keyup", onKeyUp, true);
     window.removeEventListener("blur", onBlur);
-    live$2.delete(String(node.id));
     detachFine();
     mounted.release();
     origRemoved == null ? void 0 : origRemoved.apply(this, args);
@@ -20462,12 +20681,12 @@ function setupPaintWidget(node, o) {
       setLayerValue(v);
       loadLayer(v);
     },
-    adoptFile: (ref2) => {
+    adoptFile: async (ref2) => {
       clearTimeout(saveTimer2);
       const path = `${ref2.subfolder ? ref2.subfolder + "/" : ""}${ref2.filename}`;
-      loadLayer(`${path} [${ref2.type || "temp"}]`, () => {
-        void saveLayer();
-      });
+      if (!await loadLayer(`${path} [${ref2.type || "temp"}]`)) return false;
+      unsaved = true;
+      return saveLayer();
     },
     setUpstream: (c) => {
       upstream = c;
@@ -20480,14 +20699,6 @@ function setupPaintWidget(node, o) {
 const NODE_NAME$7 = "NKDCrop";
 const EXT_NAME$5 = "NKD.BasicTools.Crop";
 console.log("[NKD Crop] rev 1.1.0");
-const frames = /* @__PURE__ */ new Map();
-const live$1 = /* @__PURE__ */ new Map();
-function cropSource(nodeId, canvas, fullW, fullH) {
-  var _a;
-  const f = { canvas, fullW: fullW || canvas.width, fullH: fullH || canvas.height };
-  frames.set(nodeId, f);
-  (_a = live$1.get(nodeId)) == null ? void 0 : _a(f);
-}
 const CANVAS_W$1 = 180;
 const MARGIN$1 = 0.5;
 const HANDLE_R$1 = 5;
@@ -21003,17 +21214,17 @@ function setupCropWidget(node) {
     stopPlayback();
     transport.style.display = "none";
     lastRef = null;
-    srcEl = f.canvas;
+    srcEl = f.el;
     srcW = f.fullW;
     srcH = f.fullH;
     draw();
   }
+  let pushed = null;
   function refreshSource() {
     const direct = resolveSource(node, "image", 0);
-    const pushed = frames.get(String(node.id));
     const ref2 = direct ?? (pushed ? null : resolveSource(node, "image"));
     if (!ref2) {
-      if (pushed && srcEl !== pushed.canvas) useFrame(pushed);
+      if (pushed && srcEl !== pushed.el) useFrame(pushed);
       return;
     }
     if (lastRef && ref2.filename === lastRef.filename && ref2.subfolder === lastRef.subfolder && ref2.type === lastRef.type) {
@@ -21023,8 +21234,9 @@ function setupCropWidget(node) {
     srcEl = null;
     loadThumb(ref2);
   }
-  live$1.set(String(node.id), (f) => {
-    if (!resolveSource(node, "image", 0)) useFrame(f);
+  onSourceFrame(node, (el, fullW, fullH) => {
+    pushed = { el, fullW, fullH };
+    if (!resolveSource(node, "image", 0)) useFrame(pushed);
   });
   function hitTest(cx, cy) {
     if (!boxActive) return "draw";
@@ -21125,8 +21337,8 @@ function setupCropWidget(node) {
       next2.x1 = Math.min(hi * srcW, next2.x1);
       next2.y1 = Math.min(hi * srcH, next2.y1);
       next2 = snapToSourceEdges(next2, edgeSnapTol(e), srcW, srcH, "nsew", false);
-      const locked = ASPECTS[node.properties.nkdCropAspect];
-      if (locked) next2 = applyAspect(next2, locked);
+      const locked2 = ASPECTS[node.properties.nkdCropAspect];
+      if (locked2) next2 = applyAspect(next2, locked2);
       box = finalizeBox(next2);
       scheduleDraw();
       return;
@@ -21190,10 +21402,10 @@ function setupCropWidget(node) {
     }
     next = snapToSourceEdges(next, edgeSnapTol(e), srcW, srcH, drag.handle, drag.handle === "move");
     if (drag.handle !== "move") {
-      const locked = ASPECTS[node.properties.nkdCropAspect];
+      const locked2 = ASPECTS[node.properties.nkdCropAspect];
       const startW = b0.x1 - b0.x0, startH = b0.y1 - b0.y0;
-      const shiftRatio = !locked && e.shiftKey && startH > 0 ? startW / startH : null;
-      next = applyAspect(next, locked ?? shiftRatio, drag.handle);
+      const shiftRatio = !locked2 && e.shiftKey && startH > 0 ? startW / startH : null;
+      next = applyAspect(next, locked2 ?? shiftRatio, drag.handle);
     }
     box = finalizeBox(next);
     scheduleDraw();
@@ -21302,7 +21514,6 @@ function setupCropWidget(node) {
   node.onRemoved = function(...args) {
     stopPlayback();
     clearInterval(refreshPoll);
-    live$1.delete(String(node.id));
     origRemoved == null ? void 0 : origRemoved.apply(this, args);
   };
   syncFillWidgetsVisible();
@@ -21411,59 +21622,6 @@ const blendFrame = (mode, bg, fg, opacity, out) => {
   }
 };
 const isBlended = (mode) => mode in CHANNEL || mode in HSL;
-function uiFileUrl(f) {
-  const q = new URLSearchParams({
-    filename: f.filename,
-    type: f.type || "temp",
-    subfolder: f.subfolder || ""
-  });
-  return api.apiURL ? api.apiURL(`/view?${q}`) : `/view?${q}`;
-}
-function uiFile(output, key) {
-  var _a;
-  const f = (_a = output == null ? void 0 : output[key]) == null ? void 0 : _a[0];
-  return f && typeof f.filename === "string" ? f : null;
-}
-function loadUiImage(f) {
-  return new Promise((resolve, reject) => {
-    const im = new Image();
-    im.crossOrigin = "anonymous";
-    im.onload = () => resolve(im);
-    im.onerror = () => reject(new Error(`could not load ${f.filename}`));
-    im.src = uiFileUrl(f);
-  });
-}
-async function uiImagePixels(f) {
-  let src;
-  try {
-    const blob = await (await fetch(uiFileUrl(f), { credentials: "include" })).blob();
-    src = await createImageBitmap(blob, { colorSpaceConversion: "none", premultiplyAlpha: "none" });
-  } catch {
-    src = await loadUiImage(f);
-  }
-  const w = src.width, h = src.height;
-  const c = document.createElement("canvas");
-  c.width = w;
-  c.height = h;
-  const ctx = c.getContext("2d", { willReadFrequently: true });
-  ctx.drawImage(src, 0, 0);
-  return ctx.getImageData(0, 0, w, h);
-}
-function sliceStrip(im, n) {
-  const tw = Math.round(im.naturalWidth / Math.max(1, n));
-  const th = im.naturalHeight;
-  return Array.from({ length: Math.max(1, n) }, (_, i) => {
-    const c = document.createElement("canvas");
-    c.width = tw;
-    c.height = th;
-    c.getContext("2d").drawImage(im, i * tw, 0, tw, th, 0, 0, tw, th);
-    return c;
-  });
-}
-function lastOutput(node) {
-  const outs = app.nodeOutputs;
-  return (outs == null ? void 0 : outs[String(node.id)]) ?? (outs == null ? void 0 : outs[node.id]) ?? null;
-}
 const NODE_NAME$6 = "NKDMerge";
 const EXT_NAME$4 = "NKD.BasicTools.Merge";
 console.log("[NKD Merge] rev 1.0.0");
@@ -21485,7 +21643,8 @@ async function mergeFromOutput(nodeId, output) {
       bgW: size[0],
       bgH: size[1],
       fgW: size[2],
-      fgH: size[3]
+      fgH: size[3],
+      readable: readable(bgIm) && readable(fgIm)
     });
     notify(nodeId);
   } catch {
@@ -21764,7 +21923,7 @@ function setupMergeWidget(node) {
     if (fgIm) ctx.drawImage(fgIm, -p2.w * k / 2, -p2.h * k / 2, p2.w * k, p2.h * k);
     ctx.restore();
     const mode = ((_b = findW(node, "blend_mode")) == null ? void 0 : _b.value) ?? "normal";
-    if (isBlended(mode) && bgIm && fgIm) {
+    if (isBlended(mode) && bgIm && fgIm && s.readable) {
       const ow = bgIm.width, oh = bgIm.height, f = ow / s.bgW;
       const mk = (c) => {
         c.width = ow;
@@ -24485,16 +24644,19 @@ function setup$1(node) {
       node.properties.nkd_upstream_fp = String(out.nkd_fp[1] ?? "");
     }
     const bake = (_a = out == null ? void 0 : out.nkd_bake) == null ? void 0 : _a[0];
-    if (bake) h.adoptFile(bake);
+    if (bake) void h.adoptFile(bake).then((ok) => {
+      if (!ok) node.properties.nkd_upstream_fp = "";
+    });
     else if (out == null ? void 0 : out.nkd_clear) h.adopt("");
     const ref2 = (_b = out == null ? void 0 : out.nkd_upstream) == null ? void 0 : _b[0];
     if (!ref2) {
       h.setUpstream(null);
       return;
     }
-    const img = new Image();
-    img.onload = () => h.setUpstream(greyToAlpha(img, img.naturalWidth, img.naturalHeight));
-    img.src = `${viewUrl$1(ref2)}&t=${Date.now()}`;
+    loadImage(`${viewUrl$1(ref2)}&t=${Date.now()}`).then((img) => {
+      if (readable(img)) h.setUpstream(greyToAlpha(img, img.naturalWidth, img.naturalHeight));
+    }, () => {
+    });
   };
   const origBg = node.onDrawBackground;
   node.onDrawBackground = function(...args) {
@@ -24564,8 +24726,8 @@ function normalize(spans) {
   }
   return out;
 }
-function estimateSlowed(spans, frames2, every, context, token) {
-  const segs = normalize(spans.map(([a, b]) => [Math.max(0, a - context), Math.min(frames2 - 1, b + context)]));
+function estimateSlowed(spans, frames, every, context, token) {
+  const segs = normalize(spans.map(([a, b]) => [Math.max(0, a - context), Math.min(frames - 1, b + context)]));
   let total = 0;
   for (const [s0, s1] of segs) {
     let hot = 0;
@@ -25311,38 +25473,29 @@ function upstreamImageUrl(node, inputName = "image") {
 }
 const srcImgCache = /* @__PURE__ */ new Map();
 function imgFor(url) {
-  let img = srcImgCache.get(url);
-  if (!img) {
-    img = new Image();
-    img.src = url;
-    srcImgCache.set(url, img);
+  let hit = srcImgCache.get(url);
+  if (!hit) {
+    const img = new Image();
+    hit = { img, ready: loadImage(url, img).catch(() => {
+      dbg("decode FAILED", url);
+      return null;
+    }) };
+    srcImgCache.set(url, hit);
   }
-  return img;
+  return hit;
 }
-function findSourceImg(node, inputName = "image") {
+function findSourceImg(node, inputName = "image", pixels = false) {
   const url = upstreamImageUrl(node, inputName);
   if (!url) return null;
-  const img = imgFor(url);
-  return img.complete && img.naturalWidth ? img : null;
+  const { img } = imgFor(url);
+  return img.complete && img.naturalWidth && (!pixels || readable(img)) ? img : null;
 }
-function findSourceImgAsync(node, inputName = "image") {
+async function findSourceImgAsync(node, inputName = "image", pixels = false) {
   const url = upstreamImageUrl(node, inputName);
-  if (!url) return Promise.resolve(null);
-  const img = imgFor(url);
-  if (img.complete) {
-    dbg("cached decode", url, img.naturalWidth + "x" + img.naturalHeight);
-    return Promise.resolve(img.naturalWidth ? img : null);
-  }
-  return new Promise((resolve) => {
-    img.addEventListener("load", () => {
-      dbg("decoded", url, img.naturalWidth + "x" + img.naturalHeight);
-      resolve(img);
-    }, { once: true });
-    img.addEventListener("error", () => {
-      dbg("decode FAILED", url);
-      resolve(null);
-    }, { once: true });
-  });
+  if (!url) return null;
+  const img = await imgFor(url).ready;
+  dbg("decoded", url, img && img.naturalWidth + "x" + img.naturalHeight);
+  return img && (!pixels || readable(img)) ? img : null;
 }
 app.registerExtension({
   name: "NKD.BasicTools.GradientMapPreview.Vue",
@@ -25369,8 +25522,8 @@ app.registerExtension({
         getRamp,
         getInvert,
         getStrength,
-        getSourceImg: () => findSourceImg(this),
-        getMaskImg: () => findSourceImg(this, "mask"),
+        getSourceImg: () => findSourceImg(this, "image", true),
+        getMaskImg: () => findSourceImg(this, "mask", true),
         hasMask: () => {
           var _a, _b;
           return ((_b = (_a = this.inputs) == null ? void 0 : _a.find((i) => i.name === "mask")) == null ? void 0 : _b.link) != null;
@@ -25404,18 +25557,10 @@ app.registerExtension({
         var _a;
         (_a = instance == null ? void 0 : instance.forceResize) == null ? void 0 : _a.call(instance);
       });
-      const node = this;
-      const onSource = (e) => {
+      onSourcePixels(this, (rgb, w, h, mask) => {
         var _a;
-        const d = e == null ? void 0 : e.detail;
-        if (!d || String(d.node_id) !== String(node.id)) return;
-        try {
-          const bytes = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-          (_a = instance == null ? void 0 : instance.setSentImage) == null ? void 0 : _a.call(instance, bytes(d.img), d.width, d.height, d.mask ? bytes(d.mask) : null);
-        } catch {
-        }
-      };
-      api.addEventListener("nkd-gradmap-source", onSource);
+        return (_a = instance == null ? void 0 : instance.setSentImage) == null ? void 0 : _a.call(instance, rgb, w, h, mask);
+      });
       const origConfigure = this.onConfigure;
       this.onConfigure = function() {
         const r = origConfigure == null ? void 0 : origConfigure.apply(this, arguments);
@@ -25429,7 +25574,6 @@ app.registerExtension({
       this.onRemoved = function() {
         var _a;
         window.clearInterval(refreshTimer);
-        api.removeEventListener("nkd-gradmap-source", onSource);
         ro.disconnect();
         (_a = instance == null ? void 0 : instance.cleanup) == null ? void 0 : _a.call(instance);
         vueApp.unmount();
@@ -25453,7 +25597,7 @@ app.registerExtension({
       };
       let instance = null;
       const vueApp = createApp(FrequencyPreviewWidget, {
-        getSourceImg: () => findSourceImg(this, "image"),
+        getSourceImg: () => findSourceImg(this, "image", true),
         getMethod: () => wv("method") ?? "Guided",
         getRadius: () => Number(wv("radius")) || 8,
         getEdge: () => Number(wv("edge_threshold")) || 0.1,
@@ -25489,20 +25633,10 @@ app.registerExtension({
         var _a;
         (_a = instance == null ? void 0 : instance.forceResize) == null ? void 0 : _a.call(instance);
       });
-      const node = this;
-      const onSource = (e) => {
+      onSourcePixels(this, (rgb, w, h, _mask, fullW, fullH) => {
         var _a;
-        const d = e == null ? void 0 : e.detail;
-        if (!d || String(d.node_id) !== String(node.id)) return;
-        try {
-          const bin = atob(d.img);
-          const bytes = new Uint8Array(bin.length);
-          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-          (_a = instance == null ? void 0 : instance.setSentImage) == null ? void 0 : _a.call(instance, bytes, d.width, d.height, d.src_width, d.src_height);
-        } catch {
-        }
-      };
-      api.addEventListener("nkd-freq-source", onSource);
+        return (_a = instance == null ? void 0 : instance.setSentImage) == null ? void 0 : _a.call(instance, rgb, w, h, fullW, fullH);
+      });
       const origConfigure = this.onConfigure;
       this.onConfigure = function() {
         const r = origConfigure == null ? void 0 : origConfigure.apply(this, arguments);
@@ -25516,7 +25650,6 @@ app.registerExtension({
       this.onRemoved = function() {
         var _a;
         window.clearInterval(refreshTimer);
-        api.removeEventListener("nkd-freq-source", onSource);
         ro.disconnect();
         (_a = instance == null ? void 0 : instance.cleanup) == null ? void 0 : _a.call(instance);
         vueApp.unmount();
@@ -25601,30 +25734,18 @@ app.registerExtension({
         var _a2;
         return (_a2 = instance == null ? void 0 : instance.refreshExternal) == null ? void 0 : _a2.call(instance);
       }, 400);
-      const gnode = this;
-      const onSize = (e) => {
+      onOutput(this, (out) => {
         var _a2;
-        const d = e == null ? void 0 : e.detail;
-        if (!d || String(d.node_id) !== String(gnode.id)) return;
-        if (d.width > 0 && d.height > 0) {
-          knownSize = [d.width, d.height];
+        const [w, h] = out.nkd_src_size ?? [];
+        if (w > 0 && h > 0) {
+          knownSize = [w, h];
           (_a2 = instance == null ? void 0 : instance.refreshExternal) == null ? void 0 : _a2.call(instance);
         }
-      };
-      api.addEventListener("nkd-gradient-size", onSize);
-      const onSource = (e) => {
+      });
+      onSourcePixels(this, (rgb, w, h) => {
         var _a2;
-        const d = e == null ? void 0 : e.detail;
-        if (!d || String(d.node_id) !== String(gnode.id)) return;
-        try {
-          const bin = atob(d.img);
-          const bytes = new Uint8Array(bin.length);
-          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-          (_a2 = instance == null ? void 0 : instance.setSentImage) == null ? void 0 : _a2.call(instance, bytes, d.width, d.height);
-        } catch {
-        }
-      };
-      api.addEventListener("nkd-gradgen-source", onSource);
+        return (_a2 = instance == null ? void 0 : instance.setSentImage) == null ? void 0 : _a2.call(instance, rgb, w, h);
+      });
       requestAnimationFrame(() => {
         var _a2;
         instance == null ? void 0 : instance.deserialise(handlesWidget.value ?? "");
@@ -25644,8 +25765,6 @@ app.registerExtension({
       this.onRemoved = function() {
         var _a2;
         window.clearInterval(refreshTimer);
-        api.removeEventListener("nkd-gradient-size", onSize);
-        api.removeEventListener("nkd-gradgen-source", onSource);
         ro.disconnect();
         (_a2 = instance == null ? void 0 : instance.cleanup) == null ? void 0 : _a2.call(instance);
         vueApp.unmount();
@@ -25755,8 +25874,8 @@ app.registerExtension({
         onChange: (json) => {
           if (curvesWidget.value !== json) curvesWidget.value = json;
         },
-        getSourceImg: () => findSourceImg(this),
-        getMaskImg: () => findSourceImg(this, "mask"),
+        getSourceImg: () => findSourceImg(this, "image", true),
+        getMaskImg: () => findSourceImg(this, "mask", true),
         hasMask: () => {
           var _a2, _b;
           return ((_b = (_a2 = this.inputs) == null ? void 0 : _a2.find((i) => i.name === "mask")) == null ? void 0 : _b.link) != null;
@@ -25793,18 +25912,10 @@ app.registerExtension({
         instance == null ? void 0 : instance.deserialise(curvesWidget.value ?? "");
         (_a2 = instance == null ? void 0 : instance.forceResize) == null ? void 0 : _a2.call(instance);
       });
-      const node = this;
-      const onSource = (e) => {
+      onSourcePixels(this, (rgb, w, h, mask) => {
         var _a2;
-        const d = e == null ? void 0 : e.detail;
-        if (!d || String(d.node_id) !== String(node.id)) return;
-        try {
-          const bytes = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-          (_a2 = instance == null ? void 0 : instance.setSentImage) == null ? void 0 : _a2.call(instance, bytes(d.img), d.width, d.height, d.mask ? bytes(d.mask) : null);
-        } catch {
-        }
-      };
-      api.addEventListener("nkd-curves-source", onSource);
+        return (_a2 = instance == null ? void 0 : instance.setSentImage) == null ? void 0 : _a2.call(instance, rgb, w, h, mask);
+      });
       const origConfigure = this.onConfigure;
       this.onConfigure = function() {
         const r = origConfigure == null ? void 0 : origConfigure.apply(this, arguments);
@@ -25819,7 +25930,6 @@ app.registerExtension({
       this.onRemoved = function() {
         var _a2;
         window.clearInterval(refreshTimer);
-        api.removeEventListener("nkd-curves-source", onSource);
         ro.disconnect();
         (_a2 = instance == null ? void 0 : instance.cleanup) == null ? void 0 : _a2.call(instance);
         vueApp.unmount();
@@ -26033,28 +26143,7 @@ app.registerExtension({
   }
 });
 let activeColorWarp = null;
-const colorWarpFrames = /* @__PURE__ */ new Map();
-function rgbBytesToCanvas(bytes, w, h, channels = 3) {
-  const c = document.createElement("canvas");
-  c.width = w;
-  c.height = h;
-  const ctx = c.getContext("2d");
-  const img = ctx.createImageData(w, h);
-  for (let i = 0, j = 0, k = 0; i < w * h; i++, j += channels, k += 4) {
-    img.data[k] = bytes[j];
-    img.data[k + 1] = bytes[j + 1];
-    img.data[k + 2] = bytes[j + 2];
-    img.data[k + 3] = channels === 4 ? bytes[j + 3] : 255;
-  }
-  ctx.putImageData(img, 0, 0);
-  return c;
-}
-function b64Bytes(b64) {
-  const bin = atob(b64);
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return bytes;
-}
+const colorWarpFrames = /* @__PURE__ */ new WeakMap();
 async function frameFromOutput(output) {
   const srcF = uiFile(output, "nkd_cw_source");
   if (!srcF) return null;
@@ -26125,10 +26214,9 @@ app.registerExtension({
       }
       const node = this;
       const btn = this.addWidget("button", "🎨 Open Color Warper", null, () => {
-        const img = findSourceImg(node, "image");
-        const cached = colorWarpFrames.get(String(node.id));
-        const meshAtOpen = (meshW == null ? void 0 : meshW.value) ?? "";
-        dbg("ColorWarp open — node", node.id, "sync img:", !!img, "cached push:", !!cached);
+        const img = findSourceImg(node, "image", true);
+        const cached = colorWarpFrames.get(node);
+        dbg("ColorWarp open — node", node.id, "sync img:", !!img, "last run's frame:", !!cached);
         const handle = openColorWarpViewer({
           image: img,
           mesh: (meshW == null ? void 0 : meshW.value) || "",
@@ -26136,11 +26224,14 @@ app.registerExtension({
             if (meshW) meshW.value = json;
             node.setDirtyCanvas(true, true);
           },
-          onClose: (json) => {
+          onRun: () => {
+            void queueNode(node);
+          },
+          onClose: (json, edited) => {
             if (json && meshW) meshW.value = json;
             node.setDirtyCanvas(true, true);
             if ((activeColorWarp == null ? void 0 : activeColorWarp.handle) === handle) activeColorWarp = null;
-            if (json && json !== meshAtOpen) {
+            if (edited) {
               dbg("ColorWarp mesh changed on close — running node", node.id);
               void queueNode(node);
             }
@@ -26150,7 +26241,7 @@ app.registerExtension({
         if (!img && cached) handle.setImage(cached.canvas, cached.w, cached.h, cached.s16);
         void (async () => {
           const live2 = () => (activeColorWarp == null ? void 0 : activeColorWarp.handle) === handle;
-          const loaded = await findSourceImgAsync(node, "image");
+          const loaded = await findSourceImgAsync(node, "image", true);
           if (loaded) {
             dbg(
               "ColorWarp source ready",
@@ -26163,12 +26254,12 @@ app.registerExtension({
           if (cached) return;
           const stored = await frameFromOutput(lastOutput(node));
           if (stored) {
-            colorWarpFrames.set(String(node.id), stored);
+            colorWarpFrames.set(node, stored);
             if (live2()) handle.setImage(stored.canvas, stored.w, stored.h, stored.s16);
             return;
           }
-          dbg("ColorWarp has no source anywhere — queueing node", node.id);
-          void queueNode(node);
+          dbg("ColorWarp has no source anywhere", node.id);
+          if (live2()) handle.offerRun();
         })();
       });
       btn.serialize = false;
@@ -26189,7 +26280,7 @@ app.registerExtension({
       const id = String(this.id);
       void frameFromOutput(output).then((frame) => {
         if (!frame) return;
-        colorWarpFrames.set(id, frame);
+        colorWarpFrames.set(this, frame);
         const live2 = (activeColorWarp == null ? void 0 : activeColorWarp.nodeId) === id;
         dbg("ui frame decoded", frame.w + "x" + frame.h, live2 ? "→ setImage" : "(editor not open)");
         if (live2) activeColorWarp.handle.setImage(frame.canvas, frame.w, frame.h, frame.s16);
@@ -26197,48 +26288,7 @@ app.registerExtension({
     };
   }
 });
-const splineFrames = /* @__PURE__ */ new Map();
 let openSpline = null;
-api.addEventListener("nkd-paint-source", (e) => {
-  const d = e == null ? void 0 : e.detail;
-  if (!(d == null ? void 0 : d.data)) return;
-  try {
-    paintSource(
-      String(d.node),
-      rgbBytesToCanvas(b64Bytes(d.data), d.width, d.height),
-      d.full_width,
-      d.full_height
-    );
-  } catch {
-  }
-});
-api.addEventListener("nkd-crop-source", (e) => {
-  const d = e == null ? void 0 : e.detail;
-  if (!(d == null ? void 0 : d.data)) return;
-  try {
-    cropSource(
-      String(d.node),
-      rgbBytesToCanvas(b64Bytes(d.data), d.width, d.height, d.channels),
-      d.full_width,
-      d.full_height
-    );
-  } catch {
-  }
-});
-api.addEventListener("nkd-source", (e) => {
-  const d = e == null ? void 0 : e.detail;
-  if (!(d == null ? void 0 : d.data)) return;
-  try {
-    const bin = atob(d.data);
-    const bytes = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    const canvas = rgbBytesToCanvas(bytes, d.width, d.height);
-    const id = String(d.node);
-    splineFrames.set(id, { canvas, w: d.width, h: d.height });
-    if ((openSpline == null ? void 0 : openSpline.nodeId) === id) openSpline.handle.setImage(canvas, d.width, d.height);
-  } catch {
-  }
-});
 function collectUpstream(nodeId, output, into) {
   if (into[nodeId] || !output[nodeId]) return;
   into[nodeId] = output[nodeId];
@@ -26328,10 +26378,14 @@ function registerSplineNode(nodeName, widgetName, mode, title, buttonLabel, prev
           dataW.computedHeight = 0;
           dataW.computeSize = () => [0, -4];
         }
+        let cached = null;
+        onSourceFrame(this, (im) => {
+          cached = { canvas: im, w: im.naturalWidth, h: im.naturalHeight };
+          if ((openSpline == null ? void 0 : openSpline.nodeId) === String(node.id)) openSpline.handle.setImage(im, cached.w, cached.h);
+        });
         const btn = this.addWidget("button", buttonLabel, null, () => {
           if (openSpline) openSpline.handle.close();
           const img = findSourceImg(node, "image");
-          const cached = splineFrames.get(String(node.id));
           const src = img ? { el: img, w: img.naturalWidth, h: img.naturalHeight } : cached ? { el: cached.canvas, w: cached.w, h: cached.h } : { el: null, w: 1024, h: 1024 };
           const handle = openSplineOverlay({
             mode,
@@ -26379,7 +26433,6 @@ function registerSplineNode(nodeName, widgetName, mode, title, buttonLabel, prev
             openSpline.handle.close();
             openSpline = null;
           }
-          splineFrames.delete(String(node.id));
           origRemoved == null ? void 0 : origRemoved.apply(this, arguments);
         };
         return result;
@@ -26465,21 +26518,21 @@ app.registerExtension({
         },
         // Nothing to draw with and nothing cached: run this node and its
         // inputs. The node is an output node so a trimmed prompt actually
-        // executes, and it pushes its resolved frame when it does — which is
-        // the listener below, and what turns the editor back on.
-        // ponytail: if ComfyUI decides the node is already up to date it will
-        // not re-execute and no push arrives; the editor says so once rather
-        // than asking again. Press Run if that ever happens.
+        // executes, and its `ui` arriving is what turns the editor back on (below).
         onNeedsSource: () => {
           void queueNode(node);
         }
       });
-      const onPushed = (e) => {
+      onOutput(node, async (out) => {
         var _a2;
-        if (String((_a2 = e == null ? void 0 : e.detail) == null ? void 0 : _a2.node) !== String(node.id)) return;
-        rig.retry();
-      };
-      api.addEventListener("nkd-source", onPushed);
+        const f = uiFile(out, "nkd_fr_face"), info = (_a2 = out.nkd_fr_rig) == null ? void 0 : _a2[0];
+        if (!f || !info) return;
+        try {
+          rig.showRun(await loadUiImage(f), info);
+        } catch {
+          rig.retry();
+        }
+      });
       const domW = this.addDOMWidget("face_rig_editor", "FACE_RIG_EDITOR", container, {
         getValue: () => rig.serialise(),
         setValue: (v) => {
@@ -26533,7 +26586,6 @@ app.registerExtension({
       const origRemoved = this.onRemoved;
       this.onRemoved = function() {
         clearInterval(srcPoll);
-        api.removeEventListener("nkd-source", onPushed);
         rig.destroy();
         origRemoved == null ? void 0 : origRemoved.apply(this, arguments);
       };

@@ -114,7 +114,7 @@ def render(unique_id, kind: str, params: dict, client=None):
     from PIL import Image
     rgb = (out[0].clamp(0.0, 1.0) * 255.0 + 0.5).to(torch.uint8).cpu().numpy()
     buf = _io.BytesIO()
-    Image.fromarray(rgb, "RGB").save(buf, format="PNG", compress_level=1)
+    Image.fromarray(rgb).save(buf, format="PNG", compress_level=1)
     return buf.getvalue()
 
 

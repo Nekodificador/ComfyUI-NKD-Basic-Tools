@@ -16,18 +16,8 @@ from .nkd_color_ramp import (
     _sample_ramp,
     _warp_position,
 )
-from .helpers import _BLEND_MODES, _blend, _luminance, send_to_client
-from .nkd_frequency import _send_source_to_widget
-
-
-def _send_size_to_widget(unique_id, width, height) -> None:
-    """Tell the preview widget the RESOLVED width/height so the gizmo can match
-    the output aspect — works even when the dims arrive computed (e.g. a
-    constrain-proportion node), which the frontend can't read before execution."""
-    if not unique_id:
-        return
-    send_to_client("nkd-gradient-size",
-                   {"node_id": unique_id, "width": int(width), "height": int(height)})
+from .helpers import _BLEND_MODES, _blend, _luminance
+from .nkd_frequency import preview_source_ui
 
 
 class NKDGradientGenerate(io.ComfyNode):
@@ -97,13 +87,14 @@ class NKDGradientGenerate(io.ComfyNode):
             # The gradient is the top layer; broadcasting handles a batched base.
             out = _blend(image[..., :3], grad, blend_mode, opacity)
         out = out.cpu()
-        uid = getattr(getattr(cls, "hidden", None), "unique_id", None)
-        _send_size_to_widget(uid, width, height)
-        if image is not None:  # so the gizmo can preview the composite live
-            _send_source_to_widget(uid, image, event="nkd-gradgen-source")
+        # The image, so the gizmo can preview the composite live, and the RESOLVED size
+        # so it matches the output aspect: width/height can arrive computed (e.g. a
+        # constrain-proportion node), which the frontend can't read before execution.
+        shown = preview_source_ui(image) if image is not None else {}
+        shown["nkd_src_size"] = [int(width), int(height)]
         # The mask is the GRADIENT's luminance, not the composite's — that's the
         # falloff you drew, which is what you'd feed a mask input.
-        return io.NodeOutput(out, _luminance(grad.cpu()))
+        return io.NodeOutput(out, _luminance(grad.cpu()), ui=shown)
 
 
 class NKDGradientGenerateExtension(ComfyExtension):

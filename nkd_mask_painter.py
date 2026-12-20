@@ -2,7 +2,8 @@
 
 Transport is 😺NKD Paint's: the frontend paints a white RGBA layer, uploads it to
 `input/nkd_masks/` under the SHA-1 of the PNG, and only that filename travels in the
-socketless `image` string. The mask is the layer's alpha. Same content, same name, so
+socketless `image` string (or, on a server that is not the user's own, the PNG itself as
+a `data:` URL, in the prompt only). The mask is the layer's alpha. Same content, same name, so
 the execution cache keys on the mask for free.
 
 The upstream `mask` is combined here, every run:
@@ -37,7 +38,7 @@ from typing_extensions import override
 
 from comfy_api.latest import ComfyExtension, io
 
-from .helpers import _safe_annotated_path, _safe_join, _safe_name, node_id, push_source
+from .helpers import _safe_join, _safe_name, node_id, open_layer, source_ui
 
 _SUBFOLDER = "nkd_masks"
 
@@ -89,10 +90,7 @@ def _load_layer(value: str, uid: str) -> np.ndarray | None:
         return np.asarray(node_helpers.pillow(PILImage.open, p).convert("L"), dtype=np.float32) / 255.0
     if not value:
         return None
-    p = _safe_annotated_path(value)
-    if not p or not os.path.isfile(p):
-        raise ValueError(f"😺NKD Mask Painter: mask file not found in ComfyUI's input folder: {value!r}")
-    png = node_helpers.pillow(PILImage.open, p).convert("RGBA")
+    png = open_layer(value, "😺NKD Mask Painter")
     return np.asarray(png.getchannel("A"), dtype=np.float32) / 255.0
 
 
@@ -102,7 +100,7 @@ def _bake_layer(m: np.ndarray) -> dict:
     a = (np.clip(m, 0, 1) * 255 + 0.5).astype(np.uint8)
     rgba = np.dstack([np.full_like(a, 255)] * 3 + [a])
     buf = _bio.BytesIO()
-    PILImage.fromarray(rgba, "RGBA").save(buf, format="PNG", compress_level=4)
+    PILImage.fromarray(rgba).save(buf, format="PNG", compress_level=4)
     name = "nkd_mask_bake_" + hashlib.sha1(buf.getvalue()).hexdigest()[:16] + ".png"
     with open(os.path.join(folder_paths.get_temp_directory(), name), "wb") as f:
         f.write(buf.getvalue())
@@ -193,7 +191,6 @@ class NKDMaskPainter(io.ComfyNode):
     def execute(cls, images, image, on_image_change, mask_input_mode="Use as start", mask=None):
         uid = str(node_id(cls))
         H, W = int(images.shape[1]), int(images.shape[2])
-        push_source(uid, images, event="nkd-paint-source")
 
         workflow = (getattr(getattr(cls, "hidden", None), "extra_pnginfo", None) or {}).get("workflow")
         props = _node_properties(workflow, uid) if isinstance(workflow, dict) else {}
@@ -233,7 +230,8 @@ class NKDMaskPainter(io.ComfyNode):
                 out = np.minimum(out, up)
 
         m = torch.from_numpy(np.ascontiguousarray(out, dtype=np.float32)).unsqueeze(0)
-        return io.NodeOutput(images, m, 1.0 - m, ui=_ui(bake, clear, upstream_ref, fp, ufp))
+        return io.NodeOutput(images, m, 1.0 - m,
+                             ui={**source_ui(uid, images), **_ui(bake, clear, upstream_ref, fp, ufp)})
 
 
 class NKDMaskPainterExtension(ComfyExtension):
