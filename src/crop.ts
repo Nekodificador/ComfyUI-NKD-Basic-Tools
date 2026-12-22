@@ -23,26 +23,17 @@ import { app as comfyApp } from "../../scripts/app.js";
 import { resolveSource, slotKind, viewUrl, type MediaRef } from "./mediaProbe";
 import { findW, hideWidget, mountDomWidget, setWidgetVisible } from "./domHost";
 import { checker } from "./paint";
+import { onSourceFrame } from "./uiImages";
 
 const NODE_NAME = "NKDCrop";
 const EXT_NAME = "NKD.BasicTools.Crop";
 
 console.log("[NKD Crop] rev 1.1.0");
 
-// Frames pushed by execute() (`nkd-crop-source`), keyed by node id, and the live widgets
-// that want them. A Load Image right upstream is still read directly (instant, no run);
-// anything else — a KSampler, a VAE Decode — only has pixels once it has run.
-type Frame = { canvas: HTMLCanvasElement; fullW: number; fullH: number };
-const frames = new Map<string, Frame>();
-const live = new Map<string, (f: Frame) => void>();
-
-/** Called by main.ts when an `nkd-crop-source` frame arrives. */
-export function cropSource(nodeId: string, canvas: HTMLCanvasElement,
-                           fullW?: number, fullH?: number): void {
-  const f: Frame = { canvas, fullW: fullW || canvas.width, fullH: fullH || canvas.height };
-  frames.set(nodeId, f);
-  live.get(nodeId)?.(f);
-}
+// What the last run worked on (`nkd_src`). A Load Image right upstream is still read
+// directly (instant, no run); anything else — a KSampler, a VAE Decode — only has pixels
+// once it has run.
+type Frame = { el: HTMLImageElement; fullW: number; fullH: number };
 
 // ── Layout constants ──────────────────────────────────────────────────────────
 
@@ -683,17 +674,17 @@ function setupCropWidget(node: any): void {
     stopPlayback();
     transport.style.display = "none";
     lastRef = null;
-    srcEl = f.canvas; srcW = f.fullW; srcH = f.fullH;
+    srcEl = f.el; srcW = f.fullW; srcH = f.fullH;
     draw();
   }
 
+  let pushed: Frame | null = null;
   function refreshSource() {
-    // Priority: a file right upstream → the frame the last run pushed → a file further up.
+    // Priority: a file right upstream → the frame the last run returned → a file further up.
     const direct = resolveSource(node, "image", 0);
-    const pushed = frames.get(String(node.id));
     const ref = direct ?? (pushed ? null : resolveSource(node, "image"));
     if (!ref) {
-      if (pushed && srcEl !== pushed.canvas) useFrame(pushed);
+      if (pushed && srcEl !== pushed.el) useFrame(pushed);
       return;
     }
     if (lastRef && ref.filename === lastRef.filename
@@ -704,7 +695,10 @@ function setupCropWidget(node: any): void {
     srcEl = null;
     loadThumb(ref);
   }
-  live.set(String(node.id), (f) => { if (!resolveSource(node, "image", 0)) useFrame(f); });
+  onSourceFrame(node, (el, fullW, fullH) => {
+    pushed = { el, fullW, fullH };
+    if (!resolveSource(node, "image", 0)) useFrame(pushed);
+  });
 
   // ── Interaction ───────────────────────────────────────────────────────────
 
@@ -1018,7 +1012,6 @@ function setupCropWidget(node: any): void {
   node.onRemoved = function (this: any, ...args: any[]) {
     stopPlayback();          // cancels the rAF loop, or a deleted node keeps redrawing forever
     clearInterval(refreshPoll);
-    live.delete(String(node.id));
     origRemoved?.apply(this, args);
   };
 

@@ -1,0 +1,603 @@
+{
+ "id": "a3c7c41a-adae-40b6-8084-50a7af4fd8a7",
+ "revision": 0,
+ "last_node_id": 7,
+ "last_link_id": 7,
+ "nodes": [
+  {
+   "id": 1,
+   "type": "LoadImage",
+   "pos": [
+    0,
+    0
+   ],
+   "size": [
+    270,
+    314
+   ],
+   "flags": {},
+   "order": 0,
+   "mode": 0,
+   "properties": {
+    "Node name for S&R": "LoadImage"
+   },
+   "inputs": [
+    {
+     "localized_name": "imagen",
+     "name": "image",
+     "type": "COMBO",
+     "widget": {
+      "name": "image"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "IMAGEN",
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "links": [
+      1
+     ]
+    },
+    {
+     "localized_name": "MASK",
+     "name": "MASK",
+     "type": "MASK",
+     "links": null
+    }
+   ],
+   "widgets_values": [
+    "example.png",
+    "image"
+   ],
+   "widgets_values_named": {
+    "image": "example.png",
+    "upload": "image"
+   }
+  },
+  {
+   "id": 2,
+   "type": "NKDFrequencySeparate",
+   "pos": [
+    340,
+    0
+   ],
+   "size": [
+    320,
+    426
+   ],
+   "flags": {},
+   "order": 1,
+   "mode": 0,
+   "properties": {
+    "Node name for S&R": "NKDFrequencySeparate",
+    "nkdSchema": 1
+   },
+   "inputs": [
+    {
+     "localized_name": "image",
+     "name": "image",
+     "type": "IMAGE",
+     "link": 1
+    },
+    {
+     "localized_name": "Method",
+     "name": "method",
+     "type": "COMBO",
+     "widget": {
+      "name": "method"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "Radius",
+     "name": "radius",
+     "type": "INT",
+     "widget": {
+      "name": "radius"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "Edge Threshold",
+     "name": "edge_threshold",
+     "type": "FLOAT",
+     "widget": {
+      "name": "edge_threshold"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "Mode",
+     "name": "mode",
+     "type": "COMBO",
+     "widget": {
+      "name": "mode"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "Detail Channel",
+     "name": "detail",
+     "type": "COMBO",
+     "widget": {
+      "name": "detail"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "Linear Light",
+     "name": "linear",
+     "type": "BOOLEAN",
+     "widget": {
+      "name": "linear"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "mask",
+     "name": "mask",
+     "shape": 7,
+     "type": "MASK",
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "high_frequency",
+     "name": "high_frequency",
+     "type": "IMAGE",
+     "links": [
+      3
+     ]
+    },
+    {
+     "localized_name": "low_frequency",
+     "name": "low_frequency",
+     "type": "IMAGE",
+     "links": [
+      2
+     ]
+    },
+    {
+     "localized_name": "high_frequency_masked",
+     "name": "high_frequency_masked",
+     "type": "IMAGE",
+     "links": null
+    }
+   ],
+   "widgets_values": [
+    "Guided",
+    8,
+    0.1,
+    "Divide",
+    "Luminance",
+    true,
+    ""
+   ],
+   "widgets_values_named": {
+    "method": "Guided",
+    "radius": 8,
+    "edge_threshold": 0.1,
+    "mode": "Divide",
+    "detail": "Luminance",
+    "linear": true,
+    "freq_preview": ""
+   }
+  },
+  {
+   "id": 3,
+   "type": "NKDBasicBlur",
+   "pos": [
+    730,
+    0
+   ],
+   "size": [
+    270,
+    82
+   ],
+   "flags": {},
+   "order": 2,
+   "mode": 0,
+   "properties": {
+    "Node name for S&R": "NKDBasicBlur"
+   },
+   "inputs": [
+    {
+     "localized_name": "image",
+     "name": "image",
+     "type": "IMAGE,MASK,VIDEO",
+     "link": 2
+    },
+    {
+     "localized_name": "type",
+     "name": "blur_type",
+     "type": "COMBO",
+     "widget": {
+      "name": "blur_type"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "radius",
+     "name": "radius",
+     "type": "FLOAT",
+     "widget": {
+      "name": "radius"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "output",
+     "name": "output",
+     "type": "IMAGE",
+     "links": [
+      4
+     ]
+    }
+   ],
+   "widgets_values": [
+    "Gaussian",
+    8
+   ],
+   "widgets_values_named": {
+    "blur_type": "Gaussian",
+    "radius": 8
+   }
+  },
+  {
+   "id": 4,
+   "type": "NKDFrequencyCombine",
+   "pos": [
+    1070,
+    0
+   ],
+   "size": [
+    286.2681640625,
+    170
+   ],
+   "flags": {},
+   "order": 3,
+   "mode": 0,
+   "properties": {
+    "Node name for S&R": "NKDFrequencyCombine",
+    "nkdSchema": 1
+   },
+   "inputs": [
+    {
+     "localized_name": "high_frequency",
+     "name": "high_frequency",
+     "type": "IMAGE",
+     "link": 3
+    },
+    {
+     "localized_name": "low_frequency",
+     "name": "low_frequency",
+     "type": "IMAGE",
+     "link": 4
+    },
+    {
+     "localized_name": "Mode",
+     "name": "mode",
+     "type": "COMBO",
+     "widget": {
+      "name": "mode"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "Linear Light",
+     "name": "linear",
+     "type": "BOOLEAN",
+     "widget": {
+      "name": "linear"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "Detail Strength",
+     "name": "detail_strength",
+     "type": "FLOAT",
+     "widget": {
+      "name": "detail_strength"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "Mask Feather",
+     "name": "mask_feather",
+     "type": "FLOAT",
+     "widget": {
+      "name": "mask_feather"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "mask",
+     "name": "mask",
+     "shape": 7,
+     "type": "MASK",
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "image",
+     "name": "image",
+     "type": "IMAGE",
+     "links": [
+      5
+     ]
+    }
+   ],
+   "widgets_values": [
+    "Divide",
+    true,
+    1,
+    0
+   ],
+   "widgets_values_named": {
+    "mode": "Divide",
+    "linear": true,
+    "detail_strength": 1,
+    "mask_feather": 0
+   }
+  },
+  {
+   "id": 5,
+   "type": "NKDFieldBlur",
+   "pos": [
+    1426.2681640625,
+    0
+   ],
+   "size": [
+    270,
+    126
+   ],
+   "flags": {},
+   "order": 4,
+   "mode": 0,
+   "properties": {
+    "Node name for S&R": "NKDFieldBlur",
+    "nkdSchema": 1
+   },
+   "inputs": [
+    {
+     "localized_name": "image",
+     "name": "image",
+     "type": "IMAGE",
+     "link": 5
+    },
+    {
+     "localized_name": "Max Blur",
+     "name": "max_blur",
+     "type": "INT",
+     "widget": {
+      "name": "max_blur"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "Falloff",
+     "name": "falloff",
+     "type": "FLOAT",
+     "widget": {
+      "name": "falloff"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "mask",
+     "name": "mask",
+     "shape": 7,
+     "type": "MASK",
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "IMAGEN",
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "links": [
+      6
+     ]
+    }
+   ],
+   "widgets_values": [
+    "{\"v\":1,\"t\":0,\"aspect\":1,\"pins\":[{\"x\":0.5,\"y\":0.35,\"blur\":0,\"r\":0.25},{\"x\":0.1,\"y\":0.9,\"blur\":1,\"r\":0.25}]}",
+    24,
+    2
+   ],
+   "widgets_values_named": {
+    "pins": "{\"v\":1,\"t\":0,\"aspect\":1,\"pins\":[{\"x\":0.5,\"y\":0.35,\"blur\":0,\"r\":0.25},{\"x\":0.1,\"y\":0.9,\"blur\":1,\"r\":0.25}]}",
+    "max_blur": 24,
+    "falloff": 2
+   }
+  },
+  {
+   "id": 6,
+   "type": "NKDPathBlur",
+   "pos": [
+    1766.2681640625,
+    0
+   ],
+   "size": [
+    270,
+    150
+   ],
+   "flags": {},
+   "order": 5,
+   "mode": 0,
+   "properties": {
+    "Node name for S&R": "NKDPathBlur",
+    "nkdSchema": 1
+   },
+   "inputs": [
+    {
+     "localized_name": "image",
+     "name": "image",
+     "type": "IMAGE",
+     "link": 6
+    },
+    {
+     "localized_name": "Strength",
+     "name": "strength",
+     "type": "FLOAT",
+     "widget": {
+      "name": "strength"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "Spread",
+     "name": "spread",
+     "type": "FLOAT",
+     "widget": {
+      "name": "spread"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "Quality",
+     "name": "quality",
+     "shape": 7,
+     "type": "FLOAT",
+     "widget": {
+      "name": "quality"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "mask",
+     "name": "mask",
+     "shape": 7,
+     "type": "MASK",
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "IMAGEN",
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "links": [
+      7
+     ]
+    }
+   ],
+   "widgets_values": [
+    "{\"v\":1,\"t\":0,\"aspect\":1,\"paths\":[{\"type\":\"bezier\",\"closed\":false,\"speed\":1,\"pts\":[{\"x\":0.1,\"y\":0.8},{\"x\":0.9,\"y\":0.8}],\"poly\":[[0.1,0.8],[0.9,0.8]]}]}",
+    40,
+    0.15,
+    1
+   ],
+   "widgets_values_named": {
+    "paths": "{\"v\":1,\"t\":0,\"aspect\":1,\"paths\":[{\"type\":\"bezier\",\"closed\":false,\"speed\":1,\"pts\":[{\"x\":0.1,\"y\":0.8},{\"x\":0.9,\"y\":0.8}],\"poly\":[[0.1,0.8],[0.9,0.8]]}]}",
+    "strength": 40,
+    "spread": 0.15,
+    "quality": 1
+   }
+  },
+  {
+   "id": 7,
+   "type": "PreviewImage",
+   "pos": [
+    2106.2681640625,
+    0
+   ],
+   "size": [
+    190.550390625,
+    26
+   ],
+   "flags": {},
+   "order": 6,
+   "mode": 0,
+   "properties": {
+    "Node name for S&R": "PreviewImage"
+   },
+   "inputs": [
+    {
+     "localized_name": "imágenes",
+     "name": "images",
+     "type": "IMAGE",
+     "link": 7
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "images",
+     "name": "images",
+     "type": "IMAGE",
+     "links": null
+    }
+   ]
+  }
+ ],
+ "links": [
+  [
+   1,
+   1,
+   0,
+   2,
+   0,
+   "IMAGE"
+  ],
+  [
+   2,
+   2,
+   1,
+   3,
+   0,
+   "IMAGE"
+  ],
+  [
+   3,
+   2,
+   0,
+   4,
+   0,
+   "IMAGE"
+  ],
+  [
+   4,
+   3,
+   0,
+   4,
+   1,
+   "IMAGE"
+  ],
+  [
+   5,
+   4,
+   0,
+   5,
+   0,
+   "IMAGE"
+  ],
+  [
+   6,
+   5,
+   0,
+   6,
+   0,
+   "IMAGE"
+  ],
+  [
+   7,
+   6,
+   0,
+   7,
+   0,
+   "IMAGE"
+  ]
+ ],
+ "groups": [],
+ "config": {},
+ "extra": {},
+ "version": 0.4
+}

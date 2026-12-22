@@ -7,6 +7,9 @@
  * cache, and keeps it in the history; a hosted server (Comfy Cloud) uploads and
  * serves every file in it. So unlike a websocket push plus a pack route, this
  * works on any server, and a plain re-run brings the frame back after a reload.
+ *
+ * Most editors share three keys: `nkd_src` (the frame the node ran on), `nkd_src_mask`
+ * and `nkd_src_size` (its full [width, height]; the file may be smaller).
  */
 import { app as comfyApp } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
@@ -26,17 +29,29 @@ export function uiFile(output: any, key: string): UiFile | null {
   return f && typeof f.filename === "string" ? f : null;
 }
 
-/** Decoded and readable with getImageData: `crossOrigin` because a hosted server may
- *  answer /view with a redirect to its storage. */
-export function loadUiImage(f: UiFile): Promise<HTMLImageElement> {
+// Images that only loaded without CORS: fine to show, but a canvas they are drawn on can
+// no longer be read (getImageData, toBlob, a WebGL upload).
+const locked = new WeakSet<object>();
+export const readable = (im: object) => !locked.has(im);
+
+/** Load an image so its pixels can be read: `crossOrigin` because a hosted server may answer
+ *  /view with a redirect to its storage. If the storage doesn't allow that, load it plain, to
+ *  at least show it; `readable` tells the two apart. */
+export function loadImage(url: string, im = new Image()): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
-    const im = new Image();
     im.crossOrigin = "anonymous";
     im.onload = () => resolve(im);
-    im.onerror = () => reject(new Error(`could not load ${f.filename}`));
-    im.src = uiFileUrl(f);
+    im.onerror = () => {
+      if (locked.has(im)) { reject(new Error(`could not load ${url}`)); return; }
+      locked.add(im);
+      im.crossOrigin = null;
+      im.src = url;
+    };
+    im.src = url;
   });
 }
+
+export const loadUiImage = (f: UiFile) => loadImage(uiFileUrl(f));
 
 /** Pixels exactly as stored (no colour management), for data packed into an image. */
 export async function uiImagePixels(f: UiFile): Promise<ImageData> {
@@ -72,4 +87,54 @@ export function sliceStrip(im: HTMLImageElement, n: number): HTMLCanvasElement[]
 export function lastOutput(node: any): any {
   const outs = (comfyApp as any).nodeOutputs;
   return outs?.[String(node.id)] ?? outs?.[node.id] ?? null;
+}
+
+/** `use` gets the node's `ui` after every run, and once on load if the page still has the
+ *  last run's. Call from onNodeCreated. */
+export function onOutput(node: any, use: (output: any) => void): void {
+  const origExecuted = node.onExecuted;
+  node.onExecuted = function (this: any, output: any) {
+    origExecuted?.apply(this, arguments);
+    if (output) use(output);
+  };
+  // Deferred: the node has no id until it is in the graph.
+  setTimeout(() => { const last = lastOutput(node); if (last) use(last); }, 0);
+}
+
+/** The frame the node ran on (`nkd_src`), decoded, with its full size. */
+export function onSourceFrame(node: any,
+                              use: (im: HTMLImageElement, fullW: number, fullH: number, output: any) => void): void {
+  let seq = 0;
+  onOutput(node, async (output) => {
+    const f = uiFile(output, "nkd_src");
+    if (!f) return;
+    const mine = ++seq;
+    try {
+      const im = await loadUiImage(f);
+      const [w, h] = output.nkd_src_size ?? [];
+      if (mine === seq) use(im, w || im.naturalWidth, h || im.naturalHeight, output);
+    } catch { /* no backdrop */ }
+  });
+}
+
+/** The same as bytes, for the previews that compute on it: RGB, and the mask as one byte
+ *  per pixel when the node had one. */
+export function onSourcePixels(node: any, use: (rgb: Uint8Array, w: number, h: number,
+                                                mask: Uint8Array | null, fullW: number, fullH: number) => void): void {
+  let seq = 0;
+  const bytes = (d: ImageData, n: number) => {
+    const out = new Uint8Array(d.width * d.height * n);
+    for (let i = 0, j = 0; i < d.data.length; i += 4) for (let c = 0; c < n; c++) out[j++] = d.data[i + c];
+    return out;
+  };
+  onOutput(node, async (output) => {
+    const f = uiFile(output, "nkd_src"), m = uiFile(output, "nkd_src_mask");
+    if (!f) return;
+    const mine = ++seq;
+    try {
+      const [px, mask] = await Promise.all([uiImagePixels(f), m ? uiImagePixels(m) : null]);
+      const [w, h] = output.nkd_src_size ?? [px.width, px.height];
+      if (mine === seq) use(bytes(px, 3), px.width, px.height, mask && bytes(mask, 1), w, h);
+    } catch { /* not readable here: the preview keeps asking for a run */ }
+  });
 }

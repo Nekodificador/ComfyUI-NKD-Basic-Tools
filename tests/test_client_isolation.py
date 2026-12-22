@@ -5,12 +5,13 @@ One browser session never sees another's frames. Plain asserts, no framework.
     python custom_nodes/ComfyUI-NKD-Basic-Tools/tests/test_client_isolation.py
 
 Node ids are the same small numbers in everyone's graph. The backdrop cache was
-keyed by node id alone and the websocket push had no `sid`, so on a server more
-than one person uses, the editor of one person's node "5" could show — and the
-preview routes could serve — the picture another person ran through their "5".
+keyed by node id alone, so on a server more than one person uses, the preview
+routes could serve the picture another person ran through their node "5". And
+where those routes are off, nothing a run saw may stay in memory at all.
 """
 import os
 import sys
+import tempfile
 import types
 
 import torch
@@ -24,19 +25,13 @@ _pkg.__path__ = [REPO]
 sys.modules["nkdbt"] = _pkg
 
 
-class _FakeServer:
-    """Stands in for PromptServer.instance: records every send_sync."""
-
-    def __init__(self):
-        self.client_id = None
-        self.sent = []
-
-    def send_sync(self, event, data, sid=None):
-        self.sent.append((event, data, sid))
-
-
-_fake = _FakeServer()
+_fake = types.SimpleNamespace(client_id=None)   # PromptServer.instance
 sys.modules["server"] = types.SimpleNamespace(PromptServer=types.SimpleNamespace(instance=_fake))
+
+import folder_paths  # noqa: E402
+
+_TMP = tempfile.mkdtemp()
+folder_paths.get_temp_directory = lambda: _TMP
 
 from nkdbt import helpers  # noqa: E402
 
@@ -45,12 +40,11 @@ def _frame(v):
     return torch.full((1, 4, 6, 3), v)
 
 
-def test_push_is_keyed_and_sent_per_session():
-    _fake.sent.clear()
+def test_cache_is_keyed_per_session():
     _fake.client_id = "alice"
-    helpers.push_source("5", _frame(0.2), mask=torch.ones(1, 4, 6))
+    helpers.source_ui("5", _frame(0.2), mask=torch.ones(1, 4, 6))
     _fake.client_id = "bob"
-    helpers.push_source("5", _frame(0.8))
+    helpers.source_ui("5", _frame(0.8))
 
     a = helpers.cached_source("5", "alice")
     b = helpers.cached_source("5", "bob")
@@ -62,32 +56,30 @@ def test_push_is_keyed_and_sent_per_session():
     assert helpers.cached_source("5", "mallory") is None
     assert helpers.cached_source("5", "-") is None
 
-    sids = [sid for _, _, sid in _fake.sent]
-    assert sids == ["alice", "bob"], sids
 
-
-def test_send_to_client_uses_the_executing_session():
-    _fake.sent.clear()
-    _fake.client_id = "carol"
-    helpers.send_to_client("nkd-x", {"node": "1"})
-    helpers.send_to_client("nkd-x", {"node": "1"}, client="dave")
-    assert [sid for _, _, sid in _fake.sent] == ["carol", "dave"]
-
-
-def test_no_session_keeps_comfyui_default():
-    # A run queued through the plain API has no client id: ComfyUI's own default
-    # (sid None) is kept, and the cache key is the node id as before.
-    _fake.sent.clear()
+def test_no_session_keys_by_node():
+    # A run queued through the plain API has no client id.
     _fake.client_id = None
-    helpers.push_source("7", _frame(0.5))
+    helpers.source_ui("7", _frame(0.5))
     assert helpers.cached_source("7") is not None
-    assert _fake.sent[-1][2] is None
+
+
+def test_nothing_is_kept_without_routes():
+    _fake.client_id = "erin"
+    os.environ["COMFY_CLOUD"] = "true"
+    try:
+        shown = helpers.source_ui("9", _frame(0.3), mask=torch.ones(1, 4, 6))
+    finally:
+        os.environ.pop("COMFY_CLOUD")
+    assert shown["nkd_src"], "the editor still gets its backdrop"
+    assert helpers.cached_source("9", "erin") is None
+    assert helpers.cached_mask("9", "erin") is None
 
 
 def test_cache_is_bounded():
     for i in range(helpers._SOURCE_CACHE_MAX + 5):
         _fake.client_id = f"s{i}"
-        helpers.push_source("1", _frame(0.1))
+        helpers.source_ui("1", _frame(0.1))
     assert len(helpers._SOURCE_CACHE) <= helpers._SOURCE_CACHE_MAX
 
 

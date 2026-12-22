@@ -155,6 +155,27 @@ def test_legacy_backup_is_migrated():
     assert out.max() == 0 and ui["nkd_clear"] == [1]
 
 
+def _data_url(m):
+    """The layer as the frontend sends it to a server that is not the user's own."""
+    import base64
+    with open(os.path.join(_TMP, "input", _save_layer(m)), "rb") as f:
+        return "data:image/png;base64," + base64.b64encode(f.read()).decode("ascii")
+
+
+def test_layer_can_travel_in_the_prompt():
+    out, ui = _run(_data_url(_left()), uid="p")
+    assert np.allclose(out, _left()) and "nkd_bake" not in ui
+
+
+def test_second_run_with_only_a_mask_wired():
+    # Run 1 bakes the upstream mask; the frontend adopts it and, on a server where its
+    # upload never reaches the run, sends it back inside the prompt.
+    up = torch.from_numpy(_top()).unsqueeze(0)
+    _, ui = _run("", "Use as start", up, uid="q")
+    out, ui = _run(_data_url(_baked(ui)), "Use as start", up, uid="q", props=_next_props(ui))
+    assert np.allclose(out, _top(), atol=1e-2) and "nkd_bake" not in ui and "nkd_clear" not in ui
+
+
 def test_nothing_written_to_input():
     before = _input_files()
     up = torch.from_numpy(_top()).unsqueeze(0)

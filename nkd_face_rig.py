@@ -19,6 +19,7 @@ from __future__ import annotations
 import hashlib
 from dataclasses import dataclass, field
 
+import cv2
 import numpy as np
 import torch
 from typing_extensions import override
@@ -26,8 +27,8 @@ from typing_extensions import override
 from comfy_api.latest import ComfyExtension, io
 
 from . import nkd_face_rig_axes as axes
-from .helpers import cache_key, current_client, node_id, push_source
-from .nkd_face_rig_engine import Engine
+from .helpers import cache_key, current_client, local_routes_enabled, temp_image_ref
+from .nkd_face_rig_engine import _MASK, Engine, anchors, relocate
 
 NKDExpression = io.Custom("NKD_EXPRESSION")
 
@@ -59,6 +60,7 @@ class Expression:
 # photo reuses them. Keyed by the browser session too, so the preview route never
 # hands one person's face to another who happens to have a node "5". Bounded: a
 # PreparedSource holds feature volumes, and a shared server sees many sessions.
+# Without the preview routes nothing is kept: no one can ask for it.
 _SOURCES: dict = {}
 _SOURCES_MAX = 6
 
@@ -78,6 +80,8 @@ def prepared_source(node_id, rgb: np.ndarray, crop_factor: float, face_index: in
     if hit is not None and hit[0] == fp:
         return hit[1]
     src = Engine.get().prepare(rgb, crop_factor, face_index)
+    if not local_routes_enabled():
+        return src
     _SOURCES.pop(key, None)
     _SOURCES[key] = (fp, src)
     while len(_SOURCES) > _SOURCES_MAX:
@@ -156,6 +160,60 @@ def pose_from_state(state: dict, library=None, src=None) -> Expression:
     return _pose_from_weights(weights, state, lib)
 
 
+_mask512_cache = None
+
+
+def _mask512() -> np.ndarray:
+    """The paste-back mask template in crop space, float 0..1, loaded once."""
+    global _mask512_cache
+    if _mask512_cache is None:
+        _mask512_cache = cv2.imread(_MASK, cv2.IMREAD_COLOR).astype(np.float32) / 255.0
+    return _mask512_cache
+
+
+def render_crop(src, pose: Expression, sided, src_ratio: float) -> np.ndarray:
+    """The posed 512 crop the editor draws its handles on, uint8 RGB.
+
+    The aligned crop is the one frame whose coordinates the handles are expressed
+    in, but composited exactly the way the node's final paste-back composites it:
+    warped face through the feathered mask, original pixels outside. The raw warp
+    smears hair and background near the crop edges, and the mask is what removes
+    most of that in the real output; previewing the raw crop had people judging
+    artifacts the final image does not have.
+    """
+    eng = Engine.get()
+    common = dict(scale=pose.scale, trans=pose.trans, src_ratio=float(src_ratio),
+                  stitching=True, paste=False)
+    if sided is not None:
+        out = eng.render_sided(src, sided[0].exp, sided[1].exp, pose.rot, **common)
+    else:
+        out = eng.render(src, pose.exp, pose.rot, **common)
+    m = _mask512()
+    return np.clip(m * out + (1.0 - m) * src.crop_512, 0, 255).astype(np.uint8)
+
+
+def axis_info() -> list:
+    """What each handle's axis means and how far it goes, for the editor."""
+    return [{"name": a.name, "label": a.label, "au": a.au, "group": a.group,
+             "side": a.side, "lo": a.lo, "hi": a.hi} for a in axes.load_axes()]
+
+
+def editor_ui(src, pose: Expression, sided, src_ratio: float) -> dict:
+    """What the editor needs to show the face and its handles without the preview
+    route: `nkd_fr_face`, the posed crop, and `nkd_fr_rig`, where the features are
+    on it. Never raises: the editor must not fail a render."""
+    try:
+        crop = render_crop(src, pose, sided, src_ratio)
+        anch = anchors(src, relocate(src, crop))
+        return {"nkd_fr_face": [temp_image_ref(crop, "nkd_fr_face", compress_level=1)],
+                "nkd_fr_rig": [{"anchors": anch["_anchors"], "outlines": anch["_outlines"],
+                                "settled": bool(src.settled),
+                                "crop_valid": [float(v) for v in src.crop_valid],
+                                "axes": axis_info()}]}
+    except Exception:
+        return {}
+
+
 class NKDFaceRig(io.ComfyNode):
     """Pose a portrait's face from a canvas rig."""
 
@@ -227,11 +285,6 @@ class NKDFaceRig(io.ComfyNode):
     @classmethod
     def execute(cls, image, rig, crop_factor, src_ratio, stitching, face_index,
                 expression=None):
-        # Pushed before anything else can fail. The editor does not draw with
-        # this frame — it wants the full-resolution original, and the backend
-        # already holds that — but the push arriving is how the editor learns
-        # the run finished and there is now a source to ask for.
-        push_source(node_id(cls), image)
         rgb = to_uint8(image)
         src = prepared_source(cls.hidden.unique_id, rgb, float(crop_factor), face_index)
 
@@ -260,8 +313,10 @@ class NKDFaceRig(io.ComfyNode):
         # face detailer should be pointed at.
         mask = torch.from_numpy(src.mask_ori.mean(axis=2).astype(np.float32))[None]
         # No thumbnail: the editor in the node already shows the posed face,
-        # and the preview was one more square of the same picture.
-        return io.NodeOutput(to_tensor(out), mask, pose)
+        # and the preview was one more square of the same picture. The `ui` is for
+        # that editor: its arrival says there is now a source to ask the preview
+        # route for, and it carries the picture itself where there is no route.
+        return io.NodeOutput(to_tensor(out), mask, pose, ui=editor_ui(src, pose, sided, src_ratio))
 
 
 class NKDFaceRigExtension(ComfyExtension):

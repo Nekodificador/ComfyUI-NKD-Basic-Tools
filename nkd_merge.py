@@ -159,7 +159,7 @@ def _sheet(frames: list) -> np.ndarray:
     tiles = []
     for f in frames:
         arr = (f.float().clamp(0, 1) * 255).round().byte().cpu().numpy()
-        img = Image.fromarray(arr, "RGBA" if arr.shape[-1] == 4 else "RGB")
+        img = Image.fromarray(arr)
         if k < 1.0:
             img = img.resize(size, Image.BILINEAR)
         tiles.append(np.asarray(img))

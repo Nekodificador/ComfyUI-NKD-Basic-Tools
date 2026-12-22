@@ -1,4 +1,4 @@
-"""Color Warp and Merge hand their editor backdrop over in `ui` (temp files), not over
+"""The editors' backdrops travel in `ui` as temp files. Color Warp and Merge hand their editor backdrop over in `ui` (temp files), not over
 a pack route: the files exist, decode to what the editor expects, and the 16-bit
 companion survives its hi/lo packing. Runs inside ComfyUI (needs comfy_api)."""
 import os, sys, tempfile, types
@@ -61,7 +61,42 @@ def test_merge_ui():
     assert strip_fg.shape[1] == 80 * n and strip_fg.shape[-1] == 4
 
 
+def test_every_editor_gets_its_frame():
+    """Each node with an editor returns the frame it ran on as a top-level file list
+    (the only shape a hosted server uploads), with the full size beside it."""
+    import importlib
+    load = lambda m: importlib.import_module("nkdbt." + m)
+    img, mask = torch.rand(1, 60, 1400, 3), torch.rand(1, 60, 1400)
+    img[:, :, 700:] = 0                                  # asymmetric: a flip would show
+    cases = {
+        "nkd_paint": ("NKDPaint", ("", 64, 64, "#000000", False, img), 2048),
+        "nkd_mask_painter": ("NKDMaskPainter", (img, "", "clear_mask"), 1024),
+        "nkd_crop": ("NKDCrop", (img,), 1024),
+        "nkd_vector_mask": ("NKDVectorMask", (img, "[]", 0, 0.0, False), 1024),
+        "nkd_path_blur": ("NKDPathBlur", (img, "[]", 1.0, 0.0), 1024),
+        "nkd_field_blur": ("NKDFieldBlur", (img, "[]", 4.0, 1.0), 1024),
+        "nkd_curves": ("NKDCurves", (img, "{}", mask), 512),
+        "nkd_gradient_map": ("NKDGradientMap", None, 512),
+        "nkd_gradient_generate": ("NKDGradientGenerate", (64, 64, "Linear", "{}", "{}", img), 512),
+        "nkd_frequency": ("NKDFrequencySeparate", (img, "Gaussian", 4, 0.1, "Divide", "Color", False), 512),
+    }
+    for module, (name, args, cap) in cases.items():
+        cls = getattr(load(module), name)
+        cls.hidden = types.SimpleNamespace(unique_id="3", extra_pnginfo=None, prompt=None)
+        if args is None:
+            shown = cls.execute(image=img, ramp="{}", invert=False, strength=1.0, mask=mask).ui
+        else:
+            shown = cls.execute(*args).ui
+        px = _png(shown["nkd_src"][0])
+        assert max(px.shape[:2]) <= cap and px.shape[2] == 3, (name, px.shape)
+        assert px[:, :px.shape[1] // 3].mean() > 60 and px[:, -px.shape[1] // 3:].max() == 0, name
+        assert shown["nkd_src_size"] == [1400, 60], (name, shown["nkd_src_size"])
+        if args is None or mask is args[-1]:
+            assert _png(shown["nkd_src_mask"][0]).shape == px.shape[:2], name
+
+
 if __name__ == "__main__":
+    test_every_editor_gets_its_frame()
     test_color_warp_ui()
     test_merge_ui()
     print("ok")

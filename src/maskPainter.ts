@@ -9,6 +9,7 @@
 import { app as comfyApp } from "../../scripts/app.js";
 import { viewUrl, type MediaRef } from "./mediaProbe";
 import { greyToAlpha, setupPaintWidget } from "./paint";
+import { loadImage, readable } from "./uiImages";
 
 const NODE_NAME = "NKDMaskPainter";
 const MASK_COLOR = "#1e3a1e", MASK_BG = "#0f1f0f";
@@ -53,13 +54,14 @@ function setup(node: any) {
       node.properties.nkd_upstream_fp = String(out.nkd_fp[1] ?? "");
     }
     const bake: MediaRef | undefined = out?.nkd_bake?.[0];
-    if (bake) h.adoptFile(bake);
+    // Not kept: forget the upstream fingerprint, so the next run bakes it again.
+    if (bake) void h.adoptFile(bake).then((ok) => { if (!ok) node.properties.nkd_upstream_fp = ""; });
     else if (out?.nkd_clear) h.adopt("");
     const ref: MediaRef | undefined = out?.nkd_upstream?.[0];
     if (!ref) { h.setUpstream(null); return; }
-    const img = new Image();
-    img.onload = () => h.setUpstream(greyToAlpha(img, img.naturalWidth, img.naturalHeight));
-    img.src = `${viewUrl(ref)}&t=${Date.now()}`;
+    loadImage(`${viewUrl(ref)}&t=${Date.now()}`).then((img) => {
+      if (readable(img)) h.setUpstream(greyToAlpha(img, img.naturalWidth, img.naturalHeight));
+    }, () => { /* not shown */ });
   };
 
   const origBg = node.onDrawBackground;

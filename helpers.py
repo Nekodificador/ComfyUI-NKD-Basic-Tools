@@ -1071,8 +1071,8 @@ def _post_blend(orig: torch.Tensor, composite: torch.Tensor, mask: torch.Tensor,
 # Sending a backdrop frame to an in-browser editor
 # ---------------------------------------------------------------------------
 
-# Last frame pushed per node, kept so the editors' preview route has something
-# to work on without the graph running again. uint8 RGB, so a 1024² frame is 3 MB;
+# Last frame per node, kept so the editors' preview route has something to work on
+# without the graph running again. Filled only where those routes are registered. uint8 RGB, so a 1024² frame is 3 MB;
 # the cap is generous but bounded because a big graph can hold many editors.
 _SOURCE_CACHE: "dict[str, tuple[int, int, bytes]]" = {}
 _SOURCE_CACHE_MAX = 8
@@ -1092,8 +1092,8 @@ _MASK_CACHE: "dict[str, torch.Tensor]" = {}
 # frame to anyone who asks for "5", and a websocket push without a `sid` goes to
 # every open tab. So the frame is keyed by the browser session that queued the
 # run — ComfyUI sets `PromptServer.instance.client_id` to it for the duration of
-# the execution — and pushed to that session only. The editor sends its
-# `api.clientId` back with a preview request, which is the same value.
+# the execution. The editor sends its `api.clientId` back with a preview request,
+# which is the same value.
 
 
 def current_client():
@@ -1109,17 +1109,6 @@ def cache_key(unique_id, client=None) -> str:
     """The cache key for one node of one session. `client` None = the session
     executing now (from inside a node) or no session at all (API runs)."""
     return f"{client}:{unique_id}" if client else str(unique_id)
-
-
-def send_to_client(event: str, payload: dict, client=None) -> None:
-    """`send_sync` to the session that queued this run, not to every tab.
-    Falls back to ComfyUI's own default (everyone) only when there is no session,
-    which is a run queued through the plain API with no client id. Never raises."""
-    try:
-        from server import PromptServer  # noqa: PLC0415
-        PromptServer.instance.send_sync(event, payload, client or current_client())
-    except Exception:
-        pass
 
 
 def temp_image_ref(arr, prefix: str, fmt: str = "PNG", **save_kw) -> dict:
@@ -1138,7 +1127,7 @@ def temp_image_ref(arr, prefix: str, fmt: str = "PNG", **save_kw) -> dict:
     name = f"{prefix}_{uuid.uuid4().hex[:12]}.{ext}"
     if arr.ndim == 3 and arr.shape[-1] == 1:
         arr = arr[..., 0]
-    img = Image.fromarray(arr, {2: "L", 3: "RGB", 4: "RGBA"}[arr.ndim if arr.ndim == 2 else arr.shape[-1]])
+    img = Image.fromarray(arr)
     img.save(os.path.join(folder_paths.get_temp_directory(), name), fmt, **save_kw)
     return {"filename": name, "subfolder": "", "type": "temp"}
 
@@ -1166,7 +1155,7 @@ def local_routes_enabled() -> bool:
 
 
 def cached_source(unique_id, client=None):
-    """(height, width, RGB uint8 bytes, full width) of the last frame pushed.
+    """(height, width, RGB uint8 bytes, full width) of the last frame this node ran with.
 
     The frame is downscaled; `full width` is the width the node actually
     rendered at, which is what pixel-denominated settings are expressed in.
@@ -1191,29 +1180,22 @@ def node_id(cls, supplied=None):
     return supplied or getattr(getattr(cls, "hidden", None), "unique_id", None)
 
 
-def push_source(unique_id, image, event: str = "nkd-source", max_side: int = 1024,
-                mask=None, alpha: bool = False) -> None:
-    """Push the first frame of `image` to the frontend as raw base64 RGB.
+def source_ui(unique_id, image, max_side: int = 1024, mask=None, alpha: bool = False) -> dict:
+    """The first frame of `image` as `ui` items, for the editor that draws over it.
 
-    The editors that draw over an image need a backdrop, and walking the graph
-    for an upstream thumbnail only works when the source is a Load Image — a
-    VAE Decode has no thumbnail until it runs. So the node that *has* the pixels
-    sends them, keyed by node id, and the frontend caches the frame so opening
-    the editor after a run still shows that run.
+    The editors need a backdrop, and walking the graph for an upstream thumbnail
+    only works when the source is a Load Image: a VAE Decode has no thumbnail until
+    it runs. So the node that *has* the pixels hands them over: `nkd_src` is the
+    frame (<= `max_side`), `nkd_src_size` its full [width, height].
+    Never raises: a missing backdrop must not fail a render. `alpha=True` keeps the
+    frame's alpha channel when it has one.
 
-    Raw RGB bytes rather than a PNG: no encoder on the way out, no decoder on
-    the way in, and the frontend already has width/height to lay them out.
-    Never raises — a missing backdrop must not fail a render. `alpha=True` sends
-    RGBA instead when the frame has an alpha channel (`channels` says which);
-    the cache stays RGB either way.
+    Where the live preview routes exist, the frame (and the `mask` the node ran
+    with) is also kept in memory for them.
     """
     if unique_id is None:
-        return
+        return {}
     try:
-        import base64
-
-        client = current_client()
-        key = cache_key(unique_id, client)
         frame = image[0] if hasattr(image, "shape") and len(image.shape) == 4 else image
         if hasattr(frame, "detach"):
             frame = frame.detach().cpu().numpy()
@@ -1224,38 +1206,33 @@ def push_source(unique_id, image, event: str = "nkd-source", max_side: int = 102
         if longest > max_side:
             step = int(np.ceil(longest / max_side))
             frame = frame[::step, ::step]
-        h, w = frame.shape[:2]
         px = (frame * 255.0 + 0.5).astype(np.uint8)
-        buf = px[:, :, :3].tobytes()
-        channels = 4 if alpha and px.shape[2] >= 4 else 3
-        sent = px[:, :, :4].tobytes() if channels == 4 else buf
-
-        if len(_SOURCE_CACHE) >= _SOURCE_CACHE_MAX:
-            drop = next(iter(_SOURCE_CACHE))
-            _SOURCE_CACHE.pop(drop)
-            _MASK_CACHE.pop(drop, None)
-        # full_w travels with it: blur strengths are in pixels of the image the
-        # NODE will render, so the preview needs the ratio to scale them down.
-        _SOURCE_CACHE.pop(key, None)              # re-insert: the newest goes last
-        _SOURCE_CACHE[key] = (h, w, buf, full_w)
-
-        # One frame of it is enough: the preview renders a single frame anyway,
-        # and holding a whole clip's masks here would dwarf the source cache.
-        if mask is None:
-            _MASK_CACHE.pop(key, None)
-        else:
-            m = mask.detach()
-            _MASK_CACHE[key] = (m if m.dim() == 3 else m.unsqueeze(0))[:1].cpu()
-
-        send_to_client(event, {
-            "node": str(unique_id),
-            "width": w, "height": h,
-            "full_width": full_w, "full_height": full_h,
-            "channels": channels,
-            "data": base64.b64encode(sent).decode("ascii"),
-        }, client)
+        if local_routes_enabled():
+            _keep_source(cache_key(unique_id, current_client()), px, full_w, mask)
+        shown = px[:, :, :4 if alpha and px.shape[2] >= 4 else 3]
+        return {"nkd_src": [temp_image_ref(shown, "nkd_src", compress_level=1)],
+                "nkd_src_size": [int(full_w), int(full_h)]}
     except Exception:
-        pass
+        return {}
+
+
+def _keep_source(key: str, px, full_w: int, mask) -> None:
+    if len(_SOURCE_CACHE) >= _SOURCE_CACHE_MAX:
+        drop = next(iter(_SOURCE_CACHE))
+        _SOURCE_CACHE.pop(drop)
+        _MASK_CACHE.pop(drop, None)
+    # full_w travels with it: blur strengths are in pixels of the image the
+    # NODE will render, so the preview needs the ratio to scale them down.
+    _SOURCE_CACHE.pop(key, None)              # re-insert: the newest goes last
+    _SOURCE_CACHE[key] = (px.shape[0], px.shape[1], px[:, :, :3].tobytes(), full_w)
+
+    # One frame of it is enough: the preview renders a single frame anyway,
+    # and holding a whole clip's masks here would dwarf the source cache.
+    if mask is None:
+        _MASK_CACHE.pop(key, None)
+    else:
+        m = mask.detach()
+        _MASK_CACHE[key] = (m if m.dim() == 3 else m.unsqueeze(0))[:1].cpu()
 
 
 # ---------------------------------------------------------------------------
@@ -1311,6 +1288,43 @@ def _safe_annotated_path(name: str):
             "output": folder_paths.get_output_directory,
             "temp": folder_paths.get_temp_directory}[kind]()
     return _safe_join(base, rel) if rel else None
+
+
+# A painted layer is at most 2048 px a side (MAX_SIDE in src/paint.ts): 16 MB raw, which
+# bounds its PNG, plus a third for base64.
+_LAYER_PREFIX = "data:image/png;base64,"
+_LAYER_MAX_CHARS = 24 * 1024 * 1024
+_LAYER_MAX_PIXELS = 4096 * 4096
+
+
+def open_layer(value: str, who: str):
+    """A painted layer as an RGBA PIL image. `value` is the name of a PNG in ComfyUI's
+    folders, or the PNG itself as a `data:` URL: the editor sends that when the server is
+    not the user's own, where the run may not see the uploaded file."""
+    import base64
+    import binascii
+    import io
+    import os
+    import node_helpers
+    from PIL import Image
+    if value.startswith("data:"):
+        if not value.startswith(_LAYER_PREFIX):
+            raise ValueError(f"{who}: the painted layer must be a PNG.")
+        if len(value) > _LAYER_MAX_CHARS:
+            raise ValueError(f"{who}: the painted layer is too big to send with the workflow.")
+        try:
+            src = io.BytesIO(base64.b64decode(value[len(_LAYER_PREFIX):], validate=True))
+            png = Image.open(src, formats=["PNG"])          # reads the header only
+            too_big = png.width * png.height > _LAYER_MAX_PIXELS
+            if not too_big:
+                return png.convert("RGBA")
+        except (binascii.Error, OSError, SyntaxError, ValueError, Image.DecompressionBombError) as exc:
+            raise ValueError(f"{who}: the painted layer could not be read.") from exc
+        raise ValueError(f"{who}: the painted layer is larger than 4096 x 4096.")
+    path = _safe_annotated_path(value)   # only inside ComfyUI's input / output / temp
+    if not path or not os.path.isfile(path):
+        raise ValueError(f"{who}: painted layer not found in ComfyUI's input/output/temp folders: {value!r}")
+    return node_helpers.pillow(Image.open, path).convert("RGBA")
 
 
 def same_origin_only(handler):

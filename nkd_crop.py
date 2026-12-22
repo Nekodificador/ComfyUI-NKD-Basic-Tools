@@ -24,7 +24,7 @@ from comfy_api.latest._io import ComfyTypeIO, comfytype
 from comfy_api.latest._util import normalize_crop_rect
 from typing_extensions import override
 
-from .helpers import node_id, push_source
+from .helpers import node_id, source_ui
 
 try:
     from .helpers import (_alpha_hardness, _HAS_CV2, _mask_grow,  # ComfyUI (package)
@@ -639,8 +639,7 @@ class NKDCrop(io.ComfyNode):
         if isinstance(image, torch.Tensor):
             if image.ndim == 3:                       # MASK [B,H,W]
                 B, H, W = image.shape
-                push_source(node_id(cls), image[:1].unsqueeze(-1).expand(-1, -1, -1, 3),
-                            event="nkd-crop-source")
+                shown = source_ui(node_id(cls), image[:1].unsqueeze(-1).expand(-1, -1, -1, 3))
                 x0, y0, x1, y1, angle = _region_box(region, mode, W, H, divisible_by)
                 # Crop mode never shows the fill widgets — any sliver rotation exposes gets
                 # a silent, sane default rather than a stale value from a past Outpaint run.
@@ -649,7 +648,7 @@ class NKDCrop(io.ComfyNode):
                                           angle)
                 out_mask = _resize_to_budget(out_mask, max_megapixels, divisible_by, resize_method)
                 h, w = out_mask.shape[1], out_mask.shape[2]
-                return io.NodeOutput(None, out_mask, w, h, None)
+                return io.NodeOutput(None, out_mask, w, h, None, ui=shown)
             frames = first = image                      # IMAGE [B,H,W,C]
         else:
             # VIDEO, duck-typed like `classify()` in nkd_timeline.py.
@@ -662,7 +661,7 @@ class NKDCrop(io.ComfyNode):
                 first = frames
 
         H, W = first.shape[1], first.shape[2]
-        push_source(node_id(cls), first, event="nkd-crop-source", alpha=True)
+        shown = source_ui(node_id(cls), first, alpha=True)
         x0, y0, x1, y1, angle = _region_box(region, mode, W, H, divisible_by)
         effective_fill = fill if mode == "Outpaint" else "edge"
         ox = oy = 0
@@ -690,7 +689,7 @@ class NKDCrop(io.ComfyNode):
         out_image = _resize_to_budget(out_image, max_megapixels, divisible_by, resize_method)
         gen_mask = _resize_to_budget(gen_mask, max_megapixels, divisible_by, resize_method)
         h, w = out_image.shape[1], out_image.shape[2]
-        return io.NodeOutput(out_image, gen_mask, w, h, crop_data)
+        return io.NodeOutput(out_image, gen_mask, w, h, crop_data, ui=shown)
 
 
 class NKDCropStitch(io.ComfyNode):

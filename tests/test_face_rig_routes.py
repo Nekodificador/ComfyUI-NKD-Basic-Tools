@@ -53,7 +53,7 @@ def demo():
         print("face rig routes skipped (no test portrait)")
         return
     rgb = cv2.cvtColor(cv2.imread(shot), cv2.COLOR_BGR2RGB)
-    node.prepared_source("test", rgb, 1.7)          # as the node does on execute
+    node.prepared_source("test", rgb, 1.7, client="-")   # as the node does on execute; "-": no session
 
     poses = ["", axes.serialise({"w": {"au12": 0.8, "au45_L": 1.0}}),
              axes.serialise({"w": {}, "p": {"surprised": 0.5}}),

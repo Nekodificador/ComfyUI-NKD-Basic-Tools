@@ -7,6 +7,11 @@
  * pixel-sized ever sits in the workflow JSON (a base64 layer re-serialises on every graph
  * change and lags the whole UI — the Impact Pack lesson).
  *
+ * On a server that isn't the user's own, the machine that runs the node may never see that
+ * upload. There the PNG itself goes in the PROMPT, as a `data:` URL (`serializeValue`); the
+ * workflow still stores the name. Not on a local server: the prompt is kept in the history
+ * and written into every image the run saves.
+ *
  * The brush itself (strokes, softness, lasso fill, undo) is `brush.ts`, shared with the
  * Popup Preview of NKD Preview Tools; this file is the node: the view, the input and the
  * persistence.
@@ -17,8 +22,8 @@
  * colour strokes.
  *
  * Backdrop arrives two ways, same as the spline editors: the upstream Load Image file
- * (instant, `resolveSource`) or the frame the node pushes on execute (`nkd-paint-source`,
- * fed in by main.ts through `paintSource`) for VAE-decoded sources.
+ * (instant, `resolveSource`) or the frame the node returns when it runs (`nkd_src` in its
+ * `ui`) for VAE-decoded sources.
  */
 import { app as comfyApp } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
@@ -26,6 +31,7 @@ import { resolveSource, viewUrl, type MediaRef } from "./mediaProbe";
 import { findW, hideWidget, mountDomWidget, setWidgetVisible } from "./domHost";
 import { attachFineRange } from "./fine_drag";
 import { openNkdModal, nkdFloat, nkdHelp, type NkdShortcuts } from "./nkd_modal";
+import { loadImage, onSourceFrame, readable } from "./uiImages";
 import { BrushLayer, adjustBrush, mkCanvas, radiusFor, stepSize, SIZE_MAX, type CloneSource } from "./brush";
 
 const NODE_NAME = "NKDPaint";
@@ -39,7 +45,8 @@ const ZOOM_MIN = 0.25, ZOOM_MAX = 16;
 const LASSO_SNAP = 8;      // display px: a click this close to the first point closes the lasso
 
 type Tool = "brush" | "eraser" | "clone" | "heal";
-type Base = { el: CanvasImageSource; w: number; h: number; fullW: number; fullH: number };
+type Base = { el: CanvasImageSource; w: number; h: number; fullW: number; fullH: number;
+              readable: boolean };   // false: it can be shown, but not copied into the layer
 type MaskView = "overlay" | "dim" | "mask";
 const MASK_VIEWS: MaskView[] = ["overlay", "dim", "mask"];
 const VIEW_LABEL: Record<MaskView, string> = { overlay: "Overlay", dim: "Dim", mask: "Mask" };
@@ -64,17 +71,14 @@ export interface PaintHandle {
   /** Take a layer value as is (e.g. "" to clear), without uploading. */
   adopt: (value: string) => void;
   /** A mask the node baked itself, as a temp file: show it, then upload it like a painted
-   *  layer and take that name. The node never writes to input/ itself. */
-  adoptFile: (ref: MediaRef) => void;
+   *  layer and take that name. The node never writes to input/ itself. False when the file
+   *  could not be read back or saved. */
+  adoptFile: (ref: MediaRef) => Promise<boolean>;
   /** The upstream mask (alpha) the editor combines with the layer for display. */
   setUpstream: (c: HTMLCanvasElement | null) => void;
   upstream: () => HTMLCanvasElement | null;
   redraw: () => void;
 }
-
-// Frames pushed by execute(), keyed by node id, and the live widgets that want them.
-const frames = new Map<string, Base>();
-const live = new Map<string, (b: Base) => void>();
 
 /**
  * Alt on the canvas belongs to the brush (Alt + right drag: size and hardness; Mask Painter:
@@ -89,15 +93,6 @@ window.addEventListener("pointerdown", (e) => {
   e.stopImmediatePropagation();
   down(e);
 }, true);
-
-/** Called by main.ts when an `nkd-paint-source` frame arrives. */
-export function paintSource(nodeId: string, canvas: HTMLCanvasElement,
-                            fullW?: number, fullH?: number): void {
-  const b: Base = { el: canvas, w: canvas.width, h: canvas.height,
-                    fullW: fullW || canvas.width, fullH: fullH || canvas.height };
-  frames.set(nodeId, b);
-  live.get(nodeId)?.(b);
-}
 
 export function registerPaint(): void {
   comfyApp.registerExtension({
@@ -157,6 +152,23 @@ async function sha1Name(blob: Blob, prefix: string): Promise<string> {
   const d = new Uint8Array(await crypto.subtle.digest("SHA-1", await blob.arrayBuffer()));
   return prefix + Array.from(d.slice(0, 8), (b) => b.toString(16).padStart(2, "0")).join("") + ".png";
 }
+
+/** Is this a server of someone else's, where a run can't be counted on to see an uploaded
+ *  layer? Yes unless one of this pack's own routes answers, as they only exist on a server you
+ *  run yourself. Any doubt counts as yes: a wrong yes costs some size, a wrong no the painting. */
+let hosted: Promise<boolean> | null = null;
+function hostedServer(): Promise<boolean> {
+  return hosted ??= api.fetchApi("/nkd_color_ramp/presets", { cache: "no-store" })
+    .then(async (res: Response) => !(res.ok && Array.isArray((await res.json())?.user)))
+    .catch(() => { hosted = null; return true; });
+}
+
+const dataUrl = (blob: Blob): Promise<string> => new Promise((resolve, reject) => {
+  const r = new FileReader();
+  r.onload = () => resolve(String(r.result));
+  r.onerror = () => reject(r.error);
+  r.readAsDataURL(blob);
+});
 
 const FG = "var(--foreground,#efefef)";
 const BTN_CSS = `color:${FG};border:0;border-radius:6px;` +
@@ -660,6 +672,11 @@ export function setupPaintWidget(node: any, o: PaintOpts): PaintHandle | undefin
         detail: "Alt+click where to copy from first.", life: 3000 });
       return false;
     }
+    if (base && !base.readable) {
+      comfyApp.extensionManager?.toast?.add?.({ severity: "warn", summary: "NKD Painter Node",
+        detail: "This server doesn't let the page read the image, so it can't be cloned.", life: 5000 });
+      return false;
+    }
     if (!cloneOff) cloneOff = [cloneSrc[0] - pt[0], cloneSrc[1] - pt[1]];
     if (snap.width !== L.width || snap.height !== L.height) { snap.width = L.width; snap.height = L.height; }
     const x = snap.getContext("2d")!;
@@ -721,7 +738,7 @@ export function setupPaintWidget(node: any, o: PaintOpts): PaintHandle | undefin
     const [lx, ly] = dispToLayer(px, py);
     if (lx < 0 || ly < 0 || lx >= L.width || ly >= L.height) return;
     const c = mkCanvas(1, 1), x = c.getContext("2d")!;
-    if (base) x.drawImage(base.el, lx * base.w / L.width, ly * base.h / L.height, 1, 1, 0, 0, 1, 1);
+    if (base?.readable) x.drawImage(base.el, lx * base.w / L.width, ly * base.h / L.height, 1, 1, 0, 0, 1, 1);
     else if (bgW?.value) { x.fillStyle = String(bgW.value); x.fillRect(0, 0, 1, 1); }
     x.drawImage(L.layer, lx | 0, ly | 0, 1, 1, 0, 0, 1, 1);
     const d = x.getImageData(0, 0, 1, 1).data;
@@ -886,13 +903,17 @@ export function setupPaintWidget(node: any, o: PaintOpts): PaintHandle | undefin
     node.graph?.setDirtyCanvas?.(true, true);
   }
   let saveTimer = 0, saving = false, saveAgain = false;
-  function scheduleSave() { clearTimeout(saveTimer); saveTimer = window.setTimeout(saveLayer, 300); }
-  async function saveLayer() {
-    if (saving) { saveAgain = true; return; }
+  let unsaved = false;                                  // the canvas is ahead of layerW's file
+  let file: { name: string; blob: Blob } | null = null;  // what layerW's file holds, once known
+  let sent: { name: string; url: string } | null = null;
+  function scheduleSave() { unsaved = true; clearTimeout(saveTimer); saveTimer = window.setTimeout(saveLayer, 300); }
+  const layerPng = (): Promise<Blob | null> => new Promise((r) => L.layer.toBlob(r, "image/png"));
+  async function saveLayer(): Promise<boolean> {
+    if (saving) { saveAgain = true; return false; }
     saving = true;
     try {
-      const blob: Blob | null = await new Promise((r) => L.layer.toBlob(r, "image/png"));
-      if (!blob) return;
+      const blob = await layerPng();
+      if (!blob) return false;
       const name = await sha1Name(blob, o.prefix);
       const fd = new FormData();
       fd.append("image", blob, name);
@@ -901,45 +922,84 @@ export function setupPaintWidget(node: any, o: PaintOpts): PaintHandle | undefin
       const res = await api.fetchApi("/upload/image", { method: "POST", body: fd });
       if (!res.ok) throw new Error(`upload ${res.status}`);
       const d = await res.json();
-      setLayerValue(`${d.subfolder ? d.subfolder + "/" : ""}${d.name}`);
+      file = { name: `${d.subfolder ? d.subfolder + "/" : ""}${d.name}`, blob };
+      setLayerValue(file.name);
+      if (!saveAgain) unsaved = false;
+      return true;
     } catch (err) {
       console.warn("[NKD Paint] layer upload failed", err);
       comfyApp.extensionManager?.toast?.add?.({ severity: "warn", summary: o.title.replace("😺 ", "NKD "),
         detail: "Could not upload the painted layer.", life: 5000 });
+      return false;
     } finally {
       saving = false;
       if (saveAgain) { saveAgain = false; scheduleSave(); }
     }
   }
-  function loadLayer(v: string, then?: () => void) {
+  function layerRef(v: string): MediaRef {
+    const m = /^(.*?)\s*\[(\w+)\]$/.exec(v);
+    const clean = m ? m[1] : v;
+    const cut = clean.lastIndexOf("/");
+    return { filename: cut >= 0 ? clean.slice(cut + 1) : clean,
+             subfolder: cut >= 0 ? clean.slice(0, cut) : "", type: m ? m[2] : "input" };
+  }
+  // What the prompt gets. The same file always gives the same text, so an unchanged layer
+  // is a cache hit either way.
+  layerW.serializeValue = async () => {
+    const v = String(layerW.value ?? "");
+    if (v.startsWith("$") || !(await hostedServer())) return v;
+    if (unsaved) {
+      const blob = L.hasStrokes ? await layerPng() : null;
+      return blob ? dataUrl(blob) : "";
+    }
+    if (!v || sent?.name === v) return sent && v ? sent.url : v;
+    try {
+      if (file?.name !== v) {
+        const res = await fetch(viewUrl(layerRef(v)));
+        const blob = res.ok ? await res.blob() : null;
+        if (blob?.type !== "image/png") throw new Error(`view ${res.status}`);
+        file = { name: v, blob };
+      }
+      sent = { name: v, url: await dataUrl(file.blob) };
+      return sent.url;
+    } catch (err) {
+      console.warn("[NKD Paint] painted layer not readable", err);
+      return v;
+    }
+  };
+  let loads = 0;
+  async function loadLayer(v: string): Promise<boolean> {
+    const mine = ++loads;
+    unsaved = false;
     if (!v) {
       L.layer.getContext("2d")!.clearRect(0, 0, L.width, L.height);
-      L.hasStrokes = false; scheduleDraw(); return;
+      L.hasStrokes = false; scheduleDraw(); return true;
     }
     // A Mask Painter workflow from before the on-node editor: its mask is the old backup
     // (white = masked). Shown here; the node migrates it to a layer file on its next run.
     const legacy = o.mask && v.startsWith("$");
-    const m = /^(.*?)\s*\[(\w+)\]$/.exec(v);
-    const clean = legacy ? `${o.subfolder}/${String(node.id).replace(/:/g, "_")}_mask.png` : m ? m[1] : v;
-    const cut = clean.lastIndexOf("/");
-    const ref: MediaRef = { filename: cut >= 0 ? clean.slice(cut + 1) : clean,
-                            subfolder: cut >= 0 ? clean.slice(0, cut) : "", type: m && !legacy ? m[2] : "input" };
-    const img = new Image();
-    img.onload = () => {
-      // No base yet and the file knows its own size: adopt it, so a reload doesn't resample.
-      if (!base && (L.width !== img.naturalWidth || L.height !== img.naturalHeight)
-          && !imageLinked()) {
-        const [w, h] = capSize(img.naturalWidth, img.naturalHeight);
-        L.resize(w, h, false);
-        cv.style.aspectRatio = `${w}/${h}`;
-        mounted?.resizeToContent();
-      }
-      L.load(legacy ? greyToAlpha(img, img.naturalWidth, img.naturalHeight) : img);
-      scheduleDraw();
-      then?.();
-    };
-    if (then) img.crossOrigin = "anonymous";   // read back for the upload
-    img.src = viewUrl(ref);
+    const ref = layerRef(legacy ? `${o.subfolder}/${String(node.id).replace(/:/g, "_")}_mask.png` : v);
+    let img: HTMLImageElement;
+    try { img = await loadImage(viewUrl(ref)); } catch { return false; }
+    if (unsaved || mine !== loads) return false;   // painted on, or replaced, while it loaded
+    if (!readable(img)) {
+      // Drawing it would lock the canvas: no more painting, undo or saving.
+      comfyApp.extensionManager?.toast?.add?.({ severity: "warn", summary: o.title.replace("😺 ", "NKD "),
+        detail: "This server doesn't let the page read the saved layer. It isn't shown, and painting starts a new one.",
+        life: 8000 });
+      return false;
+    }
+    // No base yet and the file knows its own size: adopt it, so a reload doesn't resample.
+    if (!base && (L.width !== img.naturalWidth || L.height !== img.naturalHeight)
+        && !imageLinked()) {
+      const [w, h] = capSize(img.naturalWidth, img.naturalHeight);
+      L.resize(w, h, false);
+      cv.style.aspectRatio = `${w}/${h}`;
+      mounted?.resizeToContent();
+    }
+    L.load(legacy ? greyToAlpha(img, img.naturalWidth, img.naturalHeight) : img);
+    scheduleDraw();
+    return true;
   }
 
   // ── base image ──
@@ -955,17 +1015,18 @@ export function setupPaintWidget(node: any, o: PaintOpts): PaintHandle | undefin
    *   - a Load Image wired DIRECTLY into `image`: its file, instantly, and it tracks edits.
    *   - anything in between (Crop, a resize, a VAE Decode): the file two hops up is NOT what
    *     this node receives — Neko saw the original 1024² behind a 1486² outpaint. So the frame
-   *     pushed on execute wins, and the far file is only the stand-in until the first run.
+   *     the last run returned wins, and the far file is only the stand-in until the first run.
    */
   const directRef = () => resolveSource(node, o.input, 0);
+  let ran: Base | null = null;   // what the last run worked on
   function loadFile(ref: MediaRef) {
     if (lastRef && ref.filename === lastRef.filename && ref.subfolder === lastRef.subfolder
         && ref.type === lastRef.type) return;
     lastRef = ref;
-    const img = new Image();
-    img.onload = () => setBase({ el: img, w: img.naturalWidth, h: img.naturalHeight,
-                                 fullW: img.naturalWidth, fullH: img.naturalHeight });
-    img.src = viewUrl(ref);
+    loadImage(viewUrl(ref)).then((img) => {
+      if (lastRef === ref) setBase({ el: img, w: img.naturalWidth, h: img.naturalHeight,
+                                     fullW: img.naturalWidth, fullH: img.naturalHeight, readable: readable(img) });
+    }, () => { /* no backdrop */ });
   }
   function refreshSource() {
     if (!imageLinked()) {
@@ -974,12 +1035,14 @@ export function setupPaintWidget(node: any, o: PaintOpts): PaintHandle | undefin
     }
     const direct = directRef();
     if (direct) { loadFile(direct); return; }
-    const f = frames.get(String(node.id));
-    if (f) { lastRef = null; if (base !== f) setBase(f); return; }
+    if (ran) { lastRef = null; if (base !== ran) setBase(ran); return; }
     const far = resolveSource(node, o.input);
     if (far) loadFile(far);
   }
-  live.set(String(node.id), (b) => { if (imageLinked() && !directRef()) { lastRef = null; setBase(b); } });
+  onSourceFrame(node, (el, fullW, fullH) => {
+    ran = { el, w: el.naturalWidth, h: el.naturalHeight, fullW, fullH, readable: readable(el) };
+    refreshSource();
+  });
 
   function syncDims() {
     const linked = imageLinked();
@@ -1038,7 +1101,6 @@ export function setupPaintWidget(node: any, o: PaintOpts): PaintHandle | undefin
     window.removeEventListener("keydown", onKeyDown, true);
     window.removeEventListener("keyup", onKeyUp, true);
     window.removeEventListener("blur", onBlur);
-    live.delete(String(node.id));
     detachFine();
     mounted.release();
     origRemoved?.apply(this, args);
@@ -1053,10 +1115,12 @@ export function setupPaintWidget(node: any, o: PaintOpts): PaintHandle | undefin
   return {
     L, row1,
     adopt: (v: string) => { clearTimeout(saveTimer); setLayerValue(v); loadLayer(v); },
-    adoptFile: (ref: MediaRef) => {
+    adoptFile: async (ref: MediaRef) => {
       clearTimeout(saveTimer);
       const path = `${ref.subfolder ? ref.subfolder + "/" : ""}${ref.filename}`;
-      loadLayer(`${path} [${ref.type || "temp"}]`, () => { void saveLayer(); });
+      if (!(await loadLayer(`${path} [${ref.type || "temp"}]`))) return false;
+      unsaved = true;
+      return saveLayer();
     },
     setUpstream: (c) => { upstream = c; scheduleDraw(); },
     upstream: () => upstream,

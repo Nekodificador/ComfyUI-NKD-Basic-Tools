@@ -18,10 +18,11 @@ import { mountFaceRig } from "./faceRig";
 import type { EditorMode } from "./splineEditor";
 import { guardPackWidgetOrder } from "./schemaGuard";
 import { findW, setWidgetVisible } from "./domHost";
-import { registerCrop, cropSource } from "./crop";
+import { registerCrop } from "./crop";
 import { registerMerge } from "./merge";
-import { lastOutput, uiFile, uiFileUrl, uiImagePixels } from "./uiImages";
-import { registerPaint, paintSource } from "./paint";
+import { lastOutput, loadImage, loadUiImage, onOutput, onSourceFrame, onSourcePixels, readable, uiFile, uiFileUrl,
+         uiImagePixels } from "./uiImages";
+import { registerPaint } from "./paint";
 import { registerLoraControl } from "./loraBlocks";
 import { registerLoader } from "./loader";
 import { registerMaskPicker } from "./maskPicker";
@@ -503,37 +504,34 @@ function upstreamImageUrl(node: any, inputName = "image"): string {
 
 // One <img> per URL, shared by every caller — the sync probes below poll on
 // every redraw and must not queue a fresh decode each time.
-const srcImgCache = new Map<string, HTMLImageElement>();
-function imgFor(url: string): HTMLImageElement {
-  let img = srcImgCache.get(url);
-  if (!img) { img = new Image(); img.src = url; srcImgCache.set(url, img); }
-  return img;
+type SrcImg = { img: HTMLImageElement; ready: Promise<HTMLImageElement | null> };
+const srcImgCache = new Map<string, SrcImg>();
+function imgFor(url: string): SrcImg {
+  let hit = srcImgCache.get(url);
+  if (!hit) {
+    const img = new Image();
+    hit = { img, ready: loadImage(url, img).catch(() => { dbg("decode FAILED", url); return null; }) };
+    srcImgCache.set(url, hit);
+  }
+  return hit;
 }
 
-/** Decoded upstream frame, or null while it loads (the in-node previews poll). */
-function findSourceImg(node: any, inputName = "image"): HTMLImageElement | null {
+/** Decoded upstream frame, or null while it loads (the in-node previews poll). `pixels`:
+ *  only one whose pixels can be read. */
+function findSourceImg(node: any, inputName = "image", pixels = false): HTMLImageElement | null {
   const url = upstreamImageUrl(node, inputName);
   if (!url) return null;
-  const img = imgFor(url);
-  return img.complete && img.naturalWidth ? img : null;
+  const { img } = imgFor(url);
+  return img.complete && img.naturalWidth && (!pixels || readable(img)) ? img : null;
 }
 
 /** Same, but waits for the decode — for the editors, which open once. */
-function findSourceImgAsync(node: any, inputName = "image"): Promise<HTMLImageElement | null> {
+async function findSourceImgAsync(node: any, inputName = "image", pixels = false): Promise<HTMLImageElement | null> {
   const url = upstreamImageUrl(node, inputName);
-  if (!url) return Promise.resolve(null);
-  const img = imgFor(url);
-  if (img.complete) {
-    dbg("cached decode", url, img.naturalWidth + "x" + img.naturalHeight);
-    return Promise.resolve(img.naturalWidth ? img : null);
-  }
-  return new Promise((resolve) => {
-    img.addEventListener("load", () => {
-      dbg("decoded", url, img.naturalWidth + "x" + img.naturalHeight);
-      resolve(img);
-    }, { once: true });
-    img.addEventListener("error", () => { dbg("decode FAILED", url); resolve(null); }, { once: true });
-  });
+  if (!url) return null;
+  const img = await imgFor(url).ready;
+  dbg("decoded", url, img && img.naturalWidth + "x" + img.naturalHeight);
+  return img && (!pixels || readable(img)) ? img : null;
 }
 
 comfyApp.registerExtension({
@@ -553,8 +551,8 @@ comfyApp.registerExtension({
       let instance: any = null;
       const vueApp = createApp(GradientMapPreviewWidget, {
         getRamp, getInvert, getStrength,
-        getSourceImg: () => findSourceImg(this),
-        getMaskImg: () => findSourceImg(this, "mask"),
+        getSourceImg: () => findSourceImg(this, "image", true),
+        getMaskImg: () => findSourceImg(this, "mask", true),
         hasMask: () => this.inputs?.find((i: any) => i.name === "mask")?.link != null,
       });
       instance = vueApp.mount(container) as any;
@@ -578,18 +576,9 @@ comfyApp.registerExtension({
       const refreshTimer = window.setInterval(() => instance?.refreshExternal?.(), 300);
       requestAnimationFrame(() => { instance?.forceResize?.(); });
 
-      // Backend pushes the resolved input on partial-execution (handles sources
-      // behind a resize/subgraph). node.id is -1 until assigned → read lazily.
-      const node = this;
-      const onSource = (e: any) => {
-        const d = e?.detail;
-        if (!d || String(d.node_id) !== String(node.id)) return;
-        try {
-          const bytes = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-          instance?.setSentImage?.(bytes(d.img), d.width, d.height, d.mask ? bytes(d.mask) : null);
-        } catch { /* ignore malformed */ }
-      };
-      api.addEventListener("nkd-gradmap-source", onSource);
+      // The resolved input comes back with every run (handles sources behind a
+      // resize/subgraph).
+      onSourcePixels(this, (rgb, w, h, mask) => instance?.setSentImage?.(rgb, w, h, mask));
 
       const origConfigure = this.onConfigure;
       this.onConfigure = function () {
@@ -601,7 +590,6 @@ comfyApp.registerExtension({
       const origRemoved = this.onRemoved;
       this.onRemoved = function () {
         window.clearInterval(refreshTimer);
-        api.removeEventListener("nkd-gradmap-source", onSource);
         ro.disconnect();
         instance?.cleanup?.();
         vueApp.unmount();
@@ -629,7 +617,7 @@ comfyApp.registerExtension({
       const wv = (n: string) => this.widgets?.find((w: any) => w.name === n)?.value;
       let instance: any = null;
       const vueApp = createApp(FrequencyPreviewWidget, {
-        getSourceImg: () => findSourceImg(this, "image"),
+        getSourceImg: () => findSourceImg(this, "image", true),
         getMethod: () => wv("method") ?? "Guided",
         getRadius: () => Number(wv("radius")) || 8,
         getEdge: () => Number(wv("edge_threshold")) || 0.1,
@@ -657,23 +645,10 @@ comfyApp.registerExtension({
       const refreshTimer = window.setInterval(() => instance?.refreshExternal?.(), 300);
       requestAnimationFrame(() => { instance?.forceResize?.(); });
 
-      // Backend pushes the resolved input image on partial-execution (handles
-      // sources behind a resize/subgraph). node.id is -1 until assigned, so read
-      // it lazily at event time.
-      const node = this;
-      const onSource = (e: any) => {
-        const d = e?.detail;
-        if (!d || String(d.node_id) !== String(node.id)) return;
-        try {
-          const bin = atob(d.img);
-          const bytes = new Uint8Array(bin.length);
-          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-          // src_width/src_height = the node's real render size (the bytes come
-          // downscaled), so the preview can scale radius to its own cache.
-          instance?.setSentImage?.(bytes, d.width, d.height, d.src_width, d.src_height);
-        } catch { /* ignore malformed */ }
-      };
-      api.addEventListener("nkd-freq-source", onSource);
+      // The resolved input comes back with every run (handles sources behind a
+      // resize/subgraph). The full size is the node's real render size (the bytes come
+      // downscaled), so the preview can scale radius to its own cache.
+      onSourcePixels(this, (rgb, w, h, _mask, fullW, fullH) => instance?.setSentImage?.(rgb, w, h, fullW, fullH));
 
       const origConfigure = this.onConfigure;
       this.onConfigure = function () {
@@ -685,7 +660,6 @@ comfyApp.registerExtension({
       const origRemoved = this.onRemoved;
       this.onRemoved = function () {
         window.clearInterval(refreshTimer);
-        api.removeEventListener("nkd-freq-source", onSource);
         ro.disconnect();
         instance?.cleanup?.();
         vueApp.unmount();
@@ -771,29 +745,14 @@ comfyApp.registerExtension({
 
       const refreshTimer = window.setInterval(() => instance?.refreshExternal?.(), 400);
 
-      // Backend reports the resolved output size on execution → gizmo matches
-      // the real aspect even when width/height are computed upstream.
-      const gnode = this;
-      const onSize = (e: any) => {
-        const d = e?.detail;
-        if (!d || String(d.node_id) !== String(gnode.id)) return;
-        if (d.width > 0 && d.height > 0) { knownSize = [d.width, d.height]; instance?.refreshExternal?.(); }
-      };
-      api.addEventListener("nkd-gradient-size", onSize);
-
-      // Resolved input image pushed on execution — the only route when the
-      // source sits behind a resize/subgraph (a plain link is read live above).
-      const onSource = (e: any) => {
-        const d = e?.detail;
-        if (!d || String(d.node_id) !== String(gnode.id)) return;
-        try {
-          const bin = atob(d.img);
-          const bytes = new Uint8Array(bin.length);
-          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-          instance?.setSentImage?.(bytes, d.width, d.height);
-        } catch { /* ignore malformed */ }
-      };
-      api.addEventListener("nkd-gradgen-source", onSource);
+      // A run reports the resolved output size → the gizmo matches the real aspect even
+      // when width/height are computed upstream, and the resolved input image, the only
+      // route when the source sits behind a resize/subgraph (a plain link is read live above).
+      onOutput(this, (out) => {
+        const [w, h] = out.nkd_src_size ?? [];
+        if (w > 0 && h > 0) { knownSize = [w, h]; instance?.refreshExternal?.(); }
+      });
+      onSourcePixels(this, (rgb, w, h) => instance?.setSentImage?.(rgb, w, h));
 
       requestAnimationFrame(() => {
         instance?.deserialise(handlesWidget.value ?? "");
@@ -813,8 +772,6 @@ comfyApp.registerExtension({
       const origRemoved = this.onRemoved;
       this.onRemoved = function () {
         window.clearInterval(refreshTimer);
-        api.removeEventListener("nkd-gradient-size", onSize);
-        api.removeEventListener("nkd-gradgen-source", onSource);
         ro.disconnect();
         instance?.cleanup?.();
         vueApp.unmount();
@@ -937,8 +894,8 @@ comfyApp.registerExtension({
         onChange: (json: string) => {
           if (curvesWidget.value !== json) curvesWidget.value = json;
         },
-        getSourceImg: () => findSourceImg(this),
-        getMaskImg: () => findSourceImg(this, "mask"),
+        getSourceImg: () => findSourceImg(this, "image", true),
+        getMaskImg: () => findSourceImg(this, "mask", true),
         hasMask: () => this.inputs?.find((i: any) => i.name === "mask")?.link != null,
       });
       instance = vueApp.mount(container) as any;
@@ -968,16 +925,7 @@ comfyApp.registerExtension({
         instance?.forceResize?.();
       });
 
-      const node = this;
-      const onSource = (e: any) => {
-        const d = e?.detail;
-        if (!d || String(d.node_id) !== String(node.id)) return;
-        try {
-          const bytes = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
-          instance?.setSentImage?.(bytes(d.img), d.width, d.height, d.mask ? bytes(d.mask) : null);
-        } catch { /* ignore malformed */ }
-      };
-      api.addEventListener("nkd-curves-source", onSource);
+      onSourcePixels(this, (rgb, w, h, mask) => instance?.setSentImage?.(rgb, w, h, mask));
 
       const origConfigure = this.onConfigure;
       this.onConfigure = function () {
@@ -992,7 +940,6 @@ comfyApp.registerExtension({
       const origRemoved = this.onRemoved;
       this.onRemoved = function () {
         window.clearInterval(refreshTimer);
-        api.removeEventListener("nkd-curves-source", onSource);
         ro.disconnect();
         instance?.cleanup?.();
         vueApp.unmount();
@@ -1215,30 +1162,7 @@ type CachedFrame = {
   canvas: HTMLCanvasElement; w: number; h: number;
   s16?: { data: Uint16Array; width: number; height: number };
 };
-const colorWarpFrames = new Map<string, CachedFrame>();
-
-// Build a canvas from the pushed RGB (uint8, 3 bytes/px) or RGBA (4 bytes/px) frame.
-function rgbBytesToCanvas(bytes: Uint8Array, w: number, h: number, channels = 3): HTMLCanvasElement {
-  const c = document.createElement("canvas");
-  c.width = w; c.height = h;
-  const ctx = c.getContext("2d")!;
-  const img = ctx.createImageData(w, h);
-  for (let i = 0, j = 0, k = 0; i < w * h; i++, j += channels, k += 4) {
-    img.data[k] = bytes[j];
-    img.data[k + 1] = bytes[j + 1];
-    img.data[k + 2] = bytes[j + 2];
-    img.data[k + 3] = channels === 4 ? bytes[j + 3] : 255;
-  }
-  ctx.putImageData(img, 0, 0);
-  return c;
-}
-
-function b64Bytes(b64: string): Uint8Array {
-  const bin = atob(b64);
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return bytes;
-}
+const colorWarpFrames = new WeakMap<object, CachedFrame>();   // by node: ids repeat across workflows
 
 // The frame a Color Warp run returned in its `ui`: the picture itself, and the 16-bit
 // companion for the viewer's scatter cloud (quantization-free vectorscope), stored as
@@ -1317,10 +1241,9 @@ comfyApp.registerExtension({
         // Live upstream thumbnail first (it tracks edits with no run — e.g.
         // picking a new file in Load Image), then the frame the last run
         // returned, which is all a generated image can offer.
-        const img = findSourceImg(node, "image");
-        const cached = colorWarpFrames.get(String(node.id));
-        const meshAtOpen = meshW?.value ?? "";
-        dbg("ColorWarp open — node", node.id, "sync img:", !!img, "cached push:", !!cached);
+        const img = findSourceImg(node, "image", true);
+        const cached = colorWarpFrames.get(node);
+        dbg("ColorWarp open — node", node.id, "sync img:", !!img, "last run's frame:", !!cached);
         const handle = openColorWarpViewer({
           image: img,
           mesh: meshW?.value || "",
@@ -1328,14 +1251,15 @@ comfyApp.registerExtension({
             if (meshW) meshW.value = json;
             node.setDirtyCanvas(true, true);
           },
-          onClose: (json: string) => {
+          onRun: () => { void queueNode(node); },
+          onClose: (json: string, edited: boolean) => {
             if (json && meshW) meshW.value = json;
             node.setDirtyCanvas(true, true);
             if (activeColorWarp?.handle === handle) activeColorWarp = null;
             // Run the node so the in-node preview and everything downstream show
             // the grade that was just dialled in. Only when the mesh actually
             // moved — closing without touching anything runs nothing.
-            if (json && json !== meshAtOpen) {
+            if (edited) {
               dbg("ColorWarp mesh changed on close — running node", node.id);
               void queueNode(node);
             }
@@ -1346,11 +1270,12 @@ comfyApp.registerExtension({
         // companion the scatter cloud wants.
         if (!img && cached) handle.setImage(cached.canvas, cached.w, cached.h, cached.s16);
         // The upstream picture usually needs a decode — hand it over when it
-        // lands, and if there is none at all, run this node (upstream stays
-        // cached): its `ui` carries the frame, and onExecuted below feeds it in.
+        // lands. If there is none at all, offer to run this node: its `ui` carries
+        // the frame, and onExecuted below feeds it in. Never run it unasked: where
+        // nothing upstream is cached, that repeats the whole generation.
         void (async () => {
           const live = () => activeColorWarp?.handle === handle;
-          const loaded = await findSourceImgAsync(node, "image");
+          const loaded = await findSourceImgAsync(node, "image", true);
           if (loaded) {
             dbg("ColorWarp source ready", loaded.naturalWidth + "x" + loaded.naturalHeight,
                 live() ? "→ setImage" : "(editor already closed)");
@@ -1359,16 +1284,15 @@ comfyApp.registerExtension({
           }
           if (cached) return;                       // already showing the last run
           // Generated source: the frame the last run returned, if the page still
-          // has that output (it can survive a reload). Otherwise run the node:
-          // served from cache it is instant and sends its `ui` again.
+          // has that output (it can survive a reload).
           const stored = await frameFromOutput(lastOutput(node));
           if (stored) {
-            colorWarpFrames.set(String(node.id), stored);
+            colorWarpFrames.set(node, stored);
             if (live()) handle.setImage(stored.canvas, stored.w, stored.h, stored.s16);
             return;
           }
-          dbg("ColorWarp has no source anywhere — queueing node", node.id);
-          void queueNode(node);
+          dbg("ColorWarp has no source anywhere", node.id);
+          if (live()) handle.offerRun();
         })();
       });
       btn.serialize = false;
@@ -1394,7 +1318,7 @@ comfyApp.registerExtension({
       const id = String(this.id);
       void frameFromOutput(output).then((frame) => {
         if (!frame) return;
-        colorWarpFrames.set(id, frame);
+        colorWarpFrames.set(this, frame);
         const live = activeColorWarp?.nodeId === id;
         dbg("ui frame decoded", frame.w + "x" + frame.h, live ? "→ setImage" : "(editor not open)");
         if (live) activeColorWarp!.handle.setImage(frame.canvas, frame.w, frame.h, frame.s16);
@@ -1410,48 +1334,11 @@ comfyApp.registerExtension({
 // button that opens the shared overlay, and a backdrop frame that arrives one
 // of two ways. The upstream thumbnail is instant and tracks edits with no run,
 // but only Load Image has one — a VAE Decode has no thumbnail until the graph
-// runs, so the node also pushes its resolved input frame over the websocket and
-// that frame is cached per node id. Opening the editor after a run therefore
-// still shows that run.
+// runs, so the node also returns its resolved input frame in `ui`. Opening the
+// editor after a run therefore still shows that run.
 // ---------------------------------------------------------------------------
 
-const splineFrames = new Map<string, { canvas: HTMLCanvasElement; w: number; h: number }>();
 let openSpline: { nodeId: string; handle: SplineOverlayHandle } | null = null;
-
-// 😺NKD Paint's backdrop for sources with no upstream file (VAE Decode): the node pushes
-// its base on execute; the widget draws the (≤1024) frame but sizes its layer to the full
-// dimensions that travel with it.
-api.addEventListener("nkd-paint-source", (e: any) => {
-  const d = e?.detail;
-  if (!d?.data) return;
-  try {
-    paintSource(String(d.node), rgbBytesToCanvas(b64Bytes(d.data), d.width, d.height),
-                d.full_width, d.full_height);
-  } catch { /* ignore malformed */ }
-});
-
-api.addEventListener("nkd-crop-source", (e: any) => {
-  const d = e?.detail;
-  if (!d?.data) return;
-  try {
-    cropSource(String(d.node), rgbBytesToCanvas(b64Bytes(d.data), d.width, d.height, d.channels),
-               d.full_width, d.full_height);
-  } catch { /* ignore malformed */ }
-});
-
-api.addEventListener("nkd-source", (e: any) => {
-  const d = e?.detail;
-  if (!d?.data) return;
-  try {
-    const bin = atob(d.data);
-    const bytes = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    const canvas = rgbBytesToCanvas(bytes, d.width, d.height);
-    const id = String(d.node);
-    splineFrames.set(id, { canvas, w: d.width, h: d.height });
-    if (openSpline?.nodeId === id) openSpline.handle.setImage(canvas, d.width, d.height);
-  } catch { /* ignore malformed */ }
-});
 
 /**
  * Run one node and its upstream dependencies, nothing else.
@@ -1551,14 +1438,19 @@ function registerSplineNode(nodeName: string, widgetName: string, mode: EditorMo
           dataW.computeSize = () => [0, -4];
         }
 
+        let cached: { canvas: CanvasImageSource; w: number; h: number } | null = null;   // the last run's frame
+        onSourceFrame(this, (im) => {
+          cached = { canvas: im, w: im.naturalWidth, h: im.naturalHeight };
+          if (openSpline?.nodeId === String(node.id)) openSpline.handle.setImage(im, cached.w, cached.h);
+        });
+
         const btn = this.addWidget("button", buttonLabel, null, () => {
           if (openSpline) openSpline.handle.close();
           const img = findSourceImg(node, "image");
-          const cached = splineFrames.get(String(node.id));
           const src = img
             ? { el: img as CanvasImageSource, w: img.naturalWidth, h: img.naturalHeight }
             : cached
-              ? { el: cached.canvas as CanvasImageSource, w: cached.w, h: cached.h }
+              ? { el: cached.canvas, w: cached.w, h: cached.h }
               : { el: null, w: 1024, h: 1024 };
 
           const handle = openSplineOverlay({
@@ -1607,7 +1499,6 @@ function registerSplineNode(nodeName: string, widgetName: string, mode: EditorMo
             openSpline.handle.close();
             openSpline = null;
           }
-          splineFrames.delete(String(node.id));
           origRemoved?.apply(this, arguments);
         };
 
@@ -1686,22 +1577,18 @@ comfyApp.registerExtension({
         },
         // Nothing to draw with and nothing cached: run this node and its
         // inputs. The node is an output node so a trimmed prompt actually
-        // executes, and it pushes its resolved frame when it does — which is
-        // the listener below, and what turns the editor back on.
-        // ponytail: if ComfyUI decides the node is already up to date it will
-        // not re-execute and no push arrives; the editor says so once rather
-        // than asking again. Press Run if that ever happens.
+        // executes, and its `ui` arriving is what turns the editor back on (below).
         onNeedsSource: () => { void queueNode(node); },
       });
 
-      // The push says the run finished and the backend now holds a prepared
-      // source at full resolution. The pixels in it are a downscaled preview,
-      // so they are not what gets drawn — the retry is.
-      const onPushed = (e: any) => {
-        if (String(e?.detail?.node) !== String(node.id)) return;
-        rig.retry();
-      };
-      api.addEventListener("nkd-source", onPushed);
+      // `ui` arriving says the run finished and the backend now holds a prepared source to
+      // ask the live preview for. Where there is no live preview, the posed face and the
+      // handles' places are in it.
+      onOutput(node, async (out) => {
+        const f = uiFile(out, "nkd_fr_face"), info = out.nkd_fr_rig?.[0];
+        if (!f || !info) return;
+        try { rig.showRun(await loadUiImage(f), info); } catch { rig.retry(); }
+      });
 
       const domW = this.addDOMWidget("face_rig_editor", "FACE_RIG_EDITOR", container, {
         getValue: () => rig.serialise(),
@@ -1780,7 +1667,6 @@ comfyApp.registerExtension({
       const origRemoved = this.onRemoved;
       this.onRemoved = function () {
         clearInterval(srcPoll);
-        api.removeEventListener("nkd-source", onPushed);
         rig.destroy();
         origRemoved?.apply(this, arguments);
       };

@@ -28,6 +28,9 @@ The face doesn't have to come from a Load Image. Feed it anything, a
 a subgraph, and press the node's Run button: it computes just that branch and the
 rig picks the face up from there.
 
+On a hosted service such as Comfy Cloud there's no live preview. Run the node once and
+the face and its handles appear; drag them, then run it again to see the new pose.
+
 It runs standalone, no other custom nodes needed. Weights (~600 MB) download
 automatically from Hugging Face into `models/liveportrait` on first use. The
 face is found with OpenCV's own YuNet detector.

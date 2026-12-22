@@ -17,6 +17,10 @@ every node with a guided tour that explains what each one does, in English and
 Spanish. Needs [NKD Notes](https://github.com/Nekodificador/ComfyUI-NKD-Notes) for
 the hints. Start here.
 
+The other short ones in that folder (Masks and Paint, Crop and Stitch, Color, Blur
+and Detail, Generate and Merge, Text) are ready to run: press Run, no models and no
+other packs needed.
+
 ---
 
 ## Detailing & inpainting
@@ -143,13 +147,24 @@ See which blocks of a LoRA actually do the work, then shape it block by block.
 
 ## Comfy Cloud and shared servers
 
-Every node runs on Comfy Cloud and on a ComfyUI that several people share. Three
-editors have an instant live preview that has to talk to the machine running the
-node: the blur under a spline (Vector Mask, Path Blur, Field Blur), the Face Rig,
-and the LoRA Control block list and `Save LoRA`. On a ComfyUI you run yourself they
-work as always. On a hosted server that machine is out of reach, so those editors
-show their result when the node runs instead, and LoRA Control's `Save LoRA`
-becomes a one-off download (see [its page](docs/lora-control.md#on-comfy-cloud)).
+The nodes compute the same result on a ComfyUI you run yourself, on one that
+several people share and on a hosted service such as Comfy Cloud. What changes on
+a hosted service is how much the editors can show you before a run:
+
+- **Mask Painter and Painter Node** work the same. What you paint goes along with
+  each run, and the workflow keeps only the file name.
+- **Face Rig** has no live preview. Run the node once to load the face, drag the
+  handles, and run it again to see the pose.
+- **Path Blur and Field Blur** show the strokes and pins while you draw, and the
+  blur after `Save & close`, which runs the node.
+- **LoRA Control** lists a LoRA's blocks after the first run, and `Save LoRA`
+  becomes a one-off download (see [its page](docs/lora-control.md#on-comfy-cloud)).
+- **Loader** hides its model files inside the preset, where a hosted service may
+  not find them. Use **Convert NKD Loader to subgraph** before you run it there.
+- Any editor that draws over a generated image needs one run to have that image.
+
+Face Rig, Face Crop, Face Mask and Mask Picker use their own models, so the service
+has to offer those.
 
 Set `COMFY_CLOUD=1` (or `NKD_LOCAL_ROUTES=0`) to switch the live previews off on a
 server of your own. Presets (Color Ramp, LoRA Control) live in ComfyUI's own

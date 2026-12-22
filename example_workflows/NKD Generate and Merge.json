@@ -1,0 +1,715 @@
+{
+ "id": "16d5a42a-95b2-41d3-9258-8c6a6dc0d088",
+ "revision": 0,
+ "last_node_id": 6,
+ "last_link_id": 8,
+ "nodes": [
+  {
+   "id": 1,
+   "type": "NKDResolutionSelector",
+   "pos": [
+    0,
+    0
+   ],
+   "size": [
+    220.915625,
+    150
+   ],
+   "flags": {},
+   "order": 0,
+   "mode": 0,
+   "properties": {
+    "Node name for S&R": "NKDResolutionSelector",
+    "nkdSchema": 1
+   },
+   "inputs": [
+    {
+     "localized_name": "Aspect Ratio",
+     "name": "aspect_ratio",
+     "type": "COMBO",
+     "widget": {
+      "name": "aspect_ratio"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "Megapixels",
+     "name": "megapixels",
+     "type": "FLOAT",
+     "widget": {
+      "name": "megapixels"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "Custom Width",
+     "name": "custom_width",
+     "type": "INT",
+     "widget": {
+      "name": "custom_width"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "Custom Height",
+     "name": "custom_height",
+     "type": "INT",
+     "widget": {
+      "name": "custom_height"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "Model",
+     "name": "model",
+     "type": "COMBO",
+     "widget": {
+      "name": "model"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "Multiple",
+     "name": "multiple",
+     "type": "INT",
+     "widget": {
+      "name": "multiple"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "preview",
+     "name": "preview",
+     "shape": 7,
+     "type": "RESOLUTION_PREVIEW",
+     "widget": {
+      "name": "preview"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "image",
+     "name": "image",
+     "shape": 7,
+     "type": "IMAGE",
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "width",
+     "name": "width",
+     "type": "INT",
+     "links": [
+      1,
+      3
+     ]
+    },
+    {
+     "localized_name": "height",
+     "name": "height",
+     "type": "INT",
+     "links": [
+      2,
+      4
+     ]
+    }
+   ],
+   "widgets_values": [
+    "1:1",
+    0.5,
+    1024,
+    1024,
+    "Flux / Klein / Qwen / Wan / Z-Image (16)",
+    16
+   ],
+   "widgets_values_named": {
+    "aspect_ratio": "1:1",
+    "megapixels": 0.5,
+    "custom_width": 1024,
+    "custom_height": 1024,
+    "model": "Flux / Klein / Qwen / Wan / Z-Image (16)",
+    "multiple": 16
+   }
+  },
+  {
+   "id": 2,
+   "type": "NKDSolidColor",
+   "pos": [
+    290.915625,
+    0
+   ],
+   "size": [
+    270,
+    106
+   ],
+   "flags": {},
+   "order": 1,
+   "mode": 0,
+   "properties": {
+    "Node name for S&R": "NKDSolidColor"
+   },
+   "inputs": [
+    {
+     "localized_name": "Width",
+     "name": "width",
+     "type": "INT",
+     "widget": {
+      "name": "width"
+     },
+     "link": 1
+    },
+    {
+     "localized_name": "Height",
+     "name": "height",
+     "type": "INT",
+     "widget": {
+      "name": "height"
+     },
+     "link": 2
+    },
+    {
+     "localized_name": "Color",
+     "name": "color",
+     "type": "COLOR",
+     "widget": {
+      "name": "color"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "image",
+     "name": "image",
+     "type": "IMAGE",
+     "links": [
+      6
+     ]
+    }
+   ],
+   "widgets_values": [
+    1024,
+    1024,
+    "#203060"
+   ],
+   "widgets_values_named": {
+    "width": 1024,
+    "height": 1024,
+    "color": "#203060"
+   }
+  },
+  {
+   "id": 3,
+   "type": "NKDNoise",
+   "pos": [
+    290.915625,
+    176
+   ],
+   "size": [
+    270,
+    736
+   ],
+   "flags": {},
+   "order": 2,
+   "mode": 0,
+   "properties": {
+    "Node name for S&R": "NKDNoise",
+    "nkdSchema": 1
+   },
+   "inputs": [
+    {
+     "localized_name": "Width",
+     "name": "width",
+     "type": "INT",
+     "widget": {
+      "name": "width"
+     },
+     "link": 3
+    },
+    {
+     "localized_name": "Height",
+     "name": "height",
+     "type": "INT",
+     "widget": {
+      "name": "height"
+     },
+     "link": 4
+    },
+    {
+     "localized_name": "Frames",
+     "name": "frames",
+     "type": "INT",
+     "widget": {
+      "name": "frames"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "Scale",
+     "name": "scale",
+     "type": "FLOAT",
+     "widget": {
+      "name": "scale"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "Detail",
+     "name": "detail",
+     "type": "INT",
+     "widget": {
+      "name": "detail"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "Roughness",
+     "name": "roughness",
+     "type": "FLOAT",
+     "widget": {
+      "name": "roughness"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "Lacunarity",
+     "name": "lacunarity",
+     "type": "FLOAT",
+     "widget": {
+      "name": "lacunarity"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "Distortion",
+     "name": "distortion",
+     "type": "FLOAT",
+     "widget": {
+      "name": "distortion"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "Contrast",
+     "name": "contrast",
+     "type": "FLOAT",
+     "widget": {
+      "name": "contrast"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "Brightness",
+     "name": "brightness",
+     "type": "FLOAT",
+     "widget": {
+      "name": "brightness"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "Evolution",
+     "name": "evolution",
+     "type": "FLOAT",
+     "widget": {
+      "name": "evolution"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "Loop",
+     "name": "loop",
+     "type": "BOOLEAN",
+     "widget": {
+      "name": "loop"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "Offset X",
+     "name": "offset_x",
+     "type": "FLOAT",
+     "widget": {
+      "name": "offset_x"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "Offset Y",
+     "name": "offset_y",
+     "type": "FLOAT",
+     "widget": {
+      "name": "offset_y"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "Seed",
+     "name": "seed",
+     "type": "INT",
+     "widget": {
+      "name": "seed"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "mask",
+     "name": "mask",
+     "shape": 7,
+     "type": "MASK",
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "image",
+     "name": "image",
+     "type": "IMAGE",
+     "links": [
+      5
+     ]
+    },
+    {
+     "localized_name": "mask",
+     "name": "mask",
+     "type": "MASK",
+     "links": null
+    }
+   ],
+   "widgets_values": [
+    1024,
+    1024,
+    1,
+    6,
+    4,
+    0.5,
+    2,
+    0,
+    1,
+    0,
+    0,
+    false,
+    0,
+    0,
+    0,
+    "fixed",
+    ""
+   ],
+   "widgets_values_named": {
+    "width": 1024,
+    "height": 1024,
+    "frames": 1,
+    "scale": 6,
+    "detail": 4,
+    "roughness": 0.5,
+    "lacunarity": 2,
+    "distortion": 0,
+    "contrast": 1,
+    "brightness": 0,
+    "evolution": 0,
+    "loop": false,
+    "offset_x": 0,
+    "offset_y": 0,
+    "seed": 0,
+    "control_after_generate": "fixed",
+    "noise_preview": ""
+   }
+  },
+  {
+   "id": 4,
+   "type": "NKDGradientMap",
+   "pos": [
+    630.915625,
+    0
+   ],
+   "size": [
+    380,
+    468
+   ],
+   "flags": {},
+   "order": 3,
+   "mode": 0,
+   "properties": {
+    "Node name for S&R": "NKDGradientMap",
+    "nkdSchema": 1
+   },
+   "inputs": [
+    {
+     "localized_name": "image",
+     "name": "image",
+     "type": "IMAGE",
+     "link": 5
+    },
+    {
+     "localized_name": "Invert",
+     "name": "invert",
+     "type": "BOOLEAN",
+     "widget": {
+      "name": "invert"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "Strength",
+     "name": "strength",
+     "type": "FLOAT",
+     "widget": {
+      "name": "strength"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "mask",
+     "name": "mask",
+     "shape": 7,
+     "type": "MASK",
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "image",
+     "name": "image",
+     "type": "IMAGE",
+     "links": [
+      7
+     ]
+    },
+    {
+     "localized_name": "mask",
+     "name": "mask",
+     "type": "MASK",
+     "links": null
+    }
+   ],
+   "widgets_values": [
+    "{\"stops\":[{\"pos\":0,\"color\":\"#101830\"},{\"pos\":1,\"color\":\"#8fd0ff\"}]}",
+    false,
+    0.8,
+    "",
+    "{\"stops\":[{\"pos\":0,\"color\":\"#101830\"},{\"pos\":1,\"color\":\"#8fd0ff\"}]}"
+   ],
+   "widgets_values_named": {
+    "ramp": "{\"stops\":[{\"pos\":0,\"color\":\"#101830\"},{\"pos\":1,\"color\":\"#8fd0ff\"}]}",
+    "invert": false,
+    "strength": 0.8,
+    "gradmap_preview": "",
+    "ramp_editor": "{\"stops\":[{\"pos\":0,\"color\":\"#101830\"},{\"pos\":1,\"color\":\"#8fd0ff\"}]}"
+   }
+  },
+  {
+   "id": 5,
+   "type": "NKDMerge",
+   "pos": [
+    1080.915625,
+    0
+   ],
+   "size": [
+    396,
+    365
+   ],
+   "flags": {},
+   "order": 4,
+   "mode": 0,
+   "properties": {
+    "Node name for S&R": "NKDMerge",
+    "nkdSchema": 1,
+    "nkdMergePreview": true
+   },
+   "inputs": [
+    {
+     "localized_name": "background",
+     "name": "background",
+     "type": "IMAGE",
+     "link": 6
+    },
+    {
+     "localized_name": "foreground",
+     "name": "foreground",
+     "type": "IMAGE",
+     "link": 7
+    },
+    {
+     "localized_name": "Fit",
+     "name": "fit",
+     "type": "COMBO",
+     "widget": {
+      "name": "fit"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "Opacity",
+     "name": "opacity",
+     "type": "FLOAT",
+     "widget": {
+      "name": "opacity"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "Blend Mode",
+     "name": "blend_mode",
+     "type": "COMBO",
+     "widget": {
+      "name": "blend_mode"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "Invert Alpha",
+     "name": "invert_alpha",
+     "type": "BOOLEAN",
+     "widget": {
+      "name": "invert_alpha"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "alpha",
+     "name": "alpha",
+     "shape": 7,
+     "type": "MASK",
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "image",
+     "name": "image",
+     "type": "IMAGE",
+     "links": [
+      8
+     ]
+    },
+    {
+     "localized_name": "mask",
+     "name": "mask",
+     "type": "MASK",
+     "links": null
+    }
+   ],
+   "widgets_values": [
+    "fit",
+    0.8,
+    "screen",
+    "{\"x\":0.5,\"y\":0.5,\"scale\":0.8,\"angle\":8}",
+    false,
+    "{\"x\":0.5,\"y\":0.5,\"scale\":0.8,\"angle\":8}"
+   ],
+   "widgets_values_named": {
+    "fit": "fit",
+    "opacity": 0.8,
+    "blend_mode": "screen",
+    "transform": "{\"x\":0.5,\"y\":0.5,\"scale\":0.8,\"angle\":8}",
+    "invert_alpha": false,
+    "nkd_merge_editor": "{\"x\":0.5,\"y\":0.5,\"scale\":0.8,\"angle\":8}"
+   }
+  },
+  {
+   "id": 6,
+   "type": "PreviewImage",
+   "pos": [
+    1546.915625,
+    0
+   ],
+   "size": [
+    190.550390625,
+    26
+   ],
+   "flags": {},
+   "order": 5,
+   "mode": 0,
+   "properties": {
+    "Node name for S&R": "PreviewImage"
+   },
+   "inputs": [
+    {
+     "localized_name": "imágenes",
+     "name": "images",
+     "type": "IMAGE",
+     "link": 8
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "images",
+     "name": "images",
+     "type": "IMAGE",
+     "links": null
+    }
+   ]
+  }
+ ],
+ "links": [
+  [
+   1,
+   1,
+   0,
+   2,
+   0,
+   "INT"
+  ],
+  [
+   2,
+   1,
+   1,
+   2,
+   1,
+   "INT"
+  ],
+  [
+   3,
+   1,
+   0,
+   3,
+   0,
+   "INT"
+  ],
+  [
+   4,
+   1,
+   1,
+   3,
+   1,
+   "INT"
+  ],
+  [
+   5,
+   3,
+   0,
+   4,
+   0,
+   "IMAGE"
+  ],
+  [
+   6,
+   2,
+   0,
+   5,
+   0,
+   "IMAGE"
+  ],
+  [
+   7,
+   4,
+   0,
+   5,
+   1,
+   "IMAGE"
+  ],
+  [
+   8,
+   5,
+   0,
+   6,
+   0,
+   "IMAGE"
+  ]
+ ],
+ "groups": [],
+ "config": {},
+ "extra": {},
+ "version": 0.4
+}

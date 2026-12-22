@@ -13,7 +13,7 @@ from typing_extensions import override
 from comfy_api.latest import ComfyExtension, io
 
 from .helpers import _resize_mask
-from .nkd_frequency import _send_source_to_widget
+from .nkd_frequency import preview_source_ui
 
 CHANNELS = ("rgb", "r", "g", "b")
 LUT_SIZE = 1024
@@ -138,9 +138,7 @@ class NKDCurves(io.ComfyNode):
             out = torch.lerp(rgb, out, mfull[fidx].unsqueeze(-1))
         if image.shape[-1] > 3:
             out = torch.cat([out, image[..., 3:]], dim=-1)
-        _send_source_to_widget(getattr(getattr(cls, "hidden", None), "unique_id", None),
-                               image, event="nkd-curves-source", mask=mask)
-        return io.NodeOutput(out)
+        return io.NodeOutput(out, ui=preview_source_ui(image, mask))
 
 
 class NKDCurvesExtension(ComfyExtension):

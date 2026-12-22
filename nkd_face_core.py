@@ -407,9 +407,12 @@ class FaceDetector:
         h, w = rgb.shape[:2]
         s = min(1.0, _DETECT_MAX_SIDE / float(max(h, w)))
         small = cv2.resize(rgb, (int(w * s), int(h * s)), interpolation=cv2.INTER_AREA)             if s < 1.0 else rgb
-        self.net.setInputSize((small.shape[1], small.shape[0]))
-        self.net.setScoreThreshold(float(confidence))
-        found = self.net.detect(cv2.cvtColor(small, cv2.COLOR_RGB2BGR))[1]
+        # One at a time: the rig's live preview and a run are on different threads,
+        # and OpenCV's net breaks when two of them use it at once.
+        with self._lock:
+            self.net.setInputSize((small.shape[1], small.shape[0]))
+            self.net.setScoreThreshold(float(confidence))
+            found = self.net.detect(cv2.cvtColor(small, cv2.COLOR_RGB2BGR))[1]
         if found is None:
             return []
         return [(float(x), float(y), float(x + bw), float(y + bh))
