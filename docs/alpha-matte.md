@@ -49,7 +49,11 @@ the matte that was applied, 1 = opaque.
 
 ## Refine Matte
 
+<img src="img/NKDRefineMatte.png" alt="😺NKD Refine Matte" align="left" width="30%">
+
 **😺NKD Refine Matte** is the ViTMatte step on its own: image and subject mask in, refined alpha out. Use it on the mask of any model or node (SAM, BiRefNet, a painted mask) before whatever comes next. ViTMatte (99 MB) downloads into `models/vitmatte` the first time, the same copy the Mask Picker uses.
+
+<br clear="left">
 
 ---
 
