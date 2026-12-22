@@ -1083,7 +1083,18 @@ comfyApp.registerExtension({
         mirror();
       };
       // Vue Nodes (2.0) never calls onDrawBackground — follow the change events instead.
-      for (const hook of ["onWidgetChanged", "onConnectionsChange", "onExecuted"]) {
+      // Its widgets only fire widget.callback (not node.onWidgetChanged since frontend 1.61.11).
+      for (const name of ["guide", "shape", "cycles", "phase", "length", "fps"]) {
+        const widget = w(name);
+        if (!widget) continue;
+        const orig = widget.callback;
+        widget.callback = function () {
+          const r = orig?.apply(this, arguments);
+          queueMicrotask(mirror);
+          return r;
+        };
+      }
+      for (const hook of ["onConnectionsChange", "onExecuted"]) {
         const orig = node[hook];
         node[hook] = function () {
           const r = orig?.apply(this, arguments);

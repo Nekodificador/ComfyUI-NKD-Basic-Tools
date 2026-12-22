@@ -323,6 +323,20 @@ def basic_blur(x: torch.Tensor, radius: float, passes: int) -> torch.Tensor:
     return torch.lerp(a, img_blur(x, lo + 2, passes), t)
 
 
+def mosaic(x: torch.Tensor, tile: float) -> torch.Tensor:
+    """Pixelate a [B, C, H, W] image into square tiles `tile` pixels wide.
+
+    Each tile is the mean of its pixels; the edge tiles that don't fit are
+    averaged over what is there (ceil_mode excludes the out-of-bounds part).
+    """
+    k = int(round(tile))
+    if k <= 1:
+        return x
+    h, w = x.shape[-2:]
+    t = F.avg_pool2d(x, k, k, ceil_mode=True)
+    return t.repeat_interleave(k, dim=2).repeat_interleave(k, dim=3)[..., :h, :w]
+
+
 def pyramid_blur_lerp(img: torch.Tensor, radius_px: torch.Tensor,
                       levels: int = 6, base: float = 2.0) -> torch.Tensor:
     """Blur every pixel by its own radius, via a few fixed blurs and a lerp.

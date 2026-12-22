@@ -13,25 +13,20 @@ from __future__ import annotations
 import base64
 import io as _io
 import logging
-import os
 
 import numpy as np
 import torch
 import torch.nn.functional as F
 from PIL import Image
-from huggingface_hub import hf_hub_download
 from torchvision.ops import nms
-from transformers import VitMatteForImageMatting
 
 import comfy.model_management
-import comfy.model_patcher
 import comfy.utils
-import folder_paths
 from comfy.ops import cast_to_input
 from comfy_api.latest import io
 from comfy_extras.nodes_sam3 import _refine_mask
 
-from . import picker_core as core
+from . import picker_core as core, vitmatte_core
 
 BATCH = 128          # points per decoder call  # ponytail: fixed; 256 measured 6 GB peak with the model
 PREVIEW = 512        # long side of what the widget hit-tests against
@@ -45,12 +40,7 @@ DETAIL = {"low": (32, 0.95, 0.8, 0.7, 0.7), "normal": (32, 0.9, 0.8, 0.7, 0.8),
 # SAM scores whole figures low on busy or stylized images (sequins, fur): masks over 1 % of the image get a looser bar,
 # unless they touch 2+ image borders -- those are speckled patches of background, not figures
 BIG_AREA, BIG_IOU_MIN, BIG_STABLE_GAP = 0.01, -1.0, 0.2   # big masks: stability may be this much lower
-VITMATTE_REPO = "hustvl/vitmatte-small-composition-1k"
-VITMATTE_DIR = os.path.join(folder_paths.models_dir, "vitmatte", "vitmatte-small-composition-1k")
-MATTE_PAD = 0.2      # crop = the object's box grown by this fraction of its long side
-MATTE_MAX = 1024     # long side ViTMatte runs at; a 3000 px crop uncapped asked 38 GB
 SEAM = 0.005         # a group's pieces are bridged across gaps up to twice this fraction of the image's long side
-_vitmatte = []       # the one ModelPatcher, created on first use
 
 
 def _heads(sam):
@@ -162,54 +152,6 @@ def _payload(image, logits, score, point, level) -> dict:
     keys = [{"x": round(float(p[0]), 5), "y": round(float(p[1]), 5), "level": int(lv)} for p, lv in zip(point, level)]
     return {"w": pw, "h": ph, "image": jpeg(PREVIEW), "image_hd": jpeg(BACKDROP),
             "masks": _entries(logits, score, keys, ph, pw)}
-
-
-def _vitmatte_patcher():
-    if not _vitmatte:
-        files = ("config.json", "model.safetensors")
-        if not all(os.path.exists(os.path.join(VITMATTE_DIR, f)) for f in files):
-            logging.info("[NKD Mask Picker] Downloading ViTMatte (99 MB) into %s", VITMATTE_DIR)
-            try:
-                for f in files:
-                    hf_hub_download(repo_id=VITMATTE_REPO, filename=f, local_dir=VITMATTE_DIR)
-            except Exception as exc:
-                raise RuntimeError(
-                    "Could not download ViTMatte from {}: {}\n"
-                    "Place config.json and model.safetensors manually under {} with:\n"
-                    '  huggingface-cli download {} config.json model.safetensors --local-dir "{}"'
-                    .format(VITMATTE_REPO, exc, VITMATTE_DIR, VITMATTE_REPO, VITMATTE_DIR)) from exc
-        model = VitMatteForImageMatting.from_pretrained(VITMATTE_DIR).eval()
-        # ponytail: in a ModuleList because ModelPatcher assigns .device, a read-only property on HF models
-        _vitmatte.append(comfy.model_patcher.ModelPatcher(torch.nn.ModuleList([model]),
-                                                          load_device=comfy.model_management.get_torch_device(),
-                                                          offload_device=comfy.model_management.unet_offload_device()))
-    return _vitmatte[0]
-
-
-def _matte(vitmatte, rgb, mask, box, margin, device):
-    """rgb [H, W, 3], mask [H, W] 0/1 with box = core.box_of(mask) -> alpha [H, W] on mask's device,
-    1 / 0 where the trimap is sure, so 0 outside the trimap's band."""
-    height, width = mask.shape
-    pad = round((MATTE_PAD + margin) * max(box[2] - box[0], box[3] - box[1]))
-    x1, y1, x2, y2 = max(0, box[0] - pad), max(0, box[1] - pad), min(width, box[2] + pad), min(height, box[3] + pad)
-    h, w = y2 - y1, x2 - x1
-    crop = rgb[y1:y2, x1:x2, :3].to(device, torch.float32).movedim(-1, 0)[None]
-    m = mask[y1:y2, x1:x2] > 0.5
-    s = min(1.0, MATTE_MAX / max(h, w))
-    th, tw = max(1, round(h * s)), max(1, round(w * s))
-    if s < 1:
-        crop = F.interpolate(crop, size=(th, tw), mode="bilinear", align_corners=False, antialias=True)
-        m = F.interpolate(m[None, None].float(), size=(th, tw), mode="nearest")[0, 0] > 0.5
-    tri = torch.from_numpy(core.trimap(m.cpu().numpy(), margin)).to(device)
-    # what VitMatteImageProcessor does: rgb normalized with mean = std = 0.5, trimap as is, zero pad to a multiple of 32
-    x = F.pad(torch.cat([(crop - 0.5) / 0.5, tri[None, None]], 1), (0, -tw % 32, 0, -th % 32))
-    alpha = vitmatte(pixel_values=x).alphas[:, :, :th, :tw]
-    alpha = torch.where(tri == 0.5, alpha, tri)
-    if s < 1:
-        alpha = F.interpolate(alpha, size=(h, w), mode="bilinear", align_corners=False)
-    out = torch.zeros_like(mask)
-    out[y1:y2, x1:x2] = alpha[0, 0].to(out)
-    return out
 
 
 class NKDMaskPicker(io.ComfyNode):
@@ -332,20 +274,20 @@ class NKDMaskPicker(io.ComfyNode):
         radius = max(2, round(SEAM * max(height, width)))
         masks = [core.solid(pieces, radius) if len(pieces) > 1 else pieces[0] for pieces, _ in merged]
         if edges == "vitmatte" and masks:
-            patcher = _vitmatte_patcher()
+            patcher = vitmatte_core.patcher()
             comfy.model_management.load_models_gpu([patcher], force_full_load=True)
             for i, m in enumerate(masks):
                 box = core.box_of(m)
                 if not box:
                     continue
-                alpha = _matte(patcher.model[0], image[0], m, box, edge_margin, patcher.load_device)
+                alpha = vitmatte_core.matte(patcher.model[0], image[0], m, box, edge_margin, patcher.load_device)
                 hard = m > 0.5
                 rest = 1 - m
                 borders = int(hard[0].any()) + int(hard[-1].any()) + int(hard[:, 0].any()) + int(hard[:, -1].any())
                 if borders >= 2 and hard.float().mean() > 0.25 and (rest_box := core.box_of(rest)):
                     # ViTMatte mattes foregrounds: a background pick comes out better as 1 - the matte of the rest.
                     # Not for smaller picks: the rest is then most of the image, matted at 1024 px into a wide halo
-                    inverse = 1 - _matte(patcher.model[0], image[0], rest, rest_box, edge_margin, patcher.load_device)
+                    inverse = 1 - vitmatte_core.matte(patcher.model[0], image[0], rest, rest_box, edge_margin, patcher.load_device)
                     alpha = max((alpha, inverse), key=lambda a: ((a > 0.5) & hard).sum() / ((a > 0.5) | hard).sum())
                 masks[i] = alpha
         mask, added = core.compose(masks, [mode for _, mode in merged], torch.zeros((height, width), device=idev))

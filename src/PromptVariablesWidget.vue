@@ -9,14 +9,15 @@
       @input="onInput"
       @keydown="onKeydown"
       @paste.prevent.stop="onPaste"
-      @copy.stop
-      @cut.stop
+      @copy.stop="onCopy"
+      @cut.stop="onCut"
       @blur="onBlur"
       @keyup="saveSelection"
       @mouseup="saveSelection"
       @dragover.prevent="onDragOver"
       @drop.prevent="onDrop"
       @click="onEditorClick"
+      @dblclick="onEditorDblClick"
       @contextmenu.stop
       @mousemove="onEditorHover"
     ></div>
@@ -156,6 +157,7 @@ const acMenu = reactive({
   items: [] as AcItem[],
   idx: 0,
   anchorRange: null as Range | null,
+  swap: null as HTMLElement | null, // the chip a pick replaces, when opened from a chip
 });
 
 const TOKEN_RE = /\{(variable_\d+|@[\p{L}\p{N}_-]{1,40})(:[rc])?\}/gu;
@@ -163,6 +165,8 @@ const TOKEN_RE = /\{(variable_\d+|@[\p{L}\p{N}_-]{1,40})(:[rc])?\}/gu;
 // Per-chip pick mode. Shift-click rotates "" → random → cycle → "".
 type Mode = "" | "r" | "c";
 const NEXT_MODE: Record<Mode, Mode> = { "": "r", r: "c", c: "" };
+
+const CHIP_HINT = "Click: swap variable · Shift+click: normal → random 🎲 → cycle 🔁 · drag to move";
 
 let draggedChip: HTMLElement | null = null;
 
@@ -196,7 +200,7 @@ function chipEl(name: string, mode: Mode = ""): HTMLSpanElement {
   span.contentEditable = "false";
   span.dataset.var = name;
   applyMode(span, mode);
-  span.title = "Shift+click: normal → random 🎲 → cycle 🔁 · drag to move";
+  span.title = CHIP_HINT;
   span.draggable = true;
   span.addEventListener("dragstart", (e: DragEvent) => {
     draggedChip = span;
@@ -254,17 +258,24 @@ function onDrop(e: DragEvent) {
 
 // --- text <-> DOM ----------------------------------------------------------
 
+// Text with its {tokens} turned into chips.
+function textToFragment(text: string): DocumentFragment {
+  const frag = document.createDocumentFragment();
+  let last = 0;
+  for (const m of text.matchAll(TOKEN_RE)) {
+    if (m.index! > last) frag.appendChild(document.createTextNode(text.slice(last, m.index)));
+    frag.appendChild(chipEl(m[1], (m[2]?.slice(1) as Mode) ?? ""));
+    last = m.index! + m[0].length;
+  }
+  if (last < text.length) frag.appendChild(document.createTextNode(text.slice(last)));
+  return frag;
+}
+
 function renderText(text: string) {
   const el = editor.value;
   if (!el) return;
   el.textContent = "";
-  let last = 0;
-  for (const m of text.matchAll(TOKEN_RE)) {
-    if (m.index! > last) el.appendChild(document.createTextNode(text.slice(last, m.index)));
-    el.appendChild(chipEl(m[1], (m[2]?.slice(1) as Mode) ?? ""));
-    last = m.index! + m[0].length;
-  }
-  if (last < text.length) el.appendChild(document.createTextNode(text.slice(last)));
+  el.appendChild(textToFragment(text));
   if (text.endsWith("\n")) addTail();
   refreshHighlights();
 }
@@ -292,8 +303,7 @@ function isLast(node: Node): boolean {
   return !next;
 }
 
-function serialise(): string {
-  const el = editor.value;
+function serialise(el: Node | null = editor.value): string {
   if (!el) return "";
   let out = "";
   const walk = (node: Node) => {
@@ -495,14 +505,26 @@ function positionAcMenu() {
   const el = editor.value;
   if (!menu || !el) return;
   const sel = window.getSelection();
-  if (!sel || sel.rangeCount === 0) return;
-  const rect = sel.getRangeAt(0).getBoundingClientRect();
+  if (!acMenu.swap && (!sel || sel.rangeCount === 0)) return;
+  const rect = acMenu.swap?.getBoundingClientRect() ?? sel!.getRangeAt(0).getBoundingClientRect();
+  // Rects are in screen px; the node may be zoomed, so undo the zoom.
   const editorRect = el.getBoundingClientRect();
-  menu.style.left = `${rect.left - editorRect.left}px`;
-  menu.style.top = `${rect.bottom - editorRect.top + 4}px`;
+  const k = el.offsetWidth / (editorRect.width || 1);
+  menu.style.left = `${(rect.left - editorRect.left) * k}px`;
+  menu.style.top = `${(rect.bottom - editorRect.top) * k + 4}px`;
 }
 
 function acPick(item: AcItem) {
+  const old = acMenu.swap;
+  if (old) {
+    if (old.isConnected && item.name !== old.dataset.var) {
+      adoptSaved(item.name);
+      old.replaceWith(chipEl(item.name, (old.dataset.mode as Mode) ?? ""));
+      emitChange();
+    }
+    acClose();
+    return;
+  }
   if (acMenu.anchorRange) {
     const sel = window.getSelection();
     sel?.removeAllRanges();
@@ -541,6 +563,7 @@ function acClose() {
   acMenu.open = false;
   acMenu.items = [];
   acMenu.anchorRange = null;
+  acMenu.swap = null;
 }
 
 function onBlur() {
@@ -551,19 +574,59 @@ function onBlur() {
 
 function onPaste(e: ClipboardEvent) {
   const text = e.clipboardData?.getData("text/plain") ?? "";
-  if (text) {
-    insertAtCursor(document.createTextNode(text));
-    emitChange();
-  }
+  if (!text) return;
+  // A pasted {variable_N} comes back as a chip, not as editable text.
+  const frag = textToFragment(text);
+  for (const m of text.matchAll(TOKEN_RE)) adoptSaved(m[1]);
+  const end = frag.lastChild!;
+  insertAtCursor(frag, end);
+  if (text.endsWith("\n") && isLast(end)) addTail();
+  emitChange();
+}
+
+// Copy and cut carry the chips as their {tokens}, so they paste back as chips.
+function onCopy(e: ClipboardEvent) {
+  const sel = window.getSelection();
+  if (!sel || sel.rangeCount === 0 || sel.isCollapsed || !e.clipboardData) return;
+  e.preventDefault();
+  e.clipboardData.setData("text/plain", serialise(sel.getRangeAt(0).cloneContents()));
+}
+
+function onCut(e: ClipboardEvent) {
+  const sel = window.getSelection();
+  if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return;
+  onCopy(e);
+  sel.getRangeAt(0).deleteContents();
+  saveSelection();
+  emitChange();
 }
 
 function onEditorClick(e: MouseEvent) {
   const chip = (e.target as HTMLElement)?.closest?.(".nkd-pvar-chip") as HTMLElement | null;
-  if (!chip || !e.shiftKey) return;
+  if (!chip) return;
   e.preventDefault();
   e.stopPropagation();
-  applyMode(chip, NEXT_MODE[(chip.dataset.mode as Mode) ?? ""]);
-  emitChange();
+  if (e.shiftKey) {
+    applyMode(chip, NEXT_MODE[(chip.dataset.mode as Mode) ?? ""]);
+    emitChange();
+    return;
+  }
+  openSwap(chip);
+}
+
+// A chip is never edited letter by letter: clicking it lists the variables to swap it for.
+function openSwap(chip: HTMLElement) {
+  const items: AcItem[] = [...vars.value, ...savedVars()];
+  if (!items.some((v) => v.name === chip.dataset.var)) {
+    items.unshift({ name: chip.dataset.var!, label: labelFor(chip.dataset.var!), connected: false });
+  }
+  editor.value?.focus({ preventScroll: true }); // arrows, Enter and Esc reach onKeydown
+  acMenu.items = items;
+  acMenu.idx = Math.max(0, items.findIndex((v) => v.name === chip.dataset.var));
+  acMenu.anchorRange = null;
+  acMenu.swap = chip;
+  acMenu.open = true;
+  nextTick(positionAcMenu);
 }
 
 function saveSelection() {
@@ -573,7 +636,8 @@ function saveSelection() {
   }
 }
 
-function insertAtCursor(node: Node) {
+// end: the node the caret lands after (a fragment empties itself on insert).
+function insertAtCursor(node: Node, end: Node = node) {
   const el = editor.value;
   if (!el) return;
   el.focus();
@@ -587,7 +651,7 @@ function insertAtCursor(node: Node) {
   }
   range.deleteContents();
   range.insertNode(node);
-  range.setStartAfter(node);
+  range.setStartAfter(end);
   range.collapse(true);
   sel?.removeAllRanges();
   sel?.addRange(range);
@@ -635,7 +699,7 @@ function styleSavedChip(chip: HTMLElement) {
   chip.classList.toggle("nkd-pvar-chip-off", value === undefined);
   chip.title = value === undefined
     ? "Saved variable not found in this node or your library"
-    : `${value}\n\nShift+click: normal → random 🎲 → cycle 🔁 · drag to move`;
+    : `${value}\n\n${CHIP_HINT}`;
 }
 
 function refreshSavedChips() {
@@ -790,16 +854,66 @@ function setSyntax(id: string | undefined, fromUser = false) {
   refreshHighlights();
 }
 
+function highlightAt(x: number, y: number) {
+  return ownRanges.find(({ range }) => Array.from(range.getClientRects()).some((b) =>
+    x >= b.left && x <= b.right && y >= b.top && y <= b.bottom));
+}
+
+// Model references, the ones a double-click can swap (not dialogue, tags or sections).
+const SWAPPABLE = new Set<Kind>(["picture", "video", "audio", "subject", "object", "bad"]);
+// Every reference carries its number; a "bad" without one is an unclosed <d>.
+const swappable = (hit: { range: Range; match: Match } | undefined) =>
+  !!hit && SWAPPABLE.has(hit.match.kind) && /\d/.test(hit.range.toString());
+// The [Language] of a MiniMax dialogue.
+const isLanguage = (hit: { match: Match } | undefined) => hit?.match.note === "Spoken language";
+
 // Highlights carry no title, so the tooltip follows the token under the mouse.
 function onEditorHover(e: MouseEvent) {
   const el = editor.value;
   if (!el) return;
-  let note = "";
-  const { clientX: x, clientY: y } = e;
-  const hit = ownRanges.find(({ range }) => Array.from(range.getClientRects()).some((b) =>
-    x >= b.left && x <= b.right && y >= b.top && y <= b.bottom));
-  if (hit) note = hit.match.note;
+  const hit = highlightAt(e.clientX, e.clientY);
+  let note = hit?.match.note ?? "";
+  if (swappable(hit) || isLanguage(hit)) note += " · double-click to swap";
   if (el.title !== note) el.title = note;
+}
+
+// "[English]": select the name and list every language, the current one marked.
+function swapLanguage(range: Range, e: MouseEvent) {
+  const node = range.startContainer;
+  if (node !== range.endContainer || !(node instanceof Text)) return;
+  e.preventDefault();
+  const start = range.startOffset + 1, end = range.endOffset - 1;
+  const name = document.createRange();
+  name.setStart(node, start);
+  name.setEnd(node, end);
+  const sel = window.getSelection();
+  sel?.removeAllRanges();
+  sel?.addRange(name);
+  saveSelection();
+  openLanguages(node, start, start); // empty query: the whole list
+  const current = name.toString().toLowerCase();
+  acMenu.idx = Math.max(0, acMenu.items.findIndex((c) => c.label.toLowerCase() === current));
+}
+
+// Double-clicking a model reference selects all of it and lists the others to swap it for;
+// the pick goes through acPick like a typed completion, so the reference stays plain text.
+function onEditorDblClick(e: MouseEvent) {
+  const hit = highlightAt(e.clientX, e.clientY);
+  if (isLanguage(hit)) { swapLanguage(hit!.range, e); return; }
+  if (!hit || !swappable(hit)) return;
+  e.preventDefault();
+  const current = hit.range.toString().toLowerCase();
+  const items: AcItem[] = completions(profileById(syntax.value), "")
+    .filter((c) => SWAPPABLE.has(c.kind))
+    .sort((a, b) => Number(b.kind === hit.match.kind) - Number(a.kind === hit.match.kind)) // same kind first
+    .map((c) => ({ ...c, name: c.text, connected: true }));
+  if (!items.length) return;
+  const sel = window.getSelection();
+  sel?.removeAllRanges();
+  sel?.addRange(hit.range.cloneRange());
+  saveSelection();
+  openMenu(items, hit.range.cloneRange());
+  acMenu.idx = Math.max(0, items.findIndex((c) => c.text!.toLowerCase() === current));
 }
 
 function cleanup() {

@@ -4258,7 +4258,7 @@ function baseCreateRenderer(options, createHydrationFns) {
     }
     const { type, ref: ref3, shapeFlag } = n2;
     switch (type) {
-      case Text:
+      case Text$1:
         processText(n1, n2, container, anchor);
         break;
       case Comment:
@@ -5538,7 +5538,7 @@ function traverseStaticChildren(n1, n2, shallow = false) {
         if (!shallow && c2.patchFlag !== -2)
           traverseStaticChildren(c1, c2);
       }
-      if (c2.type === Text) {
+      if (c2.type === Text$1) {
         if (c2.patchFlag === -1) {
           c2 = ch2[i] = cloneIfMounted(c2);
         }
@@ -5629,7 +5629,7 @@ function queueEffectWithSuspense(fn, suspense) {
   }
 }
 const Fragment = /* @__PURE__ */ Symbol.for("v-fgt");
-const Text = /* @__PURE__ */ Symbol.for("v-txt");
+const Text$1 = /* @__PURE__ */ Symbol.for("v-txt");
 const Comment = /* @__PURE__ */ Symbol.for("v-cmt");
 const Static = /* @__PURE__ */ Symbol.for("v-stc");
 const blockStack = [];
@@ -5862,7 +5862,7 @@ function cloneVNode(vnode, extraProps, mergeRef = false, cloneTransition = false
   return cloned;
 }
 function createTextVNode(text = " ", flag = 0) {
-  return createVNode(Text, null, text, flag);
+  return createVNode(Text$1, null, text, flag);
 }
 function createCommentVNode(text = "", asBlock = false) {
   return asBlock ? (openBlock(), createBlock(Comment, null, text)) : createVNode(Comment, null, text);
@@ -5880,7 +5880,7 @@ function normalizeVNode(child) {
   } else if (isVNode(child)) {
     return cloneIfMounted(child);
   } else {
-    return createVNode(Text, null, String(child));
+    return createVNode(Text$1, null, String(child));
   }
 }
 function cloneIfMounted(child) {
@@ -7616,6 +7616,7 @@ const _hoisted_12 = {
   key: 0,
   class: "nkd-pvar-lib-empty"
 };
+const CHIP_HINT = "Click: swap variable · Shift+click: normal → random 🎲 → cycle 🔁 · drag to move";
 const _sfc_main$7 = /* @__PURE__ */ defineComponent({
   __name: "PromptVariablesWidget",
   props: {
@@ -7660,7 +7661,9 @@ const _sfc_main$7 = /* @__PURE__ */ defineComponent({
       open: false,
       items: [],
       idx: 0,
-      anchorRange: null
+      anchorRange: null,
+      swap: null
+      // the chip a pick replaces, when opened from a chip
     });
     const TOKEN_RE = /\{(variable_\d+|@[\p{L}\p{N}_-]{1,40})(:[rc])?\}/gu;
     const NEXT_MODE = { "": "r", r: "c", c: "" };
@@ -7692,7 +7695,7 @@ const _sfc_main$7 = /* @__PURE__ */ defineComponent({
       span.contentEditable = "false";
       span.dataset.var = name;
       applyMode(span, mode);
-      span.title = "Shift+click: normal → random 🎲 → cycle 🔁 · drag to move";
+      span.title = CHIP_HINT;
       span.draggable = true;
       span.addEventListener("dragstart", (e) => {
         var _a;
@@ -7746,18 +7749,23 @@ const _sfc_main$7 = /* @__PURE__ */ defineComponent({
       draggedChip = null;
       emitChange();
     }
-    function renderText(text) {
+    function textToFragment(text) {
       var _a;
+      const frag = document.createDocumentFragment();
+      let last = 0;
+      for (const m of text.matchAll(TOKEN_RE)) {
+        if (m.index > last) frag.appendChild(document.createTextNode(text.slice(last, m.index)));
+        frag.appendChild(chipEl(m[1], ((_a = m[2]) == null ? void 0 : _a.slice(1)) ?? ""));
+        last = m.index + m[0].length;
+      }
+      if (last < text.length) frag.appendChild(document.createTextNode(text.slice(last)));
+      return frag;
+    }
+    function renderText(text) {
       const el = editor.value;
       if (!el) return;
       el.textContent = "";
-      let last = 0;
-      for (const m of text.matchAll(TOKEN_RE)) {
-        if (m.index > last) el.appendChild(document.createTextNode(text.slice(last, m.index)));
-        el.appendChild(chipEl(m[1], ((_a = m[2]) == null ? void 0 : _a.slice(1)) ?? ""));
-        last = m.index + m[0].length;
-      }
-      if (last < text.length) el.appendChild(document.createTextNode(text.slice(last)));
+      el.appendChild(textToFragment(text));
       if (text.endsWith("\n")) addTail();
       refreshHighlights();
     }
@@ -7778,8 +7786,7 @@ const _sfc_main$7 = /* @__PURE__ */ defineComponent({
       }
       return !next;
     }
-    function serialise2() {
-      const el = editor.value;
+    function serialise2(el = editor.value) {
       if (!el) return "";
       let out = "";
       const walk = (node) => {
@@ -7960,17 +7967,29 @@ const _sfc_main$7 = /* @__PURE__ */ defineComponent({
       openMenu(filtered, anchor);
     }
     function positionAcMenu() {
+      var _a;
       const menu = acMenuEl.value;
       const el = editor.value;
       if (!menu || !el) return;
       const sel = window.getSelection();
-      if (!sel || sel.rangeCount === 0) return;
-      const rect = sel.getRangeAt(0).getBoundingClientRect();
+      if (!acMenu.swap && (!sel || sel.rangeCount === 0)) return;
+      const rect = ((_a = acMenu.swap) == null ? void 0 : _a.getBoundingClientRect()) ?? sel.getRangeAt(0).getBoundingClientRect();
       const editorRect = el.getBoundingClientRect();
-      menu.style.left = `${rect.left - editorRect.left}px`;
-      menu.style.top = `${rect.bottom - editorRect.top + 4}px`;
+      const k = el.offsetWidth / (editorRect.width || 1);
+      menu.style.left = `${(rect.left - editorRect.left) * k}px`;
+      menu.style.top = `${(rect.bottom - editorRect.top) * k + 4}px`;
     }
     function acPick(item) {
+      const old = acMenu.swap;
+      if (old) {
+        if (old.isConnected && item.name !== old.dataset.var) {
+          adoptSaved(item.name);
+          old.replaceWith(chipEl(item.name, old.dataset.mode ?? ""));
+          emitChange();
+        }
+        acClose();
+        return;
+      }
       if (acMenu.anchorRange) {
         const sel = window.getSelection();
         sel == null ? void 0 : sel.removeAllRanges();
@@ -8006,6 +8025,7 @@ const _sfc_main$7 = /* @__PURE__ */ defineComponent({
       acMenu.open = false;
       acMenu.items = [];
       acMenu.anchorRange = null;
+      acMenu.swap = null;
     }
     function onBlur() {
       saveSelection2();
@@ -8014,19 +8034,54 @@ const _sfc_main$7 = /* @__PURE__ */ defineComponent({
     function onPaste(e) {
       var _a;
       const text = ((_a = e.clipboardData) == null ? void 0 : _a.getData("text/plain")) ?? "";
-      if (text) {
-        insertAtCursor(document.createTextNode(text));
-        emitChange();
-      }
+      if (!text) return;
+      const frag = textToFragment(text);
+      for (const m of text.matchAll(TOKEN_RE)) adoptSaved(m[1]);
+      const end = frag.lastChild;
+      insertAtCursor(frag, end);
+      if (text.endsWith("\n") && isLast(end)) addTail();
+      emitChange();
+    }
+    function onCopy(e) {
+      const sel = window.getSelection();
+      if (!sel || sel.rangeCount === 0 || sel.isCollapsed || !e.clipboardData) return;
+      e.preventDefault();
+      e.clipboardData.setData("text/plain", serialise2(sel.getRangeAt(0).cloneContents()));
+    }
+    function onCut(e) {
+      const sel = window.getSelection();
+      if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return;
+      onCopy(e);
+      sel.getRangeAt(0).deleteContents();
+      saveSelection2();
+      emitChange();
     }
     function onEditorClick(e) {
       var _a, _b;
       const chip = (_b = (_a = e.target) == null ? void 0 : _a.closest) == null ? void 0 : _b.call(_a, ".nkd-pvar-chip");
-      if (!chip || !e.shiftKey) return;
+      if (!chip) return;
       e.preventDefault();
       e.stopPropagation();
-      applyMode(chip, NEXT_MODE[chip.dataset.mode ?? ""]);
-      emitChange();
+      if (e.shiftKey) {
+        applyMode(chip, NEXT_MODE[chip.dataset.mode ?? ""]);
+        emitChange();
+        return;
+      }
+      openSwap(chip);
+    }
+    function openSwap(chip) {
+      var _a;
+      const items = [...vars.value, ...savedVars()];
+      if (!items.some((v) => v.name === chip.dataset.var)) {
+        items.unshift({ name: chip.dataset.var, label: labelFor(chip.dataset.var), connected: false });
+      }
+      (_a = editor.value) == null ? void 0 : _a.focus({ preventScroll: true });
+      acMenu.items = items;
+      acMenu.idx = Math.max(0, items.findIndex((v) => v.name === chip.dataset.var));
+      acMenu.anchorRange = null;
+      acMenu.swap = chip;
+      acMenu.open = true;
+      nextTick(positionAcMenu);
     }
     function saveSelection2() {
       var _a;
@@ -8035,7 +8090,7 @@ const _sfc_main$7 = /* @__PURE__ */ defineComponent({
         savedRange = sel.getRangeAt(0).cloneRange();
       }
     }
-    function insertAtCursor(node) {
+    function insertAtCursor(node, end = node) {
       const el = editor.value;
       if (!el) return;
       el.focus();
@@ -8049,7 +8104,7 @@ const _sfc_main$7 = /* @__PURE__ */ defineComponent({
       }
       range.deleteContents();
       range.insertNode(node);
-      range.setStartAfter(node);
+      range.setStartAfter(end);
       range.collapse(true);
       sel == null ? void 0 : sel.removeAllRanges();
       sel == null ? void 0 : sel.addRange(range);
@@ -8088,7 +8143,7 @@ const _sfc_main$7 = /* @__PURE__ */ defineComponent({
       chip.classList.toggle("nkd-pvar-chip-off", value === void 0);
       chip.title = value === void 0 ? "Saved variable not found in this node or your library" : `${value}
 
-Shift+click: normal → random 🎲 → cycle 🔁 · drag to move`;
+${CHIP_HINT}`;
     }
     function refreshSavedChips() {
       var _a;
@@ -8226,14 +8281,53 @@ Shift+click: normal → random 🎲 → cycle 🔁 · drag to move`;
       if (fromUser) props.onSyntaxChange(syntax.value);
       refreshHighlights();
     }
+    function highlightAt(x, y) {
+      return ownRanges.find(({ range }) => Array.from(range.getClientRects()).some((b) => x >= b.left && x <= b.right && y >= b.top && y <= b.bottom));
+    }
+    const SWAPPABLE = /* @__PURE__ */ new Set(["picture", "video", "audio", "subject", "object", "bad"]);
+    const swappable = (hit) => !!hit && SWAPPABLE.has(hit.match.kind) && /\d/.test(hit.range.toString());
+    const isLanguage = (hit) => (hit == null ? void 0 : hit.match.note) === "Spoken language";
     function onEditorHover(e) {
       const el = editor.value;
       if (!el) return;
-      let note = "";
-      const { clientX: x, clientY: y } = e;
-      const hit = ownRanges.find(({ range }) => Array.from(range.getClientRects()).some((b) => x >= b.left && x <= b.right && y >= b.top && y <= b.bottom));
-      if (hit) note = hit.match.note;
+      const hit = highlightAt(e.clientX, e.clientY);
+      let note = (hit == null ? void 0 : hit.match.note) ?? "";
+      if (swappable(hit) || isLanguage(hit)) note += " · double-click to swap";
       if (el.title !== note) el.title = note;
+    }
+    function swapLanguage(range, e) {
+      const node = range.startContainer;
+      if (node !== range.endContainer || !(node instanceof Text)) return;
+      e.preventDefault();
+      const start = range.startOffset + 1, end = range.endOffset - 1;
+      const name = document.createRange();
+      name.setStart(node, start);
+      name.setEnd(node, end);
+      const sel = window.getSelection();
+      sel == null ? void 0 : sel.removeAllRanges();
+      sel == null ? void 0 : sel.addRange(name);
+      saveSelection2();
+      openLanguages(node, start, start);
+      const current = name.toString().toLowerCase();
+      acMenu.idx = Math.max(0, acMenu.items.findIndex((c) => c.label.toLowerCase() === current));
+    }
+    function onEditorDblClick(e) {
+      const hit = highlightAt(e.clientX, e.clientY);
+      if (isLanguage(hit)) {
+        swapLanguage(hit.range, e);
+        return;
+      }
+      if (!hit || !swappable(hit)) return;
+      e.preventDefault();
+      const current = hit.range.toString().toLowerCase();
+      const items = completions(profileById(syntax.value), "").filter((c) => SWAPPABLE.has(c.kind)).sort((a, b) => Number(b.kind === hit.match.kind) - Number(a.kind === hit.match.kind)).map((c) => ({ ...c, name: c.text, connected: true }));
+      if (!items.length) return;
+      const sel = window.getSelection();
+      sel == null ? void 0 : sel.removeAllRanges();
+      sel == null ? void 0 : sel.addRange(hit.range.cloneRange());
+      saveSelection2();
+      openMenu(items, hit.range.cloneRange());
+      acMenu.idx = Math.max(0, items.findIndex((c) => c.text.toLowerCase() === current));
     }
     function cleanup() {
       var _a;
@@ -8250,11 +8344,11 @@ Shift+click: normal → random 🎲 → cycle 🔁 · drag to move`;
         ref_key: "root",
         ref: root,
         class: "nkd-pvar",
-        onMousedown: _cache[10] || (_cache[10] = withModifiers(() => {
+        onMousedown: _cache[8] || (_cache[8] = withModifiers(() => {
         }, ["stop"])),
-        onMouseup: _cache[11] || (_cache[11] = withModifiers(() => {
+        onMouseup: _cache[9] || (_cache[9] = withModifiers(() => {
         }, ["stop"])),
-        onMousemove: _cache[12] || (_cache[12] = withModifiers(() => {
+        onMousemove: _cache[10] || (_cache[10] = withModifiers(() => {
         }, ["stop"]))
       }, [
         createBaseVNode("div", {
@@ -8267,17 +8361,16 @@ Shift+click: normal → random 🎲 → cycle 🔁 · drag to move`;
           onInput,
           onKeydown,
           onPaste: withModifiers(onPaste, ["prevent", "stop"]),
-          onCopy: _cache[0] || (_cache[0] = withModifiers(() => {
-          }, ["stop"])),
-          onCut: _cache[1] || (_cache[1] = withModifiers(() => {
-          }, ["stop"])),
+          onCopy: withModifiers(onCopy, ["stop"]),
+          onCut: withModifiers(onCut, ["stop"]),
           onBlur,
           onKeyup: saveSelection2,
           onMouseup: saveSelection2,
           onDragover: withModifiers(onDragOver, ["prevent"]),
           onDrop: withModifiers(onDrop, ["prevent"]),
           onClick: onEditorClick,
-          onContextmenu: _cache[2] || (_cache[2] = withModifiers(() => {
+          onDblclick: onEditorDblClick,
+          onContextmenu: _cache[0] || (_cache[0] = withModifiers(() => {
           }, ["stop"])),
           onMousemove: onEditorHover
         }, null, 40, _hoisted_1$7),
@@ -8286,7 +8379,7 @@ Shift+click: normal → random 🎲 → cycle 🔁 · drag to move`;
           ref_key: "acMenuEl",
           ref: acMenuEl,
           class: "nkd-pvar-ac",
-          onMousedown: _cache[3] || (_cache[3] = withModifiers(() => {
+          onMousedown: _cache[1] || (_cache[1] = withModifiers(() => {
           }, ["prevent"]))
         }, [
           (openBlock(true), createElementBlock(Fragment, null, renderList(acMenu.items, (item, i) => {
@@ -8319,10 +8412,10 @@ Shift+click: normal → random 🎲 → cycle 🔁 · drag to move`;
             class: "nkd-pvar-syntax",
             value: syntax.value,
             title: "Highlight the reference syntax of the model this prompt is for",
-            onChange: _cache[4] || (_cache[4] = ($event) => setSyntax($event.target.value, true)),
-            onMousedown: _cache[5] || (_cache[5] = withModifiers(() => {
+            onChange: _cache[2] || (_cache[2] = ($event) => setSyntax($event.target.value, true)),
+            onMousedown: _cache[3] || (_cache[3] = withModifiers(() => {
             }, ["stop"])),
-            onKeydown: _cache[6] || (_cache[6] = withModifiers(() => {
+            onKeydown: _cache[4] || (_cache[4] = withModifiers(() => {
             }, ["stop"]))
           }, [
             (openBlock(true), createElementBlock(Fragment, null, renderList(unref(PROFILES), (p2) => {
@@ -8345,11 +8438,11 @@ Shift+click: normal → random 🎲 → cycle 🔁 · drag to move`;
           createBaseVNode("div", {
             class: "nkd-pvar-lib nkd-ui",
             onKeydown: onPanelKeydown,
-            onPaste: _cache[7] || (_cache[7] = withModifiers(() => {
+            onPaste: _cache[5] || (_cache[5] = withModifiers(() => {
             }, ["stop"])),
-            onCopy: _cache[8] || (_cache[8] = withModifiers(() => {
+            onCopy: _cache[6] || (_cache[6] = withModifiers(() => {
             }, ["stop"])),
-            onCut: _cache[9] || (_cache[9] = withModifiers(() => {
+            onCut: _cache[7] || (_cache[7] = withModifiers(() => {
             }, ["stop"]))
           }, [
             (openBlock(true), createElementBlock(Fragment, null, renderList(unref(library).items, (item) => {
@@ -8358,7 +8451,7 @@ Shift+click: normal → random 🎲 → cycle 🔁 · drag to move`;
                 class: "nkd-pvar-lib-row"
               }, [
                 createBaseVNode("div", _hoisted_7$2, [
-                  _cache[13] || (_cache[13] = createBaseVNode("span", { class: "nkd-pvar-lib-at" }, "@", -1)),
+                  _cache[11] || (_cache[11] = createBaseVNode("span", { class: "nkd-pvar-lib-at" }, "@", -1)),
                   createBaseVNode("input", {
                     class: "nkd-pvar-lib-name",
                     value: item.name,
@@ -8414,7 +8507,7 @@ const _export_sfc = (sfc, props) => {
   }
   return target;
 };
-const PromptVariablesWidget = /* @__PURE__ */ _export_sfc(_sfc_main$7, [["__scopeId", "data-v-77502e31"]]);
+const PromptVariablesWidget = /* @__PURE__ */ _export_sfc(_sfc_main$7, [["__scopeId", "data-v-7388b3d2"]]);
 const MODES = ["smooth", "bezier", "steps"];
 function midWarp(f, mid) {
   const m = Math.min(0.95, Math.max(0.05, mid ?? 0.5));
@@ -9108,7 +9201,7 @@ const _sfc_main$6 = /* @__PURE__ */ defineComponent({
     };
   }
 });
-const ColorRampWidget = /* @__PURE__ */ _export_sfc(_sfc_main$6, [["__scopeId", "data-v-e7496a44"]]);
+const ColorRampWidget = /* @__PURE__ */ _export_sfc(_sfc_main$6, [["__scopeId", "data-v-0627425c"]]);
 const _hoisted_1$5 = { class: "nkd-bar" };
 const _hoisted_2$5 = { class: "nkd-row nkd-row--controls" };
 const _hoisted_3$5 = { class: "nkd-hint" };
@@ -9625,7 +9718,7 @@ const _sfc_main$5 = /* @__PURE__ */ defineComponent({
     };
   }
 });
-const GradientPreviewWidget = /* @__PURE__ */ _export_sfc(_sfc_main$5, [["__scopeId", "data-v-f4056c5f"]]);
+const GradientPreviewWidget = /* @__PURE__ */ _export_sfc(_sfc_main$5, [["__scopeId", "data-v-50437f64"]]);
 const _hoisted_1$4 = { class: "nkd-root" };
 const _hoisted_2$4 = { class: "nkd-bar" };
 const _hoisted_3$4 = { class: "nkd-row nkd-row--controls" };
@@ -9899,7 +9992,7 @@ const _sfc_main$4 = /* @__PURE__ */ defineComponent({
     };
   }
 });
-const GradientMapPreviewWidget = /* @__PURE__ */ _export_sfc(_sfc_main$4, [["__scopeId", "data-v-a4e65768"]]);
+const GradientMapPreviewWidget = /* @__PURE__ */ _export_sfc(_sfc_main$4, [["__scopeId", "data-v-04a33ae6"]]);
 const _hoisted_1$3 = { class: "nkd-root" };
 const _hoisted_2$3 = { class: "nkd-bar" };
 const _hoisted_3$3 = { class: "nkd-row nkd-row--controls" };
@@ -10073,7 +10166,7 @@ const _sfc_main$3 = /* @__PURE__ */ defineComponent({
     };
   }
 });
-const NoisePreviewWidget = /* @__PURE__ */ _export_sfc(_sfc_main$3, [["__scopeId", "data-v-498a1541"]]);
+const NoisePreviewWidget = /* @__PURE__ */ _export_sfc(_sfc_main$3, [["__scopeId", "data-v-076ed8e6"]]);
 const EPS = 1e-6;
 const LUMA_R$1 = 0.2126, LUMA_G$1 = 0.7152, LUMA_B$1 = 0.0722;
 function srgbToLinear$1(v) {
@@ -10567,7 +10660,7 @@ const _sfc_main$2 = /* @__PURE__ */ defineComponent({
     };
   }
 });
-const FrequencyPreviewWidget = /* @__PURE__ */ _export_sfc(_sfc_main$2, [["__scopeId", "data-v-a471c7b4"]]);
+const FrequencyPreviewWidget = /* @__PURE__ */ _export_sfc(_sfc_main$2, [["__scopeId", "data-v-0d841561"]]);
 const SPLINE_DEGREE = 3;
 const SPLINE_SAMPLES = 500;
 function bsplineTable(pts) {
@@ -11236,7 +11329,7 @@ const _sfc_main$1 = /* @__PURE__ */ defineComponent({
     };
   }
 });
-const CurvesWidget = /* @__PURE__ */ _export_sfc(_sfc_main$1, [["__scopeId", "data-v-1023ddc0"]]);
+const CurvesWidget = /* @__PURE__ */ _export_sfc(_sfc_main$1, [["__scopeId", "data-v-4e540c0d"]]);
 const _hoisted_1 = { class: "nkd-bar" };
 const _hoisted_2 = { class: "nkd-row" };
 const _hoisted_3 = {
@@ -11754,7 +11847,7 @@ const _sfc_main = /* @__PURE__ */ defineComponent({
     };
   }
 });
-const EventCurveWidget = /* @__PURE__ */ _export_sfc(_sfc_main, [["__scopeId", "data-v-407de9d1"]]);
+const EventCurveWidget = /* @__PURE__ */ _export_sfc(_sfc_main, [["__scopeId", "data-v-1ae0cb7d"]]);
 const _M1 = [
   [0.4122214708, 0.5363325363, 0.0514459929],
   [0.2119034982, 0.6806995451, 0.1073969566],
@@ -25616,7 +25709,17 @@ app.registerExtension({
         origDrawBg == null ? void 0 : origDrawBg.apply(this, arguments);
         mirror();
       };
-      for (const hook of ["onWidgetChanged", "onConnectionsChange", "onExecuted"]) {
+      for (const name of ["guide", "shape", "cycles", "phase", "length", "fps"]) {
+        const widget = w(name);
+        if (!widget) continue;
+        const orig = widget.callback;
+        widget.callback = function() {
+          const r = orig == null ? void 0 : orig.apply(this, arguments);
+          queueMicrotask(mirror);
+          return r;
+        };
+      }
+      for (const hook of ["onConnectionsChange", "onExecuted"]) {
         const orig = node[hook];
         node[hook] = function() {
           const r = orig == null ? void 0 : orig.apply(this, arguments);
@@ -26236,193 +26339,193 @@ console.log("[NKD Basic Tools] spline editors + color warp loaded (window.NKD_DE
   try {
     if (typeof document != "undefined") {
       var elementStyle = document.createElement("style");
-      elementStyle.appendChild(document.createTextNode(`/* Same look as Sigmas Curve: theme colours, borderless controls with a soft fill. Colour stays\r
+      elementStyle.appendChild(document.createTextNode(`/* Same look as Sigmas Curve: theme colours, borderless controls with a soft fill. Colour stays
    only where it names something: the kind of chip, the syntax highlight. */
-.nkd-pvar[data-v-77502e31] {\r
-  position: relative;\r
-  display: flex;\r
-  flex-direction: column;\r
-  gap: 6px;\r
-  box-sizing: border-box;\r
-  padding: 2px;\r
+.nkd-pvar[data-v-7388b3d2] {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-sizing: border-box;
+  padding: 2px;
   color: var(--foreground);
 }
-.nkd-pvar-editor[data-v-77502e31] {\r
-  height: 150px;\r
-  min-height: 90px;\r
-  overflow-y: auto;\r
-  background: var(--input);\r
-  border-radius: 8px;\r
-  padding: 6px 8px;\r
-  color: var(--foreground);\r
-  font-size: 12px;\r
-  line-height: 1.55;\r
-  white-space: pre-wrap;\r
-  word-break: break-word;\r
+.nkd-pvar-editor[data-v-7388b3d2] {
+  height: 150px;
+  min-height: 90px;
+  overflow-y: auto;
+  background: var(--input);
+  border-radius: 8px;
+  padding: 6px 8px;
+  color: var(--foreground);
+  font-size: 12px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
   outline: none;
 }
-.nkd-pvar.fill[data-v-77502e31] {\r
-  flex: 1 1 auto;\r
+.nkd-pvar.fill[data-v-7388b3d2] {
+  flex: 1 1 auto;
   min-height: 0;
 }
-.nkd-pvar.fill .nkd-pvar-editor[data-v-77502e31] {\r
-  flex: 1 1 0;\r
+.nkd-pvar.fill .nkd-pvar-editor[data-v-7388b3d2] {
+  flex: 1 1 0;
   height: auto;
 }
-.nkd-pvar-editor[data-v-77502e31]:focus { box-shadow: inset 0 0 0 1px var(--ring);
+.nkd-pvar-editor[data-v-7388b3d2]:focus { box-shadow: inset 0 0 0 1px var(--ring);
 }
-.nkd-pvar-editor[data-v-77502e31]:empty::before {\r
-  content: attr(data-placeholder);\r
-  color: var(--muted-foreground);\r
+.nkd-pvar-editor[data-v-7388b3d2]:empty::before {
+  content: attr(data-placeholder);
+  color: var(--muted-foreground);
   pointer-events: none;
 }
-.nkd-pvar-bar[data-v-77502e31] {\r
-  display: flex;\r
-  flex-wrap: wrap;\r
-  align-items: center;\r
-  gap: 4px;\r
+.nkd-pvar-bar[data-v-7388b3d2] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
   flex: 0 0 auto;
 }
-.nkd-pvar-add[data-v-77502e31],\r
-.nkd-pvar-syntax[data-v-77502e31] {\r
-  border: 0;\r
-  border-radius: 6px;\r
-  padding: 3px 8px;\r
-  background: color-mix(in srgb, var(--foreground) 7%, transparent);\r
-  color: var(--foreground);\r
-  font-size: 11px;\r
-  cursor: pointer;\r
+.nkd-pvar-add[data-v-7388b3d2],
+.nkd-pvar-syntax[data-v-7388b3d2] {
+  border: 0;
+  border-radius: 6px;
+  padding: 3px 8px;
+  background: color-mix(in srgb, var(--foreground) 7%, transparent);
+  color: var(--foreground);
+  font-size: 11px;
+  cursor: pointer;
   outline: none;
 }
-.nkd-pvar-add[data-v-77502e31]:hover,\r
-.nkd-pvar-syntax[data-v-77502e31]:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent);
+.nkd-pvar-add[data-v-7388b3d2]:hover,
+.nkd-pvar-syntax[data-v-7388b3d2]:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent);
 }
-.nkd-pvar-add[data-v-77502e31]:not(.connected):not(.nkd-pvar-lib-toggle) { color: var(--muted-foreground);
+.nkd-pvar-add[data-v-7388b3d2]:not(.connected):not(.nkd-pvar-lib-toggle) { color: var(--muted-foreground);
 }
-.nkd-pvar-syntax[data-v-77502e31] { margin-left: auto; max-width: 150px;
+.nkd-pvar-syntax[data-v-7388b3d2] { margin-left: auto; max-width: 150px;
 }
-.nkd-pvar-syntax option[data-v-77502e31] { background: var(--background); color: var(--foreground);
+.nkd-pvar-syntax option[data-v-7388b3d2] { background: var(--background); color: var(--foreground);
 }
-.nkd-pvar-lib-toggle.active[data-v-77502e31] { background: color-mix(in srgb, var(--foreground) 16%, transparent);
-}\r
-/* The library is a list of cards from the shared editor kit (.nkd-ui-*, nkd_modal.ts): one\r
+.nkd-pvar-lib-toggle.active[data-v-7388b3d2] { background: color-mix(in srgb, var(--foreground) 16%, transparent);
+}
+/* The library is a list of cards from the shared editor kit (.nkd-ui-*, nkd_modal.ts): one
    per saved variable, its name and actions in the head, its value underneath. */
-.nkd-pvar-lib[data-v-77502e31] {\r
-  display: flex;\r
-  flex-direction: column;\r
-  gap: 8px;\r
-  flex: 1 1 auto;\r
-  min-width: 0;\r
-  overflow-y: auto;\r
-  padding: 8px;\r
-  box-sizing: border-box;\r
+.nkd-pvar-lib[data-v-7388b3d2] {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-y: auto;
+  padding: 8px;
+  box-sizing: border-box;
   background: var(--card);
 }
-.nkd-pvar-lib-row[data-v-77502e31] {\r
-  display: flex;\r
-  flex-direction: column;\r
-  gap: 8px;\r
-  flex: 0 0 auto;\r
-  padding: 10px 12px 12px;\r
-  background: color-mix(in srgb, var(--foreground) 4%, var(--card));\r
+.nkd-pvar-lib-row[data-v-7388b3d2] {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 0 0 auto;
+  padding: 10px 12px 12px;
+  background: color-mix(in srgb, var(--foreground) 4%, var(--card));
   border-radius: 12px;
 }
-.nkd-pvar-lib-head[data-v-77502e31] {\r
-  display: flex;\r
-  align-items: center;\r
+.nkd-pvar-lib-head[data-v-7388b3d2] {
+  display: flex;
+  align-items: center;
   gap: 4px;
 }
-.nkd-pvar-lib-at[data-v-77502e31] {\r
-  color: color-mix(in srgb, #b48cff 60%, var(--foreground));\r
-  font-size: 13px;\r
+.nkd-pvar-lib-at[data-v-7388b3d2] {
+  color: color-mix(in srgb, #b48cff 60%, var(--foreground));
+  font-size: 13px;
   font-weight: 600;
 }
-.nkd-pvar-lib-name[data-v-77502e31],\r
-.nkd-pvar-lib-value[data-v-77502e31] {\r
-  background: var(--input);\r
-  border: 1px solid transparent;\r
-  border-radius: 6px;\r
-  color: var(--foreground);\r
-  font-family: inherit;\r
+.nkd-pvar-lib-name[data-v-7388b3d2],
+.nkd-pvar-lib-value[data-v-7388b3d2] {
+  background: var(--input);
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: var(--foreground);
+  font-family: inherit;
   outline: none;
 }
-.nkd-pvar-lib-name[data-v-77502e31] {\r
-  flex: 1 1 auto;\r
-  min-width: 0;\r
-  height: 24px;\r
-  padding: 0 8px;\r
-  font-size: 13px;\r
-  font-weight: 600;\r
+.nkd-pvar-lib-name[data-v-7388b3d2] {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 24px;
+  padding: 0 8px;
+  font-size: 13px;
+  font-weight: 600;
   background: transparent;
 }
-.nkd-pvar-lib-name[data-v-77502e31]:hover { background: var(--input);
+.nkd-pvar-lib-name[data-v-7388b3d2]:hover { background: var(--input);
 }
-.nkd-pvar-lib-value[data-v-77502e31] {\r
-  resize: vertical;\r
-  min-height: 40px;\r
-  padding: 6px 8px;\r
-  font-size: 12px;\r
+.nkd-pvar-lib-value[data-v-7388b3d2] {
+  resize: vertical;
+  min-height: 40px;
+  padding: 6px 8px;
+  font-size: 12px;
   line-height: 1.45;
 }
-.nkd-pvar-lib-name[data-v-77502e31]:focus,\r
-.nkd-pvar-lib-value[data-v-77502e31]:focus {\r
-  border-color: var(--ring);\r
+.nkd-pvar-lib-name[data-v-7388b3d2]:focus,
+.nkd-pvar-lib-value[data-v-7388b3d2]:focus {
+  border-color: var(--ring);
   background: var(--input);
 }
-.nkd-pvar-lib-name.nkd-pvar-lib-bad[data-v-77502e31] { border-color: var(--destructive);
+.nkd-pvar-lib-name.nkd-pvar-lib-bad[data-v-7388b3d2] { border-color: var(--destructive);
 }
-.nkd-pvar-lib-empty[data-v-77502e31] {\r
-  color: var(--muted-foreground);\r
-  font-size: 12px;\r
+.nkd-pvar-lib-empty[data-v-7388b3d2] {
+  color: var(--muted-foreground);
+  font-size: 12px;
   padding: 8px 4px;
 }
-.nkd-pvar-ac[data-v-77502e31] {\r
-  position: absolute;\r
-  z-index: 100;\r
-  background: var(--popover, var(--background));\r
-  border-radius: 8px;\r
-  padding: 3px;\r
-  min-width: 120px;\r
-  max-height: 160px;\r
-  overflow-y: auto;\r
+.nkd-pvar-ac[data-v-7388b3d2] {
+  position: absolute;
+  z-index: 100;
+  background: var(--popover, var(--background));
+  border-radius: 8px;
+  padding: 3px;
+  min-width: 120px;
+  max-height: 160px;
+  overflow-y: auto;
   box-shadow: var(--shadow-lg);
 }
-.nkd-pvar-ac-item[data-v-77502e31] {\r
-  display: flex;\r
-  align-items: center;\r
-  gap: 6px;\r
-  padding: 4px 8px;\r
-  border-radius: 5px;\r
-  font-size: 11px;\r
-  color: var(--foreground);\r
-  cursor: pointer;\r
+.nkd-pvar-ac-item[data-v-7388b3d2] {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 5px;
+  font-size: 11px;
+  color: var(--foreground);
+  cursor: pointer;
   white-space: nowrap;
 }
-.nkd-pvar-ac-item[data-v-77502e31]:hover,\r
-.nkd-pvar-ac-item.active[data-v-77502e31] { background: color-mix(in srgb, var(--foreground) 12%, transparent);
+.nkd-pvar-ac-item[data-v-7388b3d2]:hover,
+.nkd-pvar-ac-item.active[data-v-7388b3d2] { background: color-mix(in srgb, var(--foreground) 12%, transparent);
 }
-.nkd-pvar-ac-kind[data-v-77502e31] {\r
-  width: 7px;\r
-  height: 7px;\r
-  border-radius: 2px;\r
-  flex: 0 0 auto;\r
+.nkd-pvar-ac-kind[data-v-7388b3d2] {
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  flex: 0 0 auto;
   background: #8fbcd8;
 }
-.nkd-pvar-k-video[data-v-77502e31] { background: #b7a3d4;
+.nkd-pvar-k-video[data-v-7388b3d2] { background: #b7a3d4;
 }
-.nkd-pvar-k-audio[data-v-77502e31] { background: #9cc6a6;
+.nkd-pvar-k-audio[data-v-7388b3d2] { background: #9cc6a6;
 }
-.nkd-pvar-k-subject[data-v-77502e31] { background: #d4ad85;
+.nkd-pvar-k-subject[data-v-7388b3d2] { background: #d4ad85;
 }
-.nkd-pvar-k-object[data-v-77502e31] { background: #d2c38e;
+.nkd-pvar-k-object[data-v-7388b3d2] { background: #d2c38e;
 }
-.nkd-pvar-k-dialogue[data-v-77502e31],\r
-.nkd-pvar-k-tag[data-v-77502e31] { background: #cf9db6;
+.nkd-pvar-k-dialogue[data-v-7388b3d2],
+.nkd-pvar-k-tag[data-v-7388b3d2] { background: #cf9db6;
 }
-.nkd-pvar-dot-off[data-v-77502e31] {\r
-  background: transparent !important;\r
+.nkd-pvar-dot-off[data-v-7388b3d2] {
+  background: transparent !important;
   box-shadow: inset 0 0 0 1.5px var(--muted-foreground);
-}\r
+}
 
 ::highlight(nkd-pv-picture) { color: color-mix(in srgb, #8fbcd8 60%, var(--foreground)); background-color: rgba(143, 188, 216, 0.18);
 }
@@ -26444,39 +26547,39 @@ console.log("[NKD Basic Tools] spline editors + color warp loaded (window.NKD_DE
 }
 ::highlight(nkd-pv-bad) { color: color-mix(in srgb, var(--destructive) 70%, var(--foreground)); background-color: color-mix(in srgb, var(--destructive) 18%, transparent); text-decoration: underline wavy var(--destructive);
 }
-.nkd-pvar-chip {\r
-  --pv-hue: var(--foreground);\r
-  display: inline-flex;\r
-  align-items: baseline;\r
-  gap: 5px;\r
-  background: color-mix(in srgb, var(--pv-hue) 12%, transparent);\r
-  border: 1px solid color-mix(in srgb, var(--pv-hue) 55%, transparent);\r
-  color: color-mix(in srgb, var(--pv-hue) 45%, var(--foreground));\r
-  border-radius: 999px;\r
-  padding: 0 9px 0 7px;\r
-  margin: 0 2px;\r
-  font-size: 11px;\r
-  font-weight: 600;\r
-  letter-spacing: 0.2px;\r
-  line-height: 15px;\r
-  vertical-align: baseline;\r
-  user-select: none;\r
-  cursor: grab;\r
+.nkd-pvar-chip {
+  --pv-hue: var(--foreground);
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  background: color-mix(in srgb, var(--pv-hue) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--pv-hue) 55%, transparent);
+  color: color-mix(in srgb, var(--pv-hue) 45%, var(--foreground));
+  border-radius: 999px;
+  padding: 0 9px 0 7px;
+  margin: 0 2px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  line-height: 15px;
+  vertical-align: baseline;
+  user-select: none;
+  cursor: grab;
   white-space: nowrap;
 }
-.nkd-pvar-chip:active {\r
+.nkd-pvar-chip:active {
   cursor: grabbing;
 }
-.nkd-pvar-chip::selection,\r
-.nkd-pvar-chip *::selection {\r
+.nkd-pvar-chip::selection,
+.nkd-pvar-chip *::selection {
   background: transparent;
 }
-.nkd-pvar-dot {\r
-  align-self: center;\r
-  width: 6px;\r
-  height: 6px;\r
-  border-radius: 50%;\r
-  background: var(--pv-hue, var(--foreground));\r
+.nkd-pvar-dot {
+  align-self: center;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--pv-hue, var(--foreground));
   flex: 0 0 auto;
 }
 .nkd-pvar-chip-saved { --pv-hue: #b48cff;
@@ -26485,654 +26588,654 @@ console.log("[NKD Basic Tools] spline editors + color warp loaded (window.NKD_DE
 }
 .nkd-pvar-chip-cycle { --pv-hue: #3fbf88;
 }
-.nkd-pvar-chip-off {\r
-  --pv-hue: var(--muted-foreground);\r
-  border-style: dashed;\r
+.nkd-pvar-chip-off {
+  --pv-hue: var(--muted-foreground);
+  border-style: dashed;
   color: var(--muted-foreground);
 }
-.nkd-pvar-chip-off .nkd-pvar-dot {\r
-  background: transparent;\r
+.nkd-pvar-chip-off .nkd-pvar-dot {
+  background: transparent;
   box-shadow: inset 0 0 0 1.5px var(--muted-foreground);
 }
-.nkd-pvar-chip-rand::after {\r
-  content: "🎲";\r
-  font-size: 10px;\r
+.nkd-pvar-chip-rand::after {
+  content: "🎲";
+  font-size: 10px;
   line-height: 1;
 }
-.nkd-pvar-chip-cycle::after {\r
-  content: "🔁";\r
-  font-size: 10px;\r
+.nkd-pvar-chip-cycle::after {
+  content: "🔁";
+  font-size: 10px;
   line-height: 1;
-}\r
-/* The shared look of the node widgets, after Sigmas Curve: no frame, theme colours,\r
-   borderless controls with a soft fill, a neutral "on" state. Each widget pulls it in with\r
+}
+/* The shared look of the node widgets, after Sigmas Curve: no frame, theme colours,
+   borderless controls with a soft fill, a neutral "on" state. Each widget pulls it in with
    \\3c style scoped src="./nkdWidget.css">, so it never reaches another pack's .nkd-* classes. */
-.nkd-root[data-v-e7496a44] {\r
-  display: flex;\r
-  flex-direction: column;\r
-  width: 100%;\r
-  background: var(--background);\r
-  border-radius: 8px;\r
-  overflow: hidden;\r
-  font: 11px var(--font-family, Inter, sans-serif);\r
-  color: var(--foreground);\r
+.nkd-root[data-v-0627425c] {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  background: var(--background);
+  border-radius: 8px;
+  overflow: hidden;
+  font: 11px var(--font-family, Inter, sans-serif);
+  color: var(--foreground);
   user-select: none;
 }
-.nkd-root[data-v-e7496a44], .nkd-root[data-v-e7496a44] *, .nkd-root[data-v-e7496a44] *::before, .nkd-root[data-v-e7496a44] *::after { box-sizing: border-box;
+.nkd-root[data-v-0627425c], .nkd-root[data-v-0627425c] *, .nkd-root[data-v-0627425c] *::before, .nkd-root[data-v-0627425c] *::after { box-sizing: border-box;
 }
-.nkd-bar[data-v-e7496a44] { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; flex: 0 0 auto;
+.nkd-bar[data-v-0627425c] { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; flex: 0 0 auto;
 }
-.nkd-row[data-v-e7496a44] { display: flex; align-items: center; gap: 6px; min-height: 24px; min-width: 0;
+.nkd-row[data-v-0627425c] { display: flex; align-items: center; gap: 6px; min-height: 24px; min-width: 0;
 }
-.nkd-spacer[data-v-e7496a44] { flex: 1 1 auto;
+.nkd-spacer[data-v-0627425c] { flex: 1 1 auto;
 }
-.nkd-hint[data-v-e7496a44] { color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+.nkd-hint[data-v-0627425c] { color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
 }
-.nkd-hint--warn[data-v-e7496a44] { color: var(--warning);
+.nkd-hint--warn[data-v-0627425c] { color: var(--warning);
 }
-.nkd-label[data-v-e7496a44] { color: var(--muted-foreground); white-space: nowrap;
+.nkd-label[data-v-0627425c] { color: var(--muted-foreground); white-space: nowrap;
 }
-.nkd-info[data-v-e7496a44] { font: 10px monospace; font-variant-numeric: tabular-nums; color: var(--muted-foreground); white-space: nowrap;
+.nkd-info[data-v-0627425c] { font: 10px monospace; font-variant-numeric: tabular-nums; color: var(--muted-foreground); white-space: nowrap;
 }
-.nkd-btn[data-v-e7496a44], .nkd-select[data-v-e7496a44] {\r
-  border: 0;\r
-  border-radius: 6px;\r
-  padding: 3px 8px;\r
-  background: color-mix(in srgb, var(--foreground) 7%, transparent);\r
-  color: var(--foreground);\r
-  font: inherit;\r
-  white-space: nowrap;\r
-  flex-shrink: 0;\r
-  cursor: pointer;\r
+.nkd-btn[data-v-0627425c], .nkd-select[data-v-0627425c] {
+  border: 0;
+  border-radius: 6px;
+  padding: 3px 8px;
+  background: color-mix(in srgb, var(--foreground) 7%, transparent);
+  color: var(--foreground);
+  font: inherit;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
   outline: none;
 }
-.nkd-btn[data-v-e7496a44]:hover:not(:disabled), .nkd-select[data-v-e7496a44]:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent);
+.nkd-btn[data-v-0627425c]:hover:not(:disabled), .nkd-select[data-v-0627425c]:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent);
 }
-.nkd-btn.on[data-v-e7496a44] { background: color-mix(in srgb, var(--foreground) 16%, transparent);
+.nkd-btn.on[data-v-0627425c] { background: color-mix(in srgb, var(--foreground) 16%, transparent);
 }
-.nkd-btn[data-v-e7496a44]:disabled { opacity: 0.35; cursor: not-allowed;
+.nkd-btn[data-v-0627425c]:disabled { opacity: 0.35; cursor: not-allowed;
 }
-.nkd-select option[data-v-e7496a44] { background: var(--background); color: var(--foreground);
+.nkd-select option[data-v-0627425c] { background: var(--background); color: var(--foreground);
 }
-.nkd-ib[data-v-e7496a44] { width: 24px; height: 24px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; flex-shrink: 0;
+.nkd-ib[data-v-0627425c] { width: 24px; height: 24px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; flex-shrink: 0;
 }
-.nkd-ib[data-v-e7496a44]:hover:not(:disabled) { background: color-mix(in srgb, var(--foreground) 8%, transparent);
+.nkd-ib[data-v-0627425c]:hover:not(:disabled) { background: color-mix(in srgb, var(--foreground) 8%, transparent);
 }
-.nkd-ib.on[data-v-e7496a44] { background: color-mix(in srgb, var(--foreground) 14%, transparent);
+.nkd-ib.on[data-v-0627425c] { background: color-mix(in srgb, var(--foreground) 14%, transparent);
 }
-.nkd-ib svg[data-v-e7496a44] { width: 14px; height: 14px; display: block;
+.nkd-ib svg[data-v-0627425c] { width: 14px; height: 14px; display: block;
 }
-.nkd-seg[data-v-e7496a44] { display: flex; padding: 2px; border-radius: 7px; background: color-mix(in srgb, var(--foreground) 7%, transparent); flex-shrink: 0;
+.nkd-seg[data-v-0627425c] { display: flex; padding: 2px; border-radius: 7px; background: color-mix(in srgb, var(--foreground) 7%, transparent); flex-shrink: 0;
 }
-.nkd-seg button[data-v-e7496a44] { border: 0; background: transparent; color: var(--muted-foreground); padding: 2px 9px; border-radius: 5px; font: inherit; cursor: pointer;
+.nkd-seg button[data-v-0627425c] { border: 0; background: transparent; color: var(--muted-foreground); padding: 2px 9px; border-radius: 5px; font: inherit; cursor: pointer;
 }
-.nkd-seg button[data-v-e7496a44]:hover { color: var(--foreground);
+.nkd-seg button[data-v-0627425c]:hover { color: var(--foreground);
 }
-.nkd-seg button.on[data-v-e7496a44] { background: color-mix(in srgb, var(--foreground) 16%, transparent); color: var(--foreground);
-}\r
-\r
+.nkd-seg button.on[data-v-0627425c] { background: color-mix(in srgb, var(--foreground) 16%, transparent); color: var(--foreground);
+}
+
 /* Slider: set --nkd-fill (0–100%) for the filled part of the track. */
-.nkd-slider[data-v-e7496a44] { height: 14px; margin: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none;
+.nkd-slider[data-v-0627425c] { height: 14px; margin: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none;
 }
-.nkd-slider[data-v-e7496a44]::-webkit-slider-runnable-track {\r
-  height: 5px; border-radius: 3px;\r
-  background: linear-gradient(to right, var(--foreground) 0 var(--nkd-fill, 0%),\r
+.nkd-slider[data-v-0627425c]::-webkit-slider-runnable-track {
+  height: 5px; border-radius: 3px;
+  background: linear-gradient(to right, var(--foreground) 0 var(--nkd-fill, 0%),
     color-mix(in srgb, var(--foreground) 16%, transparent) var(--nkd-fill, 0%) 100%);
 }
-.nkd-slider[data-v-e7496a44]::-webkit-slider-thumb {\r
-  -webkit-appearance: none; appearance: none; margin-top: -4px; width: 13px; height: 13px;\r
+.nkd-slider[data-v-0627425c]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; margin-top: -4px; width: 13px; height: 13px;
   border-radius: 50%; background: var(--foreground); border: 1px solid var(--border); box-shadow: var(--shadow-sm);
 }
-.nkd-slider[data-v-e7496a44]::-moz-range-track { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--foreground) 16%, transparent);
+.nkd-slider[data-v-0627425c]::-moz-range-track { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--foreground) 16%, transparent);
 }
-.nkd-slider[data-v-e7496a44]::-moz-range-progress { height: 5px; border-radius: 3px; background: var(--foreground);
+.nkd-slider[data-v-0627425c]::-moz-range-progress { height: 5px; border-radius: 3px; background: var(--foreground);
 }
-.nkd-slider[data-v-e7496a44]::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: var(--foreground); border: 1px solid var(--border);
-}\r
+.nkd-slider[data-v-0627425c]::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: var(--foreground); border: 1px solid var(--border);
+}
 
-.nkd-canvas[data-v-e7496a44] { width: 100%; aspect-ratio: 380 / 64; height: auto; display: block; cursor: crosshair; flex: 0 0 auto;
+.nkd-canvas[data-v-0627425c] { width: 100%; aspect-ratio: 380 / 64; height: auto; display: block; cursor: crosshair; flex: 0 0 auto;
 }
-.nkd-color-input[data-v-e7496a44] { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none;
+.nkd-color-input[data-v-0627425c] { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none;
 }
-.nkd-select--preset[data-v-e7496a44] { flex: 1 1 auto; min-width: 0; max-width: 240px;
-}\r
-/* The shared look of the node widgets, after Sigmas Curve: no frame, theme colours,\r
-   borderless controls with a soft fill, a neutral "on" state. Each widget pulls it in with\r
+.nkd-select--preset[data-v-0627425c] { flex: 1 1 auto; min-width: 0; max-width: 240px;
+}
+/* The shared look of the node widgets, after Sigmas Curve: no frame, theme colours,
+   borderless controls with a soft fill, a neutral "on" state. Each widget pulls it in with
    \\3c style scoped src="./nkdWidget.css">, so it never reaches another pack's .nkd-* classes. */
-.nkd-root[data-v-f4056c5f] {\r
-  display: flex;\r
-  flex-direction: column;\r
-  width: 100%;\r
-  background: var(--background);\r
-  border-radius: 8px;\r
-  overflow: hidden;\r
-  font: 11px var(--font-family, Inter, sans-serif);\r
-  color: var(--foreground);\r
+.nkd-root[data-v-50437f64] {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  background: var(--background);
+  border-radius: 8px;
+  overflow: hidden;
+  font: 11px var(--font-family, Inter, sans-serif);
+  color: var(--foreground);
   user-select: none;
 }
-.nkd-root[data-v-f4056c5f], .nkd-root[data-v-f4056c5f] *, .nkd-root[data-v-f4056c5f] *::before, .nkd-root[data-v-f4056c5f] *::after { box-sizing: border-box;
+.nkd-root[data-v-50437f64], .nkd-root[data-v-50437f64] *, .nkd-root[data-v-50437f64] *::before, .nkd-root[data-v-50437f64] *::after { box-sizing: border-box;
 }
-.nkd-bar[data-v-f4056c5f] { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; flex: 0 0 auto;
+.nkd-bar[data-v-50437f64] { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; flex: 0 0 auto;
 }
-.nkd-row[data-v-f4056c5f] { display: flex; align-items: center; gap: 6px; min-height: 24px; min-width: 0;
+.nkd-row[data-v-50437f64] { display: flex; align-items: center; gap: 6px; min-height: 24px; min-width: 0;
 }
-.nkd-spacer[data-v-f4056c5f] { flex: 1 1 auto;
+.nkd-spacer[data-v-50437f64] { flex: 1 1 auto;
 }
-.nkd-hint[data-v-f4056c5f] { color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+.nkd-hint[data-v-50437f64] { color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
 }
-.nkd-hint--warn[data-v-f4056c5f] { color: var(--warning);
+.nkd-hint--warn[data-v-50437f64] { color: var(--warning);
 }
-.nkd-label[data-v-f4056c5f] { color: var(--muted-foreground); white-space: nowrap;
+.nkd-label[data-v-50437f64] { color: var(--muted-foreground); white-space: nowrap;
 }
-.nkd-info[data-v-f4056c5f] { font: 10px monospace; font-variant-numeric: tabular-nums; color: var(--muted-foreground); white-space: nowrap;
+.nkd-info[data-v-50437f64] { font: 10px monospace; font-variant-numeric: tabular-nums; color: var(--muted-foreground); white-space: nowrap;
 }
-.nkd-btn[data-v-f4056c5f], .nkd-select[data-v-f4056c5f] {\r
-  border: 0;\r
-  border-radius: 6px;\r
-  padding: 3px 8px;\r
-  background: color-mix(in srgb, var(--foreground) 7%, transparent);\r
-  color: var(--foreground);\r
-  font: inherit;\r
-  white-space: nowrap;\r
-  flex-shrink: 0;\r
-  cursor: pointer;\r
+.nkd-btn[data-v-50437f64], .nkd-select[data-v-50437f64] {
+  border: 0;
+  border-radius: 6px;
+  padding: 3px 8px;
+  background: color-mix(in srgb, var(--foreground) 7%, transparent);
+  color: var(--foreground);
+  font: inherit;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
   outline: none;
 }
-.nkd-btn[data-v-f4056c5f]:hover:not(:disabled), .nkd-select[data-v-f4056c5f]:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent);
+.nkd-btn[data-v-50437f64]:hover:not(:disabled), .nkd-select[data-v-50437f64]:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent);
 }
-.nkd-btn.on[data-v-f4056c5f] { background: color-mix(in srgb, var(--foreground) 16%, transparent);
+.nkd-btn.on[data-v-50437f64] { background: color-mix(in srgb, var(--foreground) 16%, transparent);
 }
-.nkd-btn[data-v-f4056c5f]:disabled { opacity: 0.35; cursor: not-allowed;
+.nkd-btn[data-v-50437f64]:disabled { opacity: 0.35; cursor: not-allowed;
 }
-.nkd-select option[data-v-f4056c5f] { background: var(--background); color: var(--foreground);
+.nkd-select option[data-v-50437f64] { background: var(--background); color: var(--foreground);
 }
-.nkd-ib[data-v-f4056c5f] { width: 24px; height: 24px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; flex-shrink: 0;
+.nkd-ib[data-v-50437f64] { width: 24px; height: 24px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; flex-shrink: 0;
 }
-.nkd-ib[data-v-f4056c5f]:hover:not(:disabled) { background: color-mix(in srgb, var(--foreground) 8%, transparent);
+.nkd-ib[data-v-50437f64]:hover:not(:disabled) { background: color-mix(in srgb, var(--foreground) 8%, transparent);
 }
-.nkd-ib.on[data-v-f4056c5f] { background: color-mix(in srgb, var(--foreground) 14%, transparent);
+.nkd-ib.on[data-v-50437f64] { background: color-mix(in srgb, var(--foreground) 14%, transparent);
 }
-.nkd-ib svg[data-v-f4056c5f] { width: 14px; height: 14px; display: block;
+.nkd-ib svg[data-v-50437f64] { width: 14px; height: 14px; display: block;
 }
-.nkd-seg[data-v-f4056c5f] { display: flex; padding: 2px; border-radius: 7px; background: color-mix(in srgb, var(--foreground) 7%, transparent); flex-shrink: 0;
+.nkd-seg[data-v-50437f64] { display: flex; padding: 2px; border-radius: 7px; background: color-mix(in srgb, var(--foreground) 7%, transparent); flex-shrink: 0;
 }
-.nkd-seg button[data-v-f4056c5f] { border: 0; background: transparent; color: var(--muted-foreground); padding: 2px 9px; border-radius: 5px; font: inherit; cursor: pointer;
+.nkd-seg button[data-v-50437f64] { border: 0; background: transparent; color: var(--muted-foreground); padding: 2px 9px; border-radius: 5px; font: inherit; cursor: pointer;
 }
-.nkd-seg button[data-v-f4056c5f]:hover { color: var(--foreground);
+.nkd-seg button[data-v-50437f64]:hover { color: var(--foreground);
 }
-.nkd-seg button.on[data-v-f4056c5f] { background: color-mix(in srgb, var(--foreground) 16%, transparent); color: var(--foreground);
-}\r
-\r
+.nkd-seg button.on[data-v-50437f64] { background: color-mix(in srgb, var(--foreground) 16%, transparent); color: var(--foreground);
+}
+
 /* Slider: set --nkd-fill (0–100%) for the filled part of the track. */
-.nkd-slider[data-v-f4056c5f] { height: 14px; margin: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none;
+.nkd-slider[data-v-50437f64] { height: 14px; margin: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none;
 }
-.nkd-slider[data-v-f4056c5f]::-webkit-slider-runnable-track {\r
-  height: 5px; border-radius: 3px;\r
-  background: linear-gradient(to right, var(--foreground) 0 var(--nkd-fill, 0%),\r
+.nkd-slider[data-v-50437f64]::-webkit-slider-runnable-track {
+  height: 5px; border-radius: 3px;
+  background: linear-gradient(to right, var(--foreground) 0 var(--nkd-fill, 0%),
     color-mix(in srgb, var(--foreground) 16%, transparent) var(--nkd-fill, 0%) 100%);
 }
-.nkd-slider[data-v-f4056c5f]::-webkit-slider-thumb {\r
-  -webkit-appearance: none; appearance: none; margin-top: -4px; width: 13px; height: 13px;\r
+.nkd-slider[data-v-50437f64]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; margin-top: -4px; width: 13px; height: 13px;
   border-radius: 50%; background: var(--foreground); border: 1px solid var(--border); box-shadow: var(--shadow-sm);
 }
-.nkd-slider[data-v-f4056c5f]::-moz-range-track { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--foreground) 16%, transparent);
+.nkd-slider[data-v-50437f64]::-moz-range-track { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--foreground) 16%, transparent);
 }
-.nkd-slider[data-v-f4056c5f]::-moz-range-progress { height: 5px; border-radius: 3px; background: var(--foreground);
+.nkd-slider[data-v-50437f64]::-moz-range-progress { height: 5px; border-radius: 3px; background: var(--foreground);
 }
-.nkd-slider[data-v-f4056c5f]::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: var(--foreground); border: 1px solid var(--border);
-}\r
+.nkd-slider[data-v-50437f64]::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: var(--foreground); border: 1px solid var(--border);
+}
 
-.nkd-canvas[data-v-f4056c5f] { width: 100%; aspect-ratio: 320 / 210; height: auto; display: block; cursor: default; flex: 0 0 auto;
-}\r
-/* The shared look of the node widgets, after Sigmas Curve: no frame, theme colours,\r
-   borderless controls with a soft fill, a neutral "on" state. Each widget pulls it in with\r
+.nkd-canvas[data-v-50437f64] { width: 100%; aspect-ratio: 320 / 210; height: auto; display: block; cursor: default; flex: 0 0 auto;
+}
+/* The shared look of the node widgets, after Sigmas Curve: no frame, theme colours,
+   borderless controls with a soft fill, a neutral "on" state. Each widget pulls it in with
    \\3c style scoped src="./nkdWidget.css">, so it never reaches another pack's .nkd-* classes. */
-.nkd-root[data-v-a4e65768] {\r
-  display: flex;\r
-  flex-direction: column;\r
-  width: 100%;\r
-  background: var(--background);\r
-  border-radius: 8px;\r
-  overflow: hidden;\r
-  font: 11px var(--font-family, Inter, sans-serif);\r
-  color: var(--foreground);\r
+.nkd-root[data-v-04a33ae6] {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  background: var(--background);
+  border-radius: 8px;
+  overflow: hidden;
+  font: 11px var(--font-family, Inter, sans-serif);
+  color: var(--foreground);
   user-select: none;
 }
-.nkd-root[data-v-a4e65768], .nkd-root[data-v-a4e65768] *, .nkd-root[data-v-a4e65768] *::before, .nkd-root[data-v-a4e65768] *::after { box-sizing: border-box;
+.nkd-root[data-v-04a33ae6], .nkd-root[data-v-04a33ae6] *, .nkd-root[data-v-04a33ae6] *::before, .nkd-root[data-v-04a33ae6] *::after { box-sizing: border-box;
 }
-.nkd-bar[data-v-a4e65768] { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; flex: 0 0 auto;
+.nkd-bar[data-v-04a33ae6] { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; flex: 0 0 auto;
 }
-.nkd-row[data-v-a4e65768] { display: flex; align-items: center; gap: 6px; min-height: 24px; min-width: 0;
+.nkd-row[data-v-04a33ae6] { display: flex; align-items: center; gap: 6px; min-height: 24px; min-width: 0;
 }
-.nkd-spacer[data-v-a4e65768] { flex: 1 1 auto;
+.nkd-spacer[data-v-04a33ae6] { flex: 1 1 auto;
 }
-.nkd-hint[data-v-a4e65768] { color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+.nkd-hint[data-v-04a33ae6] { color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
 }
-.nkd-hint--warn[data-v-a4e65768] { color: var(--warning);
+.nkd-hint--warn[data-v-04a33ae6] { color: var(--warning);
 }
-.nkd-label[data-v-a4e65768] { color: var(--muted-foreground); white-space: nowrap;
+.nkd-label[data-v-04a33ae6] { color: var(--muted-foreground); white-space: nowrap;
 }
-.nkd-info[data-v-a4e65768] { font: 10px monospace; font-variant-numeric: tabular-nums; color: var(--muted-foreground); white-space: nowrap;
+.nkd-info[data-v-04a33ae6] { font: 10px monospace; font-variant-numeric: tabular-nums; color: var(--muted-foreground); white-space: nowrap;
 }
-.nkd-btn[data-v-a4e65768], .nkd-select[data-v-a4e65768] {\r
-  border: 0;\r
-  border-radius: 6px;\r
-  padding: 3px 8px;\r
-  background: color-mix(in srgb, var(--foreground) 7%, transparent);\r
-  color: var(--foreground);\r
-  font: inherit;\r
-  white-space: nowrap;\r
-  flex-shrink: 0;\r
-  cursor: pointer;\r
+.nkd-btn[data-v-04a33ae6], .nkd-select[data-v-04a33ae6] {
+  border: 0;
+  border-radius: 6px;
+  padding: 3px 8px;
+  background: color-mix(in srgb, var(--foreground) 7%, transparent);
+  color: var(--foreground);
+  font: inherit;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
   outline: none;
 }
-.nkd-btn[data-v-a4e65768]:hover:not(:disabled), .nkd-select[data-v-a4e65768]:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent);
+.nkd-btn[data-v-04a33ae6]:hover:not(:disabled), .nkd-select[data-v-04a33ae6]:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent);
 }
-.nkd-btn.on[data-v-a4e65768] { background: color-mix(in srgb, var(--foreground) 16%, transparent);
+.nkd-btn.on[data-v-04a33ae6] { background: color-mix(in srgb, var(--foreground) 16%, transparent);
 }
-.nkd-btn[data-v-a4e65768]:disabled { opacity: 0.35; cursor: not-allowed;
+.nkd-btn[data-v-04a33ae6]:disabled { opacity: 0.35; cursor: not-allowed;
 }
-.nkd-select option[data-v-a4e65768] { background: var(--background); color: var(--foreground);
+.nkd-select option[data-v-04a33ae6] { background: var(--background); color: var(--foreground);
 }
-.nkd-ib[data-v-a4e65768] { width: 24px; height: 24px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; flex-shrink: 0;
+.nkd-ib[data-v-04a33ae6] { width: 24px; height: 24px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; flex-shrink: 0;
 }
-.nkd-ib[data-v-a4e65768]:hover:not(:disabled) { background: color-mix(in srgb, var(--foreground) 8%, transparent);
+.nkd-ib[data-v-04a33ae6]:hover:not(:disabled) { background: color-mix(in srgb, var(--foreground) 8%, transparent);
 }
-.nkd-ib.on[data-v-a4e65768] { background: color-mix(in srgb, var(--foreground) 14%, transparent);
+.nkd-ib.on[data-v-04a33ae6] { background: color-mix(in srgb, var(--foreground) 14%, transparent);
 }
-.nkd-ib svg[data-v-a4e65768] { width: 14px; height: 14px; display: block;
+.nkd-ib svg[data-v-04a33ae6] { width: 14px; height: 14px; display: block;
 }
-.nkd-seg[data-v-a4e65768] { display: flex; padding: 2px; border-radius: 7px; background: color-mix(in srgb, var(--foreground) 7%, transparent); flex-shrink: 0;
+.nkd-seg[data-v-04a33ae6] { display: flex; padding: 2px; border-radius: 7px; background: color-mix(in srgb, var(--foreground) 7%, transparent); flex-shrink: 0;
 }
-.nkd-seg button[data-v-a4e65768] { border: 0; background: transparent; color: var(--muted-foreground); padding: 2px 9px; border-radius: 5px; font: inherit; cursor: pointer;
+.nkd-seg button[data-v-04a33ae6] { border: 0; background: transparent; color: var(--muted-foreground); padding: 2px 9px; border-radius: 5px; font: inherit; cursor: pointer;
 }
-.nkd-seg button[data-v-a4e65768]:hover { color: var(--foreground);
+.nkd-seg button[data-v-04a33ae6]:hover { color: var(--foreground);
 }
-.nkd-seg button.on[data-v-a4e65768] { background: color-mix(in srgb, var(--foreground) 16%, transparent); color: var(--foreground);
-}\r
-\r
+.nkd-seg button.on[data-v-04a33ae6] { background: color-mix(in srgb, var(--foreground) 16%, transparent); color: var(--foreground);
+}
+
 /* Slider: set --nkd-fill (0–100%) for the filled part of the track. */
-.nkd-slider[data-v-a4e65768] { height: 14px; margin: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none;
+.nkd-slider[data-v-04a33ae6] { height: 14px; margin: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none;
 }
-.nkd-slider[data-v-a4e65768]::-webkit-slider-runnable-track {\r
-  height: 5px; border-radius: 3px;\r
-  background: linear-gradient(to right, var(--foreground) 0 var(--nkd-fill, 0%),\r
+.nkd-slider[data-v-04a33ae6]::-webkit-slider-runnable-track {
+  height: 5px; border-radius: 3px;
+  background: linear-gradient(to right, var(--foreground) 0 var(--nkd-fill, 0%),
     color-mix(in srgb, var(--foreground) 16%, transparent) var(--nkd-fill, 0%) 100%);
 }
-.nkd-slider[data-v-a4e65768]::-webkit-slider-thumb {\r
-  -webkit-appearance: none; appearance: none; margin-top: -4px; width: 13px; height: 13px;\r
+.nkd-slider[data-v-04a33ae6]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; margin-top: -4px; width: 13px; height: 13px;
   border-radius: 50%; background: var(--foreground); border: 1px solid var(--border); box-shadow: var(--shadow-sm);
 }
-.nkd-slider[data-v-a4e65768]::-moz-range-track { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--foreground) 16%, transparent);
+.nkd-slider[data-v-04a33ae6]::-moz-range-track { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--foreground) 16%, transparent);
 }
-.nkd-slider[data-v-a4e65768]::-moz-range-progress { height: 5px; border-radius: 3px; background: var(--foreground);
+.nkd-slider[data-v-04a33ae6]::-moz-range-progress { height: 5px; border-radius: 3px; background: var(--foreground);
 }
-.nkd-slider[data-v-a4e65768]::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: var(--foreground); border: 1px solid var(--border);
-}\r
+.nkd-slider[data-v-04a33ae6]::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: var(--foreground); border: 1px solid var(--border);
+}
 
-.nkd-canvas[data-v-a4e65768] { width: 100%; height: auto; display: block; flex: 0 0 auto;
-}\r
-/* The shared look of the node widgets, after Sigmas Curve: no frame, theme colours,\r
-   borderless controls with a soft fill, a neutral "on" state. Each widget pulls it in with\r
+.nkd-canvas[data-v-04a33ae6] { width: 100%; height: auto; display: block; flex: 0 0 auto;
+}
+/* The shared look of the node widgets, after Sigmas Curve: no frame, theme colours,
+   borderless controls with a soft fill, a neutral "on" state. Each widget pulls it in with
    \\3c style scoped src="./nkdWidget.css">, so it never reaches another pack's .nkd-* classes. */
-.nkd-root[data-v-498a1541] {\r
-  display: flex;\r
-  flex-direction: column;\r
-  width: 100%;\r
-  background: var(--background);\r
-  border-radius: 8px;\r
-  overflow: hidden;\r
-  font: 11px var(--font-family, Inter, sans-serif);\r
-  color: var(--foreground);\r
+.nkd-root[data-v-076ed8e6] {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  background: var(--background);
+  border-radius: 8px;
+  overflow: hidden;
+  font: 11px var(--font-family, Inter, sans-serif);
+  color: var(--foreground);
   user-select: none;
 }
-.nkd-root[data-v-498a1541], .nkd-root[data-v-498a1541] *, .nkd-root[data-v-498a1541] *::before, .nkd-root[data-v-498a1541] *::after { box-sizing: border-box;
+.nkd-root[data-v-076ed8e6], .nkd-root[data-v-076ed8e6] *, .nkd-root[data-v-076ed8e6] *::before, .nkd-root[data-v-076ed8e6] *::after { box-sizing: border-box;
 }
-.nkd-bar[data-v-498a1541] { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; flex: 0 0 auto;
+.nkd-bar[data-v-076ed8e6] { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; flex: 0 0 auto;
 }
-.nkd-row[data-v-498a1541] { display: flex; align-items: center; gap: 6px; min-height: 24px; min-width: 0;
+.nkd-row[data-v-076ed8e6] { display: flex; align-items: center; gap: 6px; min-height: 24px; min-width: 0;
 }
-.nkd-spacer[data-v-498a1541] { flex: 1 1 auto;
+.nkd-spacer[data-v-076ed8e6] { flex: 1 1 auto;
 }
-.nkd-hint[data-v-498a1541] { color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+.nkd-hint[data-v-076ed8e6] { color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
 }
-.nkd-hint--warn[data-v-498a1541] { color: var(--warning);
+.nkd-hint--warn[data-v-076ed8e6] { color: var(--warning);
 }
-.nkd-label[data-v-498a1541] { color: var(--muted-foreground); white-space: nowrap;
+.nkd-label[data-v-076ed8e6] { color: var(--muted-foreground); white-space: nowrap;
 }
-.nkd-info[data-v-498a1541] { font: 10px monospace; font-variant-numeric: tabular-nums; color: var(--muted-foreground); white-space: nowrap;
+.nkd-info[data-v-076ed8e6] { font: 10px monospace; font-variant-numeric: tabular-nums; color: var(--muted-foreground); white-space: nowrap;
 }
-.nkd-btn[data-v-498a1541], .nkd-select[data-v-498a1541] {\r
-  border: 0;\r
-  border-radius: 6px;\r
-  padding: 3px 8px;\r
-  background: color-mix(in srgb, var(--foreground) 7%, transparent);\r
-  color: var(--foreground);\r
-  font: inherit;\r
-  white-space: nowrap;\r
-  flex-shrink: 0;\r
-  cursor: pointer;\r
+.nkd-btn[data-v-076ed8e6], .nkd-select[data-v-076ed8e6] {
+  border: 0;
+  border-radius: 6px;
+  padding: 3px 8px;
+  background: color-mix(in srgb, var(--foreground) 7%, transparent);
+  color: var(--foreground);
+  font: inherit;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
   outline: none;
 }
-.nkd-btn[data-v-498a1541]:hover:not(:disabled), .nkd-select[data-v-498a1541]:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent);
+.nkd-btn[data-v-076ed8e6]:hover:not(:disabled), .nkd-select[data-v-076ed8e6]:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent);
 }
-.nkd-btn.on[data-v-498a1541] { background: color-mix(in srgb, var(--foreground) 16%, transparent);
+.nkd-btn.on[data-v-076ed8e6] { background: color-mix(in srgb, var(--foreground) 16%, transparent);
 }
-.nkd-btn[data-v-498a1541]:disabled { opacity: 0.35; cursor: not-allowed;
+.nkd-btn[data-v-076ed8e6]:disabled { opacity: 0.35; cursor: not-allowed;
 }
-.nkd-select option[data-v-498a1541] { background: var(--background); color: var(--foreground);
+.nkd-select option[data-v-076ed8e6] { background: var(--background); color: var(--foreground);
 }
-.nkd-ib[data-v-498a1541] { width: 24px; height: 24px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; flex-shrink: 0;
+.nkd-ib[data-v-076ed8e6] { width: 24px; height: 24px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; flex-shrink: 0;
 }
-.nkd-ib[data-v-498a1541]:hover:not(:disabled) { background: color-mix(in srgb, var(--foreground) 8%, transparent);
+.nkd-ib[data-v-076ed8e6]:hover:not(:disabled) { background: color-mix(in srgb, var(--foreground) 8%, transparent);
 }
-.nkd-ib.on[data-v-498a1541] { background: color-mix(in srgb, var(--foreground) 14%, transparent);
+.nkd-ib.on[data-v-076ed8e6] { background: color-mix(in srgb, var(--foreground) 14%, transparent);
 }
-.nkd-ib svg[data-v-498a1541] { width: 14px; height: 14px; display: block;
+.nkd-ib svg[data-v-076ed8e6] { width: 14px; height: 14px; display: block;
 }
-.nkd-seg[data-v-498a1541] { display: flex; padding: 2px; border-radius: 7px; background: color-mix(in srgb, var(--foreground) 7%, transparent); flex-shrink: 0;
+.nkd-seg[data-v-076ed8e6] { display: flex; padding: 2px; border-radius: 7px; background: color-mix(in srgb, var(--foreground) 7%, transparent); flex-shrink: 0;
 }
-.nkd-seg button[data-v-498a1541] { border: 0; background: transparent; color: var(--muted-foreground); padding: 2px 9px; border-radius: 5px; font: inherit; cursor: pointer;
+.nkd-seg button[data-v-076ed8e6] { border: 0; background: transparent; color: var(--muted-foreground); padding: 2px 9px; border-radius: 5px; font: inherit; cursor: pointer;
 }
-.nkd-seg button[data-v-498a1541]:hover { color: var(--foreground);
+.nkd-seg button[data-v-076ed8e6]:hover { color: var(--foreground);
 }
-.nkd-seg button.on[data-v-498a1541] { background: color-mix(in srgb, var(--foreground) 16%, transparent); color: var(--foreground);
-}\r
-\r
+.nkd-seg button.on[data-v-076ed8e6] { background: color-mix(in srgb, var(--foreground) 16%, transparent); color: var(--foreground);
+}
+
 /* Slider: set --nkd-fill (0–100%) for the filled part of the track. */
-.nkd-slider[data-v-498a1541] { height: 14px; margin: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none;
+.nkd-slider[data-v-076ed8e6] { height: 14px; margin: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none;
 }
-.nkd-slider[data-v-498a1541]::-webkit-slider-runnable-track {\r
-  height: 5px; border-radius: 3px;\r
-  background: linear-gradient(to right, var(--foreground) 0 var(--nkd-fill, 0%),\r
+.nkd-slider[data-v-076ed8e6]::-webkit-slider-runnable-track {
+  height: 5px; border-radius: 3px;
+  background: linear-gradient(to right, var(--foreground) 0 var(--nkd-fill, 0%),
     color-mix(in srgb, var(--foreground) 16%, transparent) var(--nkd-fill, 0%) 100%);
 }
-.nkd-slider[data-v-498a1541]::-webkit-slider-thumb {\r
-  -webkit-appearance: none; appearance: none; margin-top: -4px; width: 13px; height: 13px;\r
+.nkd-slider[data-v-076ed8e6]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; margin-top: -4px; width: 13px; height: 13px;
   border-radius: 50%; background: var(--foreground); border: 1px solid var(--border); box-shadow: var(--shadow-sm);
 }
-.nkd-slider[data-v-498a1541]::-moz-range-track { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--foreground) 16%, transparent);
+.nkd-slider[data-v-076ed8e6]::-moz-range-track { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--foreground) 16%, transparent);
 }
-.nkd-slider[data-v-498a1541]::-moz-range-progress { height: 5px; border-radius: 3px; background: var(--foreground);
+.nkd-slider[data-v-076ed8e6]::-moz-range-progress { height: 5px; border-radius: 3px; background: var(--foreground);
 }
-.nkd-slider[data-v-498a1541]::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: var(--foreground); border: 1px solid var(--border);
-}\r
+.nkd-slider[data-v-076ed8e6]::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: var(--foreground); border: 1px solid var(--border);
+}
 
-.nkd-canvas[data-v-498a1541] { width: 100%; height: auto; display: block; flex: 0 0 auto;
-}\r
-/* The shared look of the node widgets, after Sigmas Curve: no frame, theme colours,\r
-   borderless controls with a soft fill, a neutral "on" state. Each widget pulls it in with\r
+.nkd-canvas[data-v-076ed8e6] { width: 100%; height: auto; display: block; flex: 0 0 auto;
+}
+/* The shared look of the node widgets, after Sigmas Curve: no frame, theme colours,
+   borderless controls with a soft fill, a neutral "on" state. Each widget pulls it in with
    \\3c style scoped src="./nkdWidget.css">, so it never reaches another pack's .nkd-* classes. */
-.nkd-root[data-v-a471c7b4] {\r
-  display: flex;\r
-  flex-direction: column;\r
-  width: 100%;\r
-  background: var(--background);\r
-  border-radius: 8px;\r
-  overflow: hidden;\r
-  font: 11px var(--font-family, Inter, sans-serif);\r
-  color: var(--foreground);\r
+.nkd-root[data-v-0d841561] {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  background: var(--background);
+  border-radius: 8px;
+  overflow: hidden;
+  font: 11px var(--font-family, Inter, sans-serif);
+  color: var(--foreground);
   user-select: none;
 }
-.nkd-root[data-v-a471c7b4], .nkd-root[data-v-a471c7b4] *, .nkd-root[data-v-a471c7b4] *::before, .nkd-root[data-v-a471c7b4] *::after { box-sizing: border-box;
+.nkd-root[data-v-0d841561], .nkd-root[data-v-0d841561] *, .nkd-root[data-v-0d841561] *::before, .nkd-root[data-v-0d841561] *::after { box-sizing: border-box;
 }
-.nkd-bar[data-v-a471c7b4] { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; flex: 0 0 auto;
+.nkd-bar[data-v-0d841561] { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; flex: 0 0 auto;
 }
-.nkd-row[data-v-a471c7b4] { display: flex; align-items: center; gap: 6px; min-height: 24px; min-width: 0;
+.nkd-row[data-v-0d841561] { display: flex; align-items: center; gap: 6px; min-height: 24px; min-width: 0;
 }
-.nkd-spacer[data-v-a471c7b4] { flex: 1 1 auto;
+.nkd-spacer[data-v-0d841561] { flex: 1 1 auto;
 }
-.nkd-hint[data-v-a471c7b4] { color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+.nkd-hint[data-v-0d841561] { color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
 }
-.nkd-hint--warn[data-v-a471c7b4] { color: var(--warning);
+.nkd-hint--warn[data-v-0d841561] { color: var(--warning);
 }
-.nkd-label[data-v-a471c7b4] { color: var(--muted-foreground); white-space: nowrap;
+.nkd-label[data-v-0d841561] { color: var(--muted-foreground); white-space: nowrap;
 }
-.nkd-info[data-v-a471c7b4] { font: 10px monospace; font-variant-numeric: tabular-nums; color: var(--muted-foreground); white-space: nowrap;
+.nkd-info[data-v-0d841561] { font: 10px monospace; font-variant-numeric: tabular-nums; color: var(--muted-foreground); white-space: nowrap;
 }
-.nkd-btn[data-v-a471c7b4], .nkd-select[data-v-a471c7b4] {\r
-  border: 0;\r
-  border-radius: 6px;\r
-  padding: 3px 8px;\r
-  background: color-mix(in srgb, var(--foreground) 7%, transparent);\r
-  color: var(--foreground);\r
-  font: inherit;\r
-  white-space: nowrap;\r
-  flex-shrink: 0;\r
-  cursor: pointer;\r
+.nkd-btn[data-v-0d841561], .nkd-select[data-v-0d841561] {
+  border: 0;
+  border-radius: 6px;
+  padding: 3px 8px;
+  background: color-mix(in srgb, var(--foreground) 7%, transparent);
+  color: var(--foreground);
+  font: inherit;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
   outline: none;
 }
-.nkd-btn[data-v-a471c7b4]:hover:not(:disabled), .nkd-select[data-v-a471c7b4]:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent);
+.nkd-btn[data-v-0d841561]:hover:not(:disabled), .nkd-select[data-v-0d841561]:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent);
 }
-.nkd-btn.on[data-v-a471c7b4] { background: color-mix(in srgb, var(--foreground) 16%, transparent);
+.nkd-btn.on[data-v-0d841561] { background: color-mix(in srgb, var(--foreground) 16%, transparent);
 }
-.nkd-btn[data-v-a471c7b4]:disabled { opacity: 0.35; cursor: not-allowed;
+.nkd-btn[data-v-0d841561]:disabled { opacity: 0.35; cursor: not-allowed;
 }
-.nkd-select option[data-v-a471c7b4] { background: var(--background); color: var(--foreground);
+.nkd-select option[data-v-0d841561] { background: var(--background); color: var(--foreground);
 }
-.nkd-ib[data-v-a471c7b4] { width: 24px; height: 24px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; flex-shrink: 0;
+.nkd-ib[data-v-0d841561] { width: 24px; height: 24px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; flex-shrink: 0;
 }
-.nkd-ib[data-v-a471c7b4]:hover:not(:disabled) { background: color-mix(in srgb, var(--foreground) 8%, transparent);
+.nkd-ib[data-v-0d841561]:hover:not(:disabled) { background: color-mix(in srgb, var(--foreground) 8%, transparent);
 }
-.nkd-ib.on[data-v-a471c7b4] { background: color-mix(in srgb, var(--foreground) 14%, transparent);
+.nkd-ib.on[data-v-0d841561] { background: color-mix(in srgb, var(--foreground) 14%, transparent);
 }
-.nkd-ib svg[data-v-a471c7b4] { width: 14px; height: 14px; display: block;
+.nkd-ib svg[data-v-0d841561] { width: 14px; height: 14px; display: block;
 }
-.nkd-seg[data-v-a471c7b4] { display: flex; padding: 2px; border-radius: 7px; background: color-mix(in srgb, var(--foreground) 7%, transparent); flex-shrink: 0;
+.nkd-seg[data-v-0d841561] { display: flex; padding: 2px; border-radius: 7px; background: color-mix(in srgb, var(--foreground) 7%, transparent); flex-shrink: 0;
 }
-.nkd-seg button[data-v-a471c7b4] { border: 0; background: transparent; color: var(--muted-foreground); padding: 2px 9px; border-radius: 5px; font: inherit; cursor: pointer;
+.nkd-seg button[data-v-0d841561] { border: 0; background: transparent; color: var(--muted-foreground); padding: 2px 9px; border-radius: 5px; font: inherit; cursor: pointer;
 }
-.nkd-seg button[data-v-a471c7b4]:hover { color: var(--foreground);
+.nkd-seg button[data-v-0d841561]:hover { color: var(--foreground);
 }
-.nkd-seg button.on[data-v-a471c7b4] { background: color-mix(in srgb, var(--foreground) 16%, transparent); color: var(--foreground);
-}\r
-\r
+.nkd-seg button.on[data-v-0d841561] { background: color-mix(in srgb, var(--foreground) 16%, transparent); color: var(--foreground);
+}
+
 /* Slider: set --nkd-fill (0–100%) for the filled part of the track. */
-.nkd-slider[data-v-a471c7b4] { height: 14px; margin: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none;
+.nkd-slider[data-v-0d841561] { height: 14px; margin: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none;
 }
-.nkd-slider[data-v-a471c7b4]::-webkit-slider-runnable-track {\r
-  height: 5px; border-radius: 3px;\r
-  background: linear-gradient(to right, var(--foreground) 0 var(--nkd-fill, 0%),\r
+.nkd-slider[data-v-0d841561]::-webkit-slider-runnable-track {
+  height: 5px; border-radius: 3px;
+  background: linear-gradient(to right, var(--foreground) 0 var(--nkd-fill, 0%),
     color-mix(in srgb, var(--foreground) 16%, transparent) var(--nkd-fill, 0%) 100%);
 }
-.nkd-slider[data-v-a471c7b4]::-webkit-slider-thumb {\r
-  -webkit-appearance: none; appearance: none; margin-top: -4px; width: 13px; height: 13px;\r
+.nkd-slider[data-v-0d841561]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; margin-top: -4px; width: 13px; height: 13px;
   border-radius: 50%; background: var(--foreground); border: 1px solid var(--border); box-shadow: var(--shadow-sm);
 }
-.nkd-slider[data-v-a471c7b4]::-moz-range-track { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--foreground) 16%, transparent);
+.nkd-slider[data-v-0d841561]::-moz-range-track { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--foreground) 16%, transparent);
 }
-.nkd-slider[data-v-a471c7b4]::-moz-range-progress { height: 5px; border-radius: 3px; background: var(--foreground);
+.nkd-slider[data-v-0d841561]::-moz-range-progress { height: 5px; border-radius: 3px; background: var(--foreground);
 }
-.nkd-slider[data-v-a471c7b4]::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: var(--foreground); border: 1px solid var(--border);
-}\r
+.nkd-slider[data-v-0d841561]::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: var(--foreground); border: 1px solid var(--border);
+}
 
-.nkd-canvas[data-v-a471c7b4] { width: 100%; height: auto; display: block; flex: 0 0 auto;
+.nkd-canvas[data-v-0d841561] { width: 100%; height: auto; display: block; flex: 0 0 auto;
 }
-.nkd-canvas--pan[data-v-a471c7b4] { cursor: grab;
+.nkd-canvas--pan[data-v-0d841561] { cursor: grab;
 }
-.nkd-canvas--pan[data-v-a471c7b4]:active { cursor: grabbing;
+.nkd-canvas--pan[data-v-0d841561]:active { cursor: grabbing;
 }
-.nkd-slider[data-v-a471c7b4] { flex: 1 1 auto; min-width: 40px; cursor: ew-resize;
-}\r
-/* The shared look of the node widgets, after Sigmas Curve: no frame, theme colours,\r
-   borderless controls with a soft fill, a neutral "on" state. Each widget pulls it in with\r
+.nkd-slider[data-v-0d841561] { flex: 1 1 auto; min-width: 40px; cursor: ew-resize;
+}
+/* The shared look of the node widgets, after Sigmas Curve: no frame, theme colours,
+   borderless controls with a soft fill, a neutral "on" state. Each widget pulls it in with
    \\3c style scoped src="./nkdWidget.css">, so it never reaches another pack's .nkd-* classes. */
-.nkd-root[data-v-1023ddc0] {\r
-  display: flex;\r
-  flex-direction: column;\r
-  width: 100%;\r
-  background: var(--background);\r
-  border-radius: 8px;\r
-  overflow: hidden;\r
-  font: 11px var(--font-family, Inter, sans-serif);\r
-  color: var(--foreground);\r
+.nkd-root[data-v-4e540c0d] {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  background: var(--background);
+  border-radius: 8px;
+  overflow: hidden;
+  font: 11px var(--font-family, Inter, sans-serif);
+  color: var(--foreground);
   user-select: none;
 }
-.nkd-root[data-v-1023ddc0], .nkd-root[data-v-1023ddc0] *, .nkd-root[data-v-1023ddc0] *::before, .nkd-root[data-v-1023ddc0] *::after { box-sizing: border-box;
+.nkd-root[data-v-4e540c0d], .nkd-root[data-v-4e540c0d] *, .nkd-root[data-v-4e540c0d] *::before, .nkd-root[data-v-4e540c0d] *::after { box-sizing: border-box;
 }
-.nkd-bar[data-v-1023ddc0] { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; flex: 0 0 auto;
+.nkd-bar[data-v-4e540c0d] { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; flex: 0 0 auto;
 }
-.nkd-row[data-v-1023ddc0] { display: flex; align-items: center; gap: 6px; min-height: 24px; min-width: 0;
+.nkd-row[data-v-4e540c0d] { display: flex; align-items: center; gap: 6px; min-height: 24px; min-width: 0;
 }
-.nkd-spacer[data-v-1023ddc0] { flex: 1 1 auto;
+.nkd-spacer[data-v-4e540c0d] { flex: 1 1 auto;
 }
-.nkd-hint[data-v-1023ddc0] { color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+.nkd-hint[data-v-4e540c0d] { color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
 }
-.nkd-hint--warn[data-v-1023ddc0] { color: var(--warning);
+.nkd-hint--warn[data-v-4e540c0d] { color: var(--warning);
 }
-.nkd-label[data-v-1023ddc0] { color: var(--muted-foreground); white-space: nowrap;
+.nkd-label[data-v-4e540c0d] { color: var(--muted-foreground); white-space: nowrap;
 }
-.nkd-info[data-v-1023ddc0] { font: 10px monospace; font-variant-numeric: tabular-nums; color: var(--muted-foreground); white-space: nowrap;
+.nkd-info[data-v-4e540c0d] { font: 10px monospace; font-variant-numeric: tabular-nums; color: var(--muted-foreground); white-space: nowrap;
 }
-.nkd-btn[data-v-1023ddc0], .nkd-select[data-v-1023ddc0] {\r
-  border: 0;\r
-  border-radius: 6px;\r
-  padding: 3px 8px;\r
-  background: color-mix(in srgb, var(--foreground) 7%, transparent);\r
-  color: var(--foreground);\r
-  font: inherit;\r
-  white-space: nowrap;\r
-  flex-shrink: 0;\r
-  cursor: pointer;\r
+.nkd-btn[data-v-4e540c0d], .nkd-select[data-v-4e540c0d] {
+  border: 0;
+  border-radius: 6px;
+  padding: 3px 8px;
+  background: color-mix(in srgb, var(--foreground) 7%, transparent);
+  color: var(--foreground);
+  font: inherit;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
   outline: none;
 }
-.nkd-btn[data-v-1023ddc0]:hover:not(:disabled), .nkd-select[data-v-1023ddc0]:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent);
+.nkd-btn[data-v-4e540c0d]:hover:not(:disabled), .nkd-select[data-v-4e540c0d]:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent);
 }
-.nkd-btn.on[data-v-1023ddc0] { background: color-mix(in srgb, var(--foreground) 16%, transparent);
+.nkd-btn.on[data-v-4e540c0d] { background: color-mix(in srgb, var(--foreground) 16%, transparent);
 }
-.nkd-btn[data-v-1023ddc0]:disabled { opacity: 0.35; cursor: not-allowed;
+.nkd-btn[data-v-4e540c0d]:disabled { opacity: 0.35; cursor: not-allowed;
 }
-.nkd-select option[data-v-1023ddc0] { background: var(--background); color: var(--foreground);
+.nkd-select option[data-v-4e540c0d] { background: var(--background); color: var(--foreground);
 }
-.nkd-ib[data-v-1023ddc0] { width: 24px; height: 24px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; flex-shrink: 0;
+.nkd-ib[data-v-4e540c0d] { width: 24px; height: 24px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; flex-shrink: 0;
 }
-.nkd-ib[data-v-1023ddc0]:hover:not(:disabled) { background: color-mix(in srgb, var(--foreground) 8%, transparent);
+.nkd-ib[data-v-4e540c0d]:hover:not(:disabled) { background: color-mix(in srgb, var(--foreground) 8%, transparent);
 }
-.nkd-ib.on[data-v-1023ddc0] { background: color-mix(in srgb, var(--foreground) 14%, transparent);
+.nkd-ib.on[data-v-4e540c0d] { background: color-mix(in srgb, var(--foreground) 14%, transparent);
 }
-.nkd-ib svg[data-v-1023ddc0] { width: 14px; height: 14px; display: block;
+.nkd-ib svg[data-v-4e540c0d] { width: 14px; height: 14px; display: block;
 }
-.nkd-seg[data-v-1023ddc0] { display: flex; padding: 2px; border-radius: 7px; background: color-mix(in srgb, var(--foreground) 7%, transparent); flex-shrink: 0;
+.nkd-seg[data-v-4e540c0d] { display: flex; padding: 2px; border-radius: 7px; background: color-mix(in srgb, var(--foreground) 7%, transparent); flex-shrink: 0;
 }
-.nkd-seg button[data-v-1023ddc0] { border: 0; background: transparent; color: var(--muted-foreground); padding: 2px 9px; border-radius: 5px; font: inherit; cursor: pointer;
+.nkd-seg button[data-v-4e540c0d] { border: 0; background: transparent; color: var(--muted-foreground); padding: 2px 9px; border-radius: 5px; font: inherit; cursor: pointer;
 }
-.nkd-seg button[data-v-1023ddc0]:hover { color: var(--foreground);
+.nkd-seg button[data-v-4e540c0d]:hover { color: var(--foreground);
 }
-.nkd-seg button.on[data-v-1023ddc0] { background: color-mix(in srgb, var(--foreground) 16%, transparent); color: var(--foreground);
-}\r
-\r
+.nkd-seg button.on[data-v-4e540c0d] { background: color-mix(in srgb, var(--foreground) 16%, transparent); color: var(--foreground);
+}
+
 /* Slider: set --nkd-fill (0–100%) for the filled part of the track. */
-.nkd-slider[data-v-1023ddc0] { height: 14px; margin: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none;
+.nkd-slider[data-v-4e540c0d] { height: 14px; margin: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none;
 }
-.nkd-slider[data-v-1023ddc0]::-webkit-slider-runnable-track {\r
-  height: 5px; border-radius: 3px;\r
-  background: linear-gradient(to right, var(--foreground) 0 var(--nkd-fill, 0%),\r
+.nkd-slider[data-v-4e540c0d]::-webkit-slider-runnable-track {
+  height: 5px; border-radius: 3px;
+  background: linear-gradient(to right, var(--foreground) 0 var(--nkd-fill, 0%),
     color-mix(in srgb, var(--foreground) 16%, transparent) var(--nkd-fill, 0%) 100%);
 }
-.nkd-slider[data-v-1023ddc0]::-webkit-slider-thumb {\r
-  -webkit-appearance: none; appearance: none; margin-top: -4px; width: 13px; height: 13px;\r
+.nkd-slider[data-v-4e540c0d]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; margin-top: -4px; width: 13px; height: 13px;
   border-radius: 50%; background: var(--foreground); border: 1px solid var(--border); box-shadow: var(--shadow-sm);
 }
-.nkd-slider[data-v-1023ddc0]::-moz-range-track { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--foreground) 16%, transparent);
+.nkd-slider[data-v-4e540c0d]::-moz-range-track { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--foreground) 16%, transparent);
 }
-.nkd-slider[data-v-1023ddc0]::-moz-range-progress { height: 5px; border-radius: 3px; background: var(--foreground);
+.nkd-slider[data-v-4e540c0d]::-moz-range-progress { height: 5px; border-radius: 3px; background: var(--foreground);
 }
-.nkd-slider[data-v-1023ddc0]::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: var(--foreground); border: 1px solid var(--border);
-}\r
+.nkd-slider[data-v-4e540c0d]::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: var(--foreground); border: 1px solid var(--border);
+}
 
-.nkd-preview[data-v-1023ddc0] { width: 100%; height: auto; display: block; flex: 0 0 auto;
+.nkd-preview[data-v-4e540c0d] { width: 100%; height: auto; display: block; flex: 0 0 auto;
 }
-.nkd-canvas[data-v-1023ddc0] { width: 100%; aspect-ratio: 320 / 240; height: auto; display: block; flex: 0 0 auto; touch-action: none;
+.nkd-canvas[data-v-4e540c0d] { width: 100%; aspect-ratio: 320 / 240; height: auto; display: block; flex: 0 0 auto; touch-action: none;
 }
-.nkd-row--hint[data-v-1023ddc0] { min-height: 16px;
-}\r
-/* The shared look of the node widgets, after Sigmas Curve: no frame, theme colours,\r
-   borderless controls with a soft fill, a neutral "on" state. Each widget pulls it in with\r
+.nkd-row--hint[data-v-4e540c0d] { min-height: 16px;
+}
+/* The shared look of the node widgets, after Sigmas Curve: no frame, theme colours,
+   borderless controls with a soft fill, a neutral "on" state. Each widget pulls it in with
    \\3c style scoped src="./nkdWidget.css">, so it never reaches another pack's .nkd-* classes. */
-.nkd-root[data-v-407de9d1] {\r
-  display: flex;\r
-  flex-direction: column;\r
-  width: 100%;\r
-  background: var(--background);\r
-  border-radius: 8px;\r
-  overflow: hidden;\r
-  font: 11px var(--font-family, Inter, sans-serif);\r
-  color: var(--foreground);\r
+.nkd-root[data-v-1ae0cb7d] {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  background: var(--background);
+  border-radius: 8px;
+  overflow: hidden;
+  font: 11px var(--font-family, Inter, sans-serif);
+  color: var(--foreground);
   user-select: none;
 }
-.nkd-root[data-v-407de9d1], .nkd-root[data-v-407de9d1] *, .nkd-root[data-v-407de9d1] *::before, .nkd-root[data-v-407de9d1] *::after { box-sizing: border-box;
+.nkd-root[data-v-1ae0cb7d], .nkd-root[data-v-1ae0cb7d] *, .nkd-root[data-v-1ae0cb7d] *::before, .nkd-root[data-v-1ae0cb7d] *::after { box-sizing: border-box;
 }
-.nkd-bar[data-v-407de9d1] { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; flex: 0 0 auto;
+.nkd-bar[data-v-1ae0cb7d] { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; flex: 0 0 auto;
 }
-.nkd-row[data-v-407de9d1] { display: flex; align-items: center; gap: 6px; min-height: 24px; min-width: 0;
+.nkd-row[data-v-1ae0cb7d] { display: flex; align-items: center; gap: 6px; min-height: 24px; min-width: 0;
 }
-.nkd-spacer[data-v-407de9d1] { flex: 1 1 auto;
+.nkd-spacer[data-v-1ae0cb7d] { flex: 1 1 auto;
 }
-.nkd-hint[data-v-407de9d1] { color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
+.nkd-hint[data-v-1ae0cb7d] { color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0;
 }
-.nkd-hint--warn[data-v-407de9d1] { color: var(--warning);
+.nkd-hint--warn[data-v-1ae0cb7d] { color: var(--warning);
 }
-.nkd-label[data-v-407de9d1] { color: var(--muted-foreground); white-space: nowrap;
+.nkd-label[data-v-1ae0cb7d] { color: var(--muted-foreground); white-space: nowrap;
 }
-.nkd-info[data-v-407de9d1] { font: 10px monospace; font-variant-numeric: tabular-nums; color: var(--muted-foreground); white-space: nowrap;
+.nkd-info[data-v-1ae0cb7d] { font: 10px monospace; font-variant-numeric: tabular-nums; color: var(--muted-foreground); white-space: nowrap;
 }
-.nkd-btn[data-v-407de9d1], .nkd-select[data-v-407de9d1] {\r
-  border: 0;\r
-  border-radius: 6px;\r
-  padding: 3px 8px;\r
-  background: color-mix(in srgb, var(--foreground) 7%, transparent);\r
-  color: var(--foreground);\r
-  font: inherit;\r
-  white-space: nowrap;\r
-  flex-shrink: 0;\r
-  cursor: pointer;\r
+.nkd-btn[data-v-1ae0cb7d], .nkd-select[data-v-1ae0cb7d] {
+  border: 0;
+  border-radius: 6px;
+  padding: 3px 8px;
+  background: color-mix(in srgb, var(--foreground) 7%, transparent);
+  color: var(--foreground);
+  font: inherit;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
   outline: none;
 }
-.nkd-btn[data-v-407de9d1]:hover:not(:disabled), .nkd-select[data-v-407de9d1]:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent);
+.nkd-btn[data-v-1ae0cb7d]:hover:not(:disabled), .nkd-select[data-v-1ae0cb7d]:hover { background: color-mix(in srgb, var(--foreground) 12%, transparent);
 }
-.nkd-btn.on[data-v-407de9d1] { background: color-mix(in srgb, var(--foreground) 16%, transparent);
+.nkd-btn.on[data-v-1ae0cb7d] { background: color-mix(in srgb, var(--foreground) 16%, transparent);
 }
-.nkd-btn[data-v-407de9d1]:disabled { opacity: 0.35; cursor: not-allowed;
+.nkd-btn[data-v-1ae0cb7d]:disabled { opacity: 0.35; cursor: not-allowed;
 }
-.nkd-select option[data-v-407de9d1] { background: var(--background); color: var(--foreground);
+.nkd-select option[data-v-1ae0cb7d] { background: var(--background); color: var(--foreground);
 }
-.nkd-ib[data-v-407de9d1] { width: 24px; height: 24px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; flex-shrink: 0;
+.nkd-ib[data-v-1ae0cb7d] { width: 24px; height: 24px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--foreground); cursor: pointer; flex-shrink: 0;
 }
-.nkd-ib[data-v-407de9d1]:hover:not(:disabled) { background: color-mix(in srgb, var(--foreground) 8%, transparent);
+.nkd-ib[data-v-1ae0cb7d]:hover:not(:disabled) { background: color-mix(in srgb, var(--foreground) 8%, transparent);
 }
-.nkd-ib.on[data-v-407de9d1] { background: color-mix(in srgb, var(--foreground) 14%, transparent);
+.nkd-ib.on[data-v-1ae0cb7d] { background: color-mix(in srgb, var(--foreground) 14%, transparent);
 }
-.nkd-ib svg[data-v-407de9d1] { width: 14px; height: 14px; display: block;
+.nkd-ib svg[data-v-1ae0cb7d] { width: 14px; height: 14px; display: block;
 }
-.nkd-seg[data-v-407de9d1] { display: flex; padding: 2px; border-radius: 7px; background: color-mix(in srgb, var(--foreground) 7%, transparent); flex-shrink: 0;
+.nkd-seg[data-v-1ae0cb7d] { display: flex; padding: 2px; border-radius: 7px; background: color-mix(in srgb, var(--foreground) 7%, transparent); flex-shrink: 0;
 }
-.nkd-seg button[data-v-407de9d1] { border: 0; background: transparent; color: var(--muted-foreground); padding: 2px 9px; border-radius: 5px; font: inherit; cursor: pointer;
+.nkd-seg button[data-v-1ae0cb7d] { border: 0; background: transparent; color: var(--muted-foreground); padding: 2px 9px; border-radius: 5px; font: inherit; cursor: pointer;
 }
-.nkd-seg button[data-v-407de9d1]:hover { color: var(--foreground);
+.nkd-seg button[data-v-1ae0cb7d]:hover { color: var(--foreground);
 }
-.nkd-seg button.on[data-v-407de9d1] { background: color-mix(in srgb, var(--foreground) 16%, transparent); color: var(--foreground);
-}\r
-\r
+.nkd-seg button.on[data-v-1ae0cb7d] { background: color-mix(in srgb, var(--foreground) 16%, transparent); color: var(--foreground);
+}
+
 /* Slider: set --nkd-fill (0–100%) for the filled part of the track. */
-.nkd-slider[data-v-407de9d1] { height: 14px; margin: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none;
+.nkd-slider[data-v-1ae0cb7d] { height: 14px; margin: 0; background: transparent; cursor: pointer; -webkit-appearance: none; appearance: none;
 }
-.nkd-slider[data-v-407de9d1]::-webkit-slider-runnable-track {\r
-  height: 5px; border-radius: 3px;\r
-  background: linear-gradient(to right, var(--foreground) 0 var(--nkd-fill, 0%),\r
+.nkd-slider[data-v-1ae0cb7d]::-webkit-slider-runnable-track {
+  height: 5px; border-radius: 3px;
+  background: linear-gradient(to right, var(--foreground) 0 var(--nkd-fill, 0%),
     color-mix(in srgb, var(--foreground) 16%, transparent) var(--nkd-fill, 0%) 100%);
 }
-.nkd-slider[data-v-407de9d1]::-webkit-slider-thumb {\r
-  -webkit-appearance: none; appearance: none; margin-top: -4px; width: 13px; height: 13px;\r
+.nkd-slider[data-v-1ae0cb7d]::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; margin-top: -4px; width: 13px; height: 13px;
   border-radius: 50%; background: var(--foreground); border: 1px solid var(--border); box-shadow: var(--shadow-sm);
 }
-.nkd-slider[data-v-407de9d1]::-moz-range-track { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--foreground) 16%, transparent);
+.nkd-slider[data-v-1ae0cb7d]::-moz-range-track { height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--foreground) 16%, transparent);
 }
-.nkd-slider[data-v-407de9d1]::-moz-range-progress { height: 5px; border-radius: 3px; background: var(--foreground);
+.nkd-slider[data-v-1ae0cb7d]::-moz-range-progress { height: 5px; border-radius: 3px; background: var(--foreground);
 }
-.nkd-slider[data-v-407de9d1]::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: var(--foreground); border: 1px solid var(--border);
-}\r
+.nkd-slider[data-v-1ae0cb7d]::-moz-range-thumb { width: 13px; height: 13px; border-radius: 50%; background: var(--foreground); border: 1px solid var(--border);
+}
 
-.nkd-canvas[data-v-407de9d1] { width: 100%; aspect-ratio: 400 / 160; height: auto; display: block; flex: 0 0 auto; touch-action: none;
+.nkd-canvas[data-v-1ae0cb7d] { width: 100%; aspect-ratio: 400 / 160; height: auto; display: block; flex: 0 0 auto; touch-action: none;
 }`));
       document.head.appendChild(elementStyle);
     }

@@ -36,6 +36,8 @@ but most of the spill goes.
 - Feather softens the edge by that many pixels.
 - Smooth In Time is for video: each frame's matte is averaged with its neighbours so the edge doesn't boil.
 - Decontaminate Edges cleans the old background out of the soft edge.
+- Refine Edges re-mattes the edge with ViTMatte before everything else, so hair and fur come out soft. Edge Margin is how far past the mask's edge it may look. One pass per frame, so it is the slow option.
+- **bg_removal_model** replaces the mask: connect a BiRefNet from Load Background Removal Model and leave `mask` empty. The node removes the background itself and treats the result as the subject. If a mask is connected, it wins.
 
 The `image` output is RGBA with straight alpha. Save Image keeps the transparency;
 for video, save with 😺NKD Video Viewer from [NKD Preview Tools](https://github.com/Nekodificador/ComfyUI-NKD-Preview-Tools) as ProRes 4444 or webm/vp9. The `alpha` output is
@@ -44,6 +46,10 @@ the matte that was applied, 1 = opaque.
 81 frames at 1080p take about 5 s on an RTX 5090 with everything on.
 
 <br clear="left">
+
+## Refine Matte
+
+**😺NKD Refine Matte** is the ViTMatte step on its own: image and subject mask in, refined alpha out. Use it on the mask of any model or node (SAM, BiRefNet, a painted mask) before whatever comes next. ViTMatte (99 MB) downloads into `models/vitmatte` the first time, the same copy the Mask Picker uses.
 
 ---
 

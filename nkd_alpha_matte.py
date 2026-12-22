@@ -20,7 +20,7 @@ from comfy_api.latest import ComfyExtension, io
 
 import comfy.utils
 
-from . import mask_core
+from . import mask_core, vitmatte_core
 
 # Frames per trip to the accelerator: the estimate keeps ~a dozen full-res
 # buffers alive, so an 81-frame 1080p clip goes through in chunks.
@@ -58,6 +58,43 @@ def estimate_foreground(image: torch.Tensor, alpha: torch.Tensor,
     return fg.movedim(1, -1)
 
 
+def _align(rgb, mask):
+    """Mask resized to the image and both repeated to the longer batch."""
+    if mask.dim() == 2:
+        mask = mask.unsqueeze(0)
+    if mask.shape[-2:] != rgb.shape[1:3]:
+        mask = F.interpolate(mask.unsqueeze(1), size=rgb.shape[1:3], mode="bilinear").squeeze(1)
+    batch = max(rgb.shape[0], mask.shape[0])
+    return comfy.utils.repeat_to_batch_size(rgb, batch), comfy.utils.repeat_to_batch_size(mask, batch)
+
+
+class NKDRefineMatte(io.ComfyNode):
+    @classmethod
+    def define_schema(cls) -> io.Schema:
+        return io.Schema(
+            node_id="NKDRefineMatte",
+            display_name="😺NKD Refine Matte",
+            category="😺NKD Nodes/Compositing",
+            search_aliases=["vitmatte", "matting", "hair", "edge", "trimap", "soft edge"],
+            description="Gives any subject mask a real soft edge with ViTMatte: hair, fur and motion blur come "
+                        "out as alpha instead of a hard cut. Works on the mask of any model or node.",
+            inputs=[
+                io.Image.Input("image", tooltip="Image or video frames."),
+                io.Mask.Input("mask", tooltip="Subject mask, white = subject. One per frame or one for all."),
+                io.Float.Input("edge_margin", default=0.08, min=0.0, max=0.3, step=0.01,
+                               display_name="Edge Margin",
+                               tooltip="How far past the mask's edge the matte may look, as a fraction of the "
+                                       "subject's size. Raise it when the mask is loose around hair."),
+            ],
+            outputs=[io.Mask.Output(display_name="alpha", tooltip="The refined matte, 1 = subject.")],
+        )
+
+    @classmethod
+    def execute(cls, image, mask, edge_margin) -> io.NodeOutput:
+        rgb, mask = _align(image[..., :3], mask)
+        return io.NodeOutput(vitmatte_core.refine(rgb, mask, edge_margin))
+
+
 class NKDAlphaMatte(io.ComfyNode):
     @classmethod
     def define_schema(cls) -> io.Schema:
@@ -75,8 +112,9 @@ class NKDAlphaMatte(io.ComfyNode):
             ),
             inputs=[
                 io.Image.Input("image", tooltip="Image or video frames."),
-                io.Mask.Input("mask", tooltip="Roto mask, one per frame or one for all. "
-                                              "Resized to the image if it differs."),
+                io.Mask.Input("mask", optional=True,
+                              tooltip="Roto mask, one per frame or one for all. Resized to the image if it "
+                                      "differs. Leave it out to cut the subject with the background removal model."),
                 io.Boolean.Input("mask_is_subject", default=True,
                                  display_name="Mask Is Subject",
                                  tooltip="On: white in the mask is what you keep (SAM, "
@@ -110,6 +148,16 @@ class NKDAlphaMatte(io.ComfyNode):
                                          "semi-transparent, so the old background doesn't "
                                          "show through as a halo. Opaque pixels are left "
                                          "exactly as they were."),
+                io.BackgroundRemoval.Input("bg_removal_model", optional=True,
+                                           tooltip="Background removal model (BiRefNet), from Load Background "
+                                                   "Removal Model. Used when no mask is connected."),
+                io.Boolean.Input("refine_edges", default=False, display_name="Refine Edges",
+                                 tooltip="Re-matte the edge with ViTMatte, so hair and fur come out soft. "
+                                         "Slower: one pass per frame."),
+                io.Float.Input("edge_margin", default=0.08, min=0.0, max=0.3, step=0.01,
+                               display_name="Edge Margin",
+                               tooltip="Refine Edges only: how far past the mask's edge the matte may look, as a "
+                                       "fraction of the subject's size."),
             ],
             outputs=[
                 io.Image.Output(display_name="image",
@@ -121,17 +169,20 @@ class NKDAlphaMatte(io.ComfyNode):
         )
 
     @classmethod
-    def execute(cls, image, mask, mask_is_subject, expand, feather, smooth_in_time,
-                decontaminate, black_point=0.0, white_point=1.0) -> io.NodeOutput:
+    def execute(cls, image, mask_is_subject, expand, feather, smooth_in_time,
+                decontaminate, black_point=0.0, white_point=1.0, mask=None, bg_removal_model=None,
+                refine_edges=False, edge_margin=0.08) -> io.NodeOutput:
         rgb = image[..., :3]
-        if mask.dim() == 2:
-            mask = mask.unsqueeze(0)
-        if mask.shape[-2:] != rgb.shape[1:3]:
-            mask = F.interpolate(mask.unsqueeze(1), size=rgb.shape[1:3],
-                                 mode="bilinear").squeeze(1)
-        batch = max(rgb.shape[0], mask.shape[0])
-        rgb = comfy.utils.repeat_to_batch_size(rgb, batch)
-        mask = comfy.utils.repeat_to_batch_size(mask, batch)
+        if mask is None:
+            if bg_removal_model is None:
+                raise ValueError("Connect a mask or a background removal model.")
+            mask = torch.cat([bg_removal_model.encode_image(rgb[i:i + _CHUNK]) for i in range(0, rgb.shape[0], _CHUNK)])
+            mask_is_subject = True
+        rgb, mask = _align(rgb, mask)
+        batch = rgb.shape[0]
+        if refine_edges:
+            mask = vitmatte_core.refine(rgb, mask if mask_is_subject else 1 - mask, edge_margin)
+            mask_is_subject = True
 
         alpha = mask_core.process(mask, invert=not mask_is_subject,
                                   temporal_smooth_frames=smooth_in_time,
@@ -151,12 +202,12 @@ class NKDAlphaMatte(io.ComfyNode):
 class NKDAlphaMatteExtension(ComfyExtension):
     @override
     async def get_node_list(self) -> list[type[io.ComfyNode]]:
-        return [NKDAlphaMatte]
+        return [NKDAlphaMatte, NKDRefineMatte]
 
 
 async def comfy_entrypoint() -> NKDAlphaMatteExtension:
     return NKDAlphaMatteExtension()
 
 
-NODE_CLASS_MAPPINGS = {"NKDAlphaMatte": NKDAlphaMatte}
-NODE_DISPLAY_NAME_MAPPINGS = {"NKDAlphaMatte": "😺NKD Alpha Matte"}
+NODE_CLASS_MAPPINGS = {"NKDAlphaMatte": NKDAlphaMatte, "NKDRefineMatte": NKDRefineMatte}
+NODE_DISPLAY_NAME_MAPPINGS = {"NKDAlphaMatte": "😺NKD Alpha Matte", "NKDRefineMatte": "😺NKD Refine Matte"}

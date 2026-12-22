@@ -15,7 +15,7 @@ from .nkd_solid_color import NKDSolidColor
 from .nkd_frequency import NKDFrequencySeparate, NKDFrequencyCombine
 from .nkd_color_warp import NKDColorWarp
 from .nkd_mask_ops import NKDMaskOps, NKDMaskOpsLean
-from .nkd_alpha_matte import NKDAlphaMatte
+from .nkd_alpha_matte import NKDAlphaMatte, NKDRefineMatte
 from .nkd_merge import NKDMerge
 from .nkd_av_latent import NKDAudioMask, NKDAVLatent, NKDAVVideoEncode, NKDAVLatentMask, NKDAVLatentExtend
 from .nkd_temporal_crop import NKDTemporalCrop, NKDTemporalStitch
@@ -78,6 +78,7 @@ class NKDBasicToolsExtension(ComfyExtension):
             NKDMaskOps,
             NKDMaskOpsLean,
             NKDAlphaMatte,
+            NKDRefineMatte,
             NKDMerge,
             NKDAudioMask,
             NKDAVLatent,
@@ -131,6 +132,7 @@ NODE_CLASS_MAPPINGS = {
     "NKDMaskOps": NKDMaskOps,
     "NKDMaskOpsLean": NKDMaskOpsLean,
     "NKDAlphaMatte": NKDAlphaMatte,
+    "NKDRefineMatte": NKDRefineMatte,
     "NKDMerge": NKDMerge,
     "NKDAudioMask": NKDAudioMask,
     "NKDAVLatent": NKDAVLatent,
@@ -171,6 +173,7 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "NKDMaskOps": "😺NKD Mask Ops",
     "NKDMaskOpsLean": "😺NKD Mask Ops Lean",
     "NKDAlphaMatte": "😺NKD Alpha Matte",
+    "NKDRefineMatte": "😺NKD Refine Matte",
     "NKDMerge": "😺NKD Merge",
     "NKDAudioMask": "😺NKD Audio Mask",
     "NKDAVLatent": "😺NKD AV Latent",

@@ -53,7 +53,8 @@ video out the other end that keeps its transparency.
 
 | Node | What it does |
 |---|---|
-| [😺NKD Alpha Matte](docs/alpha-matte.md) | Turns an image and a roto mask into a transparent cut-out, frame by frame, and cleans the old background out of the soft edge so it doesn't halo. |
+| [😺NKD Alpha Matte](docs/alpha-matte.md) | Turns an image and a roto mask (or a background removal model) into a transparent cut-out, frame by frame, and cleans the old background out of the soft edge so it doesn't halo. |
+| [😺NKD Refine Matte](docs/alpha-matte.md#refine-matte) | Gives any subject mask a real soft edge with ViTMatte: hair and fur come out as alpha, not a hard cut. |
 | [😺NKD Merge](docs/merge.md) | Puts a cut-out over a background, frame by frame, and you place it by dragging it in the node: move, scale, rotate, snap to the frame. |
 
 ## Faces
