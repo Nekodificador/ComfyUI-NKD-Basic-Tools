@@ -35,6 +35,7 @@ from . import nkd_face_rig_axes as axes
 from .nkd_face_rig import (cached_source, pose_from_state, prepared_source,
                            sided_poses)
 from .nkd_face_rig_engine import _MASK, Engine, anchors, relocate
+from .helpers import local_routes_enabled
 
 # The decoder renders 512 and that is all there is — 256 in, PixelShuffle x2 out.
 # So a drag frame is sent at full size and only the encoding is cheapened: JPEG
@@ -71,7 +72,7 @@ def _encode(rgb: np.ndarray, drag: bool) -> tuple:
 
 
 def render(node_id, rig: str, quality: str, frame=None, crop_factor=2.0,
-           src_ratio=1.0, face_index=0):
+           src_ratio=1.0, face_index=0, client=None):
     """(bytes, mime, anchors, settled, crop_valid) — or None when there is no source."""
     drag = quality == "drag"
 
@@ -81,9 +82,9 @@ def render(node_id, rig: str, quality: str, frame=None, crop_factor=2.0,
     # hit here kept showing the old face after the user swapped the photo.
     if frame:
         src = prepared_source(node_id, _decode(frame), float(crop_factor),
-                              int(face_index))
+                              int(face_index), client=client or "-")
     else:
-        src = cached_source(node_id)
+        src = cached_source(node_id, client or "-")
         if src is None:
             return None
 
@@ -143,6 +144,7 @@ def _register_routes() -> None:
                 crop_factor=body.get("crop_factor", 1.5),
                 src_ratio=body.get("src_ratio", 1.0),
                 face_index=body.get("face_index", 0),
+                client=str(body.get("client_id") or ""),
             )
         except Exception as exc:                    # a preview must never 500 the editor
             return web.json_response({"error": str(exc)[:300]})
@@ -181,13 +183,6 @@ def _register_routes() -> None:
             )
         return web.json_response(payload, headers={"Cache-Control": "no-store"})
 
-    @routes.post("/nkd/facerig/release")
-    @same_origin_only
-    async def _release(request):
-        """The editor closed. Give the VRAM back."""
-        Engine.release()
-        return web.json_response({"ok": True})
-
     @routes.get("/nkd/facerig/library")
     async def _library(request):
         """Axes and presets, so the editor never hardcodes what a handle means."""
@@ -200,24 +195,14 @@ def _register_routes() -> None:
                         for name, spec in axes.PRESETS.items()},
         })
 
-    @routes.post("/nkd/facerig/preset")
-    @same_origin_only
-    async def _preset(request):
-        """Resolve a preset to axis weights, including what it could not cover."""
-        body = await request.json()
-        lib = axes.load_axes()
-        try:
-            w, missing = axes.preset_weights(str(body.get("name")),
-                                             float(body.get("intensity", 1.0)), lib)
-        except KeyError as exc:
-            return web.json_response({"error": str(exc)}, status=404)
-        return web.json_response({"weights": w, "missing": missing})
 
-
-try:
-    _register_routes()
-    logging.info("[NKD Basic Tools] face rig routes ready at /nkd/facerig/*")
-except Exception as _exc:  # no server (unit tests), or already registered
-    logging.warning("[NKD Basic Tools] face rig routes NOT registered (%s: %s) — "
-                    "the rig editor will not be able to preview",
-                    type(_exc).__name__, _exc)
+if not local_routes_enabled():
+    logging.info("[NKD Basic Tools] local routes off: the face rig editor previews by running the node")
+else:
+    try:
+        _register_routes()
+        logging.info("[NKD Basic Tools] face rig routes ready at /nkd/facerig/*")
+    except Exception as _exc:  # no server (unit tests), or already registered
+        logging.warning("[NKD Basic Tools] face rig routes NOT registered (%s: %s) — "
+                        "the rig editor will preview by running the node instead",
+                        type(_exc).__name__, _exc)

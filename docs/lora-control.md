@@ -70,8 +70,10 @@ The dropdown holds two kinds of shortcut:
 
 Presets travel between LoRAs. A preset names blocks, and a block the current
 LoRA doesn't have is skipped, so one saved on a 38-single FLUX LoRA applies
-cleanly to a 24-single Klein one. They live in your ComfyUI `user` folder and
-survive updating the pack.
+cleanly to a 24-single Klein one. They live in ComfyUI's own per-user storage
+(`nkd_lora_control_presets.json` in your user folder), survive updating the pack,
+and work the same on Comfy Cloud. Presets saved by older versions are moved
+across the first time the panel opens.
 
 Fixed "high impact" presets are deliberately absent. Which blocks carry a LoRA
 depends on what was trained, not on the architecture: on twelve different Klein
@@ -111,6 +113,18 @@ proportions between blocks stay exactly as you left them.
 
 The curve can't be baked in. It varies across the sampling run and a weights
 file has nowhere to put that, so a saved file carries the block shape only.
+
+### On Comfy Cloud
+
+On a hosted server the panel can't talk to the machine that runs the node, so two
+things work through a normal run instead:
+
+- **The block list** appears after the workflow has run once with the LoRA
+  picked (and again after you pick another one).
+- **`Save LoRA`** becomes a download. Queue the workflow once and the browser
+  downloads the shaped `.safetensors`; put it in your LoRAs folder to load it.
+  Only that one run makes the file: later runs write nothing, and the request is
+  never stored in the workflow. Nothing is added to your outputs.
 
 ## Inputs
 

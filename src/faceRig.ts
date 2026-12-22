@@ -14,6 +14,7 @@
  * harness mounts the same thing into a bare div. No ComfyUI imports here.
  */
 import { ensureNkdModalStyles, nkdButton, nkdToggle } from "./nkd_modal";
+import { routeMissing } from "./localRoute";
 
 // ── state ──────────────────────────────────────────────────────────────────
 // Mirrors nkd_face_rig_axes.STATE_DEFAULTS / serialise(): same field names,
@@ -160,6 +161,8 @@ export interface FaceRigOpts {
   cropFactor: () => number;
   srcRatio: () => number;
   apiBase?: string;
+  /** This tab's websocket client id, so the backend keys its cache per browser session. */
+  clientId?: () => string;
   onChange?: (json: string) => void;
   /** No picture anywhere: not upstream, not in the backend's cache. The host
    *  answers by running this node and its inputs, which is the only way to
@@ -354,6 +357,8 @@ export function mountFaceRig(host: HTMLElement, opts: FaceRigOpts): FaceRigMount
     void pump();
   }
 
+  let noRoute = false;   // set once the preview route answers 404 (hosted server)
+
   async function pump() {
     while (wanted) {
       const quality = wanted;
@@ -369,6 +374,7 @@ export function mountFaceRig(host: HTMLElement, opts: FaceRigOpts): FaceRigMount
         drawAll();
         break;
       }
+      if (noRoute) break;
       inflight = true;
       loadingSoon();
       const t0 = performance.now();
@@ -378,7 +384,7 @@ export function mountFaceRig(host: HTMLElement, opts: FaceRigOpts): FaceRigMount
         const face = opts.faceIndex();
         const prep = crop + ":" + face;
         const body: any = {
-          node: opts.nodeId(), rig: serialise(state), quality,
+          node: opts.nodeId(), client_id: opts.clientId?.() ?? "", rig: serialise(state), quality,
           crop_factor: crop, face_index: face, src_ratio: opts.srcRatio(),
         };
         // The frame rides along whenever the backend may need to (re)prepare:
@@ -394,6 +400,15 @@ export function mountFaceRig(host: HTMLElement, opts: FaceRigOpts): FaceRigMount
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify(body),
         });
+        if (routeMissing(res)) {
+          // The live preview is a route this pack registers only on a server you run
+          // yourself. On a hosted one, the node's own output is the preview.
+          noRoute = true;
+          status.textContent = "";
+          warn.textContent = "live preview only on a local ComfyUI · run the node to see the result";
+          break;
+        }
+        if (!res.ok) { warn.textContent = `preview failed (HTTP ${res.status})`; break; }
         let data = await res.json();
         if (data.needsFrame) {
           const frame = opts.frame?.();
@@ -418,6 +433,7 @@ export function mountFaceRig(host: HTMLElement, opts: FaceRigOpts): FaceRigMount
             method: "POST", headers: { "Content-Type": "application/json" },
             body: JSON.stringify(body),
           });
+          if (!res.ok) { warn.textContent = `preview failed (HTTP ${res.status})`; break; }
           data = await res.json();
         }
         if (data.error) { warn.textContent = data.error; break; }
@@ -1044,6 +1060,7 @@ export function mountFaceRig(host: HTMLElement, opts: FaceRigOpts): FaceRigMount
 
   // Boot: library for axis ranges, then the first frame.
   void fetch(api + "/nkd/facerig/library").then(async (r) => {
+    if (!r.ok) return;              // hosted server: no route, default clamps
     const lib = await r.json();
     for (const a of lib.axes ?? []) axisInfo.set(a.name, a);
   }).catch(() => { /* editor still works, with default clamps */ });

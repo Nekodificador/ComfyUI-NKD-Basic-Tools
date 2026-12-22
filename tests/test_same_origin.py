@@ -29,8 +29,6 @@ def test_guard():
 # route lands in the failing list by default, which is the point: the pack was
 # flagged once over exactly this.
 READ_ONLY = {
-    "/nkd/colorwarp/source",
-    "/nkd/merge/source",
     "/nkd/facerig/library",
 }
 _ROUTE = re.compile(r'routes\.(?:get|post|put|delete|route)\(\s*(?:"\*",\s*)?"([^"]+)"')

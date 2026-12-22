@@ -10,6 +10,7 @@ import { api } from "../../scripts/api.js";
 import { openNkdModal, nkdButton, nkdToggle, nkdSlider, nkdFloat, nkdIcon, nkdLucide, nkdSep, nkdHelp,
          type NkdModal, type NkdShortcuts } from "./nkd_modal";
 import { SplineEditor, type EditorMode, type ViewMode } from "./splineEditor";
+import { routeMissing } from "./localRoute";
 
 export type SplineOverlayOpts = {
   mode: EditorMode;
@@ -119,12 +120,17 @@ export function openSplineOverlay(opts: SplineOverlayOpts): SplineOverlayHandle 
   let token = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let shut = false;
+  // The live preview is a route of this pack, registered only on a server you run yourself
+  // (see local_routes_enabled in helpers.py). On a hosted server it isn't there: stop asking,
+  // the vector overlay still shows the shape and Save runs the node for the real result.
+  let noRoute = false;
 
   const post = (json: string, frame?: string | null) => api.fetchApi("/nkd/spline/preview", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       node: opts.nodeId,
+      client_id: (api as any).clientId ?? "",
       kind: opts.previewKind,
       params: {
         ...(opts.previewParams?.() ?? {}),
@@ -142,7 +148,7 @@ export function openSplineOverlay(opts: SplineOverlayOpts): SplineOverlayHandle 
   let wanted: string | null = null;
   let queued = false;
   function requestPreview(json: string): void {
-    if (shut || !opts.previewKind || !opts.previewKey || opts.nodeId == null) return;
+    if (shut || noRoute || !opts.previewKind || !opts.previewKey || opts.nodeId == null) return;
     wanted = json;
     // Never RE-arm a pending start: re-arming on every change is the debounce all over again
     // (measured: 50 changes at 16 ms gave one render, at the very end).
@@ -174,9 +180,12 @@ export function openSplineOverlay(opts: SplineOverlayOpts): SplineOverlayHandle 
         const err = res.headers.get("X-NKD-Error");
         if (err) { note = `preview failed: ${err}`; return; }
         if (!res.ok) {
-          note = res.status === 404
-            ? "preview route missing, restart ComfyUI"
-            : `preview failed (HTTP ${res.status})`;
+          if (routeMissing(res)) {
+            noRoute = true;
+            note = "live preview only on a local ComfyUI · Save renders it";
+          } else {
+            note = `preview failed (HTTP ${res.status})`;
+          }
           return;
         }
         const bitmap = await createImageBitmap(await res.blob());

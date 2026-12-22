@@ -14,13 +14,12 @@ Two deliberate departures from upstream:
   where that is won or lost: the motion extractor's keypoints change with the
   framing it sees, so a differently aligned crop gives a visibly different
   render even with identical axes. `prepare` therefore uses the ecosystem's
-  established geometry — YOLOv8 face bbox, square x crop_factor,
+  established geometry — detector face bbox, square x crop_factor,
   axis-aligned, `int()` truncation and all — instead of upstream's
   rotation-aligned `crop_image`. InsightFace (upstream's detector) is out
   regardless: it carries a "non-commercial research purposes only" clause in
-  LivePortrait's own LICENSE. When ultralytics is not installed the bbox
-  comes from the self-bootstrapping landmark walk in `locate` — close, but
-  not pixel-identical.
+  LivePortrait's own LICENSE. The bbox comes from YuNet, or from the
+  self-bootstrapping landmark walk in `locate` when it finds nothing.
 * **Our own weight loader.** Upstream's `load_model` calls `torch.load`
   without `weights_only`, which breaks on torch >= 2.6. Loading is a dozen
   lines, so we do it here rather than patch the vendor — a vendor you never
@@ -59,10 +58,11 @@ from .nkd_face_core import (  # noqa: F401 — re-exported, the routes and tests
     _OUTLINE_STEP,
     download_weights,
     face_boxes,
+    load_state,
     missing_weights,
+    stitching_state,
     model_dir,
     weight_path,
-    yolo_boxes,
 )
 
 _HERE = osp.dirname(osp.abspath(__file__))
@@ -72,7 +72,7 @@ _MASK = osp.join(_HERE, "nkd_liveportrait", "utils", "mask_template.png")
 
 def _load_state(path: str):
     """These checkpoints are plain state dicts: never unpickle arbitrary objects."""
-    return torch.load(path, map_location="cpu", weights_only=True)
+    return load_state(path)
 
 
 @dataclass
@@ -137,8 +137,7 @@ class Engine:
                                ("lip", "retarget_mouth"),
                                ("eye", "retarget_eye")):
             net = StitchingRetargetingNetwork(**st_cfg[name])
-            net.load_state_dict({k.replace("module.", ""): v
-                                 for k, v in st_ckpt[ckpt_key].items()})
+            net.load_state_dict(stitching_state(st_ckpt, ckpt_key))
             # The stitching nets run in plain fp32, outside the autocast.
             self.stitch_nets[name] = net.to(self.device).eval()
 
@@ -171,20 +170,13 @@ class Engine:
     # --- the expensive half, run once per photo --------------------------
 
     def _face_bbox(self, rgb: np.ndarray, face_index: int):
-        """((x1, y1, x2, y2), settled) — the face, in the order that keeps parity.
+        """((x1, y1, x2, y2), settled) — the face.
 
-        The stock YOLOv8 face model first, conf 0.7, first box wins: that is
-        what makes the crop math downstream see the numbers the ecosystem
-        expects, and while it answers nothing else runs. YuNet is the fallback,
-        for the machines without ultralytics (AGPL, so never ours to install)
-        and for the pictures YOLO comes up empty on — its box is the same kind
-        of thing, a tight face rectangle, so the crop behaves.
-
-        Last of all the landmark walk, whose extent is not a detector box at
-        all. It used to be the only fallback, and it is the one that loses a
-        face that is small in a wide picture — hence everything above it.
+        YuNet first: a tight face rectangle, surest first. Then the landmark
+        walk, whose extent is not a detector box at all and which loses a face
+        that is small in a wide picture.
         """
-        boxes = yolo_boxes(rgb, 0.7) or face_boxes(rgb, second_opinion=False)
+        boxes = face_boxes(rgb)
         if face_index >= max(len(boxes), 1):
             raise RuntimeError(
                 "😺NKD Face Rig: asked for face %d but only %d %s found."

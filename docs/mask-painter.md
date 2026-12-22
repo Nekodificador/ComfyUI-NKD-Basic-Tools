@@ -29,10 +29,13 @@ The same brush as [😺NKD Painter Node](paint.md), always painting the mask:
   hides the mask to judge an edge; the button turns orange and reads `Hidden` until
   you press it again.
 
-The node turns green when it's carrying a mask. Each change is saved as a PNG under
+The node turns green when it's carrying a mask. Each change is uploaded as a PNG to
 `input/nkd_masks/`, named after its content, and only that name goes in the
 workflow, so a restart doesn't lose what you painted and an unchanged mask doesn't
-re-run the graph.
+re-run the graph. A mask the node takes from its `mask` input goes the same way:
+the editor uploads it after the run. The node itself writes nothing to `input/`
+and keeps nothing on the server between runs, so it behaves the same on Comfy
+Cloud.
 
 ## The `mask` input
 

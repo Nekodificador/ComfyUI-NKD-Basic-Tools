@@ -1,4 +1,4 @@
-"""Shared color-ramp helpers: sampling + preset storage.
+"""Shared color-ramp helpers: sampling (presets live in the frontend).
 
 Consumed by 😺NKD Gradient Map and 😺NKD Gradient Generate — both use the same
 ColorRampWidget.vue editor and the same wire format, so a ramp built for one
@@ -7,8 +7,6 @@ works in the other.
 from __future__ import annotations
 import json
 import math
-import os
-import re
 from typing import List, Tuple
 
 import torch
@@ -163,120 +161,14 @@ def _position_field(shape: str, width: int, height: int, p0, p1, device) -> torc
 
 
 # ---------------------------------------------------------------------------
-# Preset storage — same pattern as NKD Sigmas Curve (ComfyUI user directory).
+# Presets live in ComfyUI's per-user file store (`/userdata`), handled entirely by
+# the frontend (src/presetStore.ts). The route below only hands over presets that
+# older versions saved in a file of their own, and only on a local server.
 # ---------------------------------------------------------------------------
 
-_PRESET_NAME_RE = re.compile(r"^[\w \-().]{1,64}$")
+try:
+    from .helpers import register_legacy_presets
+except ImportError:
+    from helpers import register_legacy_presets
 
-
-def _user_presets_path() -> str:
-    try:
-        import folder_paths  # type: ignore
-        user_dir = folder_paths.get_user_directory()
-    except Exception:
-        user_dir = os.path.dirname(os.path.realpath(__file__))
-    os.makedirs(user_dir, exist_ok=True)
-    return os.path.join(user_dir, "nkd_color_ramp_presets.json")
-
-
-def _read_user_presets() -> list:
-    path = _user_presets_path()
-    if not os.path.exists(path):
-        return []
-    try:
-        with open(path, "r", encoding="utf-8") as f:
-            data = json.load(f)
-        if isinstance(data, list):
-            return [p for p in data if isinstance(p, dict) and "name" in p]
-    except (OSError, json.JSONDecodeError):
-        pass
-    return []
-
-
-def _write_user_presets(presets: list) -> None:
-    path = _user_presets_path()
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(presets, f, indent=2, ensure_ascii=False)
-    os.replace(tmp, path)
-
-
-def _sanitise_preset(payload: dict):
-    name = str(payload.get("name", "")).strip()
-    if not _PRESET_NAME_RE.match(name):
-        return None
-    raw_stops = payload.get("stops")
-    if not isinstance(raw_stops, list) or len(raw_stops) < 2:
-        return None
-    stops = []
-    for s in raw_stops:
-        try:
-            pos = max(0.0, min(1.0, float(s["pos"])))
-            color = str(s["color"])
-            if not re.match(r"^#[0-9a-fA-F]{6}$", color):
-                return None
-            mid = min(0.95, max(0.05, float(s.get("mid", 0.5))))
-            stops.append({"pos": pos, "color": color, "mid": mid})
-        except (KeyError, TypeError, ValueError):
-            return None
-    interp = str(payload.get("interp", "smooth"))
-    if interp not in _INTERP_MODES:
-        interp = "smooth"
-    return {"name": name, "stops": stops, "interp": interp}
-
-
-def _register_preset_routes() -> None:
-    try:
-        from server import PromptServer  # type: ignore
-        from aiohttp import web  # type: ignore
-    except ImportError:
-        return
-    from .helpers import same_origin_only
-
-    routes = PromptServer.instance.routes
-
-    # GET and POST share one handler so the preset list survives hot reloads.
-    @routes.route("*", "/nkd_color_ramp/presets")
-    async def presets(request):
-        if request.method == "GET":
-            return web.json_response({"user": _read_user_presets()})
-        if request.method != "POST":
-            raise web.HTTPMethodNotAllowed(request.method, ["GET", "POST"])
-        return await save_preset(request)
-
-    @same_origin_only
-    async def save_preset(request):
-        try:
-            payload = await request.json()
-        except Exception:
-            return web.json_response({"error": "invalid json"}, status=400)
-        clean = _sanitise_preset(payload)
-        if clean is None:
-            return web.json_response({"error": "invalid preset"}, status=400)
-        presets = _read_user_presets()
-        idx = next(
-            (i for i, p in enumerate(presets) if p.get("name", "").lower() == clean["name"].lower()),
-            -1,
-        )
-        if idx >= 0:
-            presets[idx] = clean
-        else:
-            presets.append(clean)
-        _write_user_presets(presets)
-        return web.json_response({"ok": True, "preset": clean})
-
-    @routes.delete("/nkd_color_ramp/presets/{name}")
-    @same_origin_only
-    async def delete_preset(request):
-        name = request.match_info.get("name", "").strip()
-        if not name:
-            return web.json_response({"error": "missing name"}, status=400)
-        presets = _read_user_presets()
-        new_presets = [p for p in presets if p.get("name", "").lower() != name.lower()]
-        if len(new_presets) == len(presets):
-            return web.json_response({"error": "not found"}, status=404)
-        _write_user_presets(new_presets)
-        return web.json_response({"ok": True})
-
-
-_register_preset_routes()
+register_legacy_presets("/nkd_color_ramp/presets", "nkd_color_ramp_presets.json")

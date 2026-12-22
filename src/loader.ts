@@ -17,7 +17,7 @@
  */
 import { app as comfyApp } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
-import { isModelFile, modelRefs, type ModelRef } from "./loaderModels";
+import { isModelFile, modelDirectories, modelRefs, type ModelRef } from "./loaderModels";
 import { findW, hideWidget } from "./domHost";
 import { ensureNkdModalStyles, nkdSelect } from "./nkd_modal";
 
@@ -55,13 +55,22 @@ const isLink = (v: unknown): v is [string, number] =>
 
 type Captured = { recipe: Recipe; sources: string[] };   // sources[i] = "nodeId:slot" behind output i
 
-/** The models/ folder of each file, from the server's own file lists (nkd_loader.py). */
+/** The models/ folder of each file, from the server's own file lists (core's /models routes,
+ *  which every server has, hosted ones included). Only asked when a preset is saved. */
 async function modelDirs(names: string[]): Promise<Record<string, string>> {
-  const q = [...new Set(names)].map((n) => `name=${encodeURIComponent(n)}`).join("&");
-  if (!q) return {};
+  const wanted = [...new Set(names)];
+  if (!wanted.length) return {};
   try {
-    const res = await api.fetchApi(`/nkd_loader/model_dirs?${q}`);
-    return res.ok ? await res.json() : {};
+    const res = await api.fetchApi("/models");
+    // custom_nodes is in there too, and listing it means tens of thousands of files.
+    const folders: string[] = res.ok ? (await res.json()).filter((f: string) => f !== "custom_nodes") : [];
+    const lists = await Promise.all(folders.map(async (f) => {
+      try {
+        const r = await api.fetchApi(`/models/${encodeURIComponent(f)}`);
+        return [f, r.ok ? await r.json() : []] as [string, string[]];
+      } catch { return [f, []] as [string, string[]]; }
+    }));
+    return modelDirectories(wanted, Object.fromEntries(lists));
   } catch {
     return {};   // a preset without folders still saves; the links are what matters
   }

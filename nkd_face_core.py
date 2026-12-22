@@ -4,7 +4,7 @@ The light half of the face pipeline: find a face, straighten it, mask it.
 
 😺NKD Face Rig needs the whole LivePortrait stack — five checkpoints and a GPU —
 because it *renders* a new expression. Cropping and masking need none of that:
-one 10 MB ONNX landmark model answers where the face is, and everything after
+one ONNX landmark model (about 110 MB) answers where the face is, and everything after
 that is geometry. So the landmark runner, the weight plumbing and the landmark
 atlas live here, and `nkd_face_rig_engine` imports them. The dependency runs one
 way only.
@@ -54,7 +54,7 @@ WEIGHTS = {
 }
 
 # What the crop and mask nodes need on their own: the landmark model, nothing
-# else. Someone who only ever crops faces downloads 10 MB, not 500.
+# else. Someone who only ever crops faces downloads about 110 MB, not 600.
 LIGHT_WEIGHTS = ("landmark",)
 
 _HERE = osp.dirname(osp.abspath(__file__))
@@ -69,12 +69,57 @@ def model_dir() -> str:
         return osp.join(_HERE, "models", "liveportrait")
 
 
+# The same weights as Kijai's LivePortrait_safetensors conversion, flat in
+# `models/liveportrait`: what ComfyUI-LivePortraitKJ downloads, and what Comfy
+# Cloud provisions. Same tensors, same config (models.yaml is identical), so a
+# machine that already has them never downloads the originals. The stitching
+# file is the one difference in shape: one flat dict, `retarget_shoulder_module.*`
+# and friends, instead of the original's nested `retarget_shoulder` dict —
+# `stitching_state` reads both.
+ALT_WEIGHTS = {
+    "appearance_feature_extractor": "appearance_feature_extractor.safetensors",
+    "motion_extractor": "motion_extractor.safetensors",
+    "warping_module": "warping_module.safetensors",
+    "spade_generator": "spade_generator.safetensors",
+    "stitching_retargeting_module": "stitching_retargeting_module.safetensors",
+    "landmark": "landmark.onnx",
+}
+
+
 def weight_path(key: str) -> str:
-    return osp.join(model_dir(), WEIGHTS[key])
+    """The original layout if it is there, else the flat one, else the original
+    (which is where `download_weights` puts a missing file)."""
+    root = model_dir()
+    original = osp.join(root, WEIGHTS[key])
+    if osp.exists(original):
+        return original
+    alt = osp.join(root, ALT_WEIGHTS[key])
+    return alt if osp.exists(alt) else original
 
 
 def missing_weights(keys=None) -> list:
     return [k for k in (keys or WEIGHTS) if not osp.exists(weight_path(k))]
+
+
+def load_state(path: str) -> dict:
+    """A plain state dict, from .pth or .safetensors. Never unpickles objects."""
+    if path.endswith(".safetensors"):
+        from safetensors.torch import load_file  # noqa: PLC0415
+        return load_file(path, device="cpu")
+    return torch.load(path, map_location="cpu", weights_only=True)
+
+
+def stitching_state(ckpt: dict, name: str) -> dict:
+    """One of the three retargeting nets (`retarget_shoulder`, `retarget_mouth`,
+    `retarget_eye`) out of either layout, with DDP's `module.` prefix removed."""
+    if isinstance(ckpt.get(name), dict):          # original .pth: nested dicts
+        sub = ckpt[name]
+    else:                                         # Kijai .safetensors: one flat dict
+        prefix = name + "_module."
+        sub = {k[len(prefix):]: v for k, v in ckpt.items() if k.startswith(prefix)}
+    if not sub:
+        raise KeyError(f"no {name} weights in the stitching checkpoint")
+    return {k.replace("module.", ""): v for k, v in sub.items()}
 
 
 def download_weights(progress=None, keys=None) -> None:
@@ -169,7 +214,7 @@ class FaceLandmarks:
     """The ONNX landmark model, on its own. Lazily loaded singleton.
 
     Held apart from `Engine` so that cropping and masking never pay for the
-    generator: this loads one 10 MB session, `Engine` loads half a gigabyte of
+    generator: this loads one ~110 MB session, `Engine` loads half a gigabyte of
     torch checkpoints.
     """
 
@@ -371,47 +416,14 @@ class FaceDetector:
                 for x, y, bw, bh in found[:, :4] / s]
 
 
-def yolo_boxes(rgb: np.ndarray, confidence: float = 0.7) -> list:
-    """The ecosystem's YOLOv8 face model, or `[]` when ultralytics is absent.
-
-    Never installed by us — AGPL has to be the user's own choice — and never
-    the first thing asked, because a detector that only some machines have
-    would make the same graph crop differently on each of them. It is here as
-    a second opinion for the pictures YuNet gives up on, and as the one
-    implementation of a loader the rig used to carry its own copy of.
-    """
-    try:
-        from ultralytics import YOLO  # noqa: PLC0415 — optional
-    except ImportError:
-        return []
-    global _YOLO
-    if _YOLO is None:
-        path = osp.join(model_dir(), "..", "ultralytics", "face_yolov8n.pt")
-        if not osp.exists(path):
-            from huggingface_hub import hf_hub_download  # noqa: PLC0415
-            path = hf_hub_download(repo_id="Bingsu/adetailer",
-                                   filename="face_yolov8n.pt")
-        _YOLO = YOLO(path)
-    found = _YOLO(rgb, conf=confidence, device="", verbose=False)[0]
-    return [tuple(float(v) for v in b) for b in found.boxes.xyxy.cpu().numpy()]
-
-
-_YOLO = None
-
-
-def face_boxes(rgb: np.ndarray, confidence: float = 0.7,
-               second_opinion: bool = True) -> list:
+def face_boxes(rgb: np.ndarray, confidence: float = 0.7) -> list:
     """Where the faces are, surest first — or `[]` when nobody can say.
 
     Empty is not the same as "no faces": an OpenCV without YuNet or no network
     on first run land here too. The caller falls back to the self-bootstrapping
     walk, which still handles the portrait case the rig was built for.
 
-    YuNet answers first on every machine, so the same picture crops the same
-    way everywhere. Only once it has given up entirely does ultralytics get
-    asked, and only if it happens to be installed — a failed answer is the one
-    place where "better on some machines" beats "the same on all of them".
-    Pass `second_opinion=False` from a caller that has already tried YOLO.
+    YuNet on every machine, so the same picture crops the same way everywhere.
     """
     try:
         det = FaceDetector.get()
@@ -424,9 +436,8 @@ def face_boxes(rgb: np.ndarray, confidence: float = 0.7,
             # it only has to be close enough for the landmark walk to take over,
             # and the walk on its own is what fails on a small face.
             boxes = det.detect(rgb, 0.3)
-        if boxes:
-            return boxes
-    return yolo_boxes(rgb, 0.5) if second_opinion else []
+        return boxes
+    return []
 
 # ---------------------------------------------------------------------------
 # Alignment
@@ -456,7 +467,7 @@ def align(rgb: np.ndarray, lmk: np.ndarray, size: int = 512,
     negative default is upstream's, and it is a fraction of the crop, not pixels.
 
     Note this is *not* the crop 😺NKD Face Rig uses. The rig is pinned to the
-    ecosystem's axis-aligned YOLO crop for expression parity; here the whole
+    axis-aligned square crop for expression parity; here the whole
     point is to straighten the head, so the rotation stays in.
     """
     out = crop_image(rgb, lmk, dsize=int(size), scale=float(padding),

@@ -38,3 +38,19 @@ export function modelRefs(values: unknown[], known: ModelRef[] = [], dirs: Recor
   }
   return refs;
 }
+
+/**
+ * Which models/ folder holds each file, from the server's own file lists (core's
+ * `/models/{folder}`): `listings` is {folder: files it holds}. A file is matched by the exact
+ * value its loader widget carries, subfolder included; a name that isn't listed gets no
+ * folder rather than a guessed one, which would stop ComfyUI matching the declared model.
+ * The first folder (in `listings` order) that holds it wins.
+ */
+export function modelDirectories(names: string[], listings: Record<string, string[]>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const [folder, files] of Object.entries(listings)) {
+    const have = new Set(files);
+    for (const name of names) if (!(name in out) && have.has(name)) out[name] = folder;
+  }
+  return out;
+}

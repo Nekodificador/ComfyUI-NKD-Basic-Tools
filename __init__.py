@@ -1,160 +1,52 @@
+import importlib
 import logging
+
 from typing_extensions import override
 from comfy_api.latest import ComfyExtension, io
 
-from .nkd_crop import NKDCrop, NKDCropStitch
-from .nkd_crop_stitch import NKDInpaintCrop, NKDInpaintStitch
-from .nkd_string_split import NKDStringSplit
-from .nkd_prompt_variables import NKDPromptVariables
-from .nkd_gradient_map import NKDGradientMap
-from .nkd_gradient_generate import NKDGradientGenerate
-from .nkd_curves import NKDCurves
-from .nkd_film_grain import NKDFilmGrain
-from .nkd_noise import NKDNoise
-from .nkd_solid_color import NKDSolidColor
-from .nkd_frequency import NKDFrequencySeparate, NKDFrequencyCombine
-from .nkd_color_warp import NKDColorWarp
-from .nkd_mask_ops import NKDMaskOps, NKDMaskOpsLean
-from .nkd_alpha_matte import NKDAlphaMatte, NKDRefineMatte
-from .nkd_merge import NKDMerge
-from .nkd_av_latent import NKDAudioMask, NKDAVLatent, NKDAVVideoEncode, NKDAVLatentMask, NKDAVLatentExtend
-from .nkd_temporal_crop import NKDTemporalCrop, NKDTemporalStitch
-from .nkd_mask_painter import NKDMaskPainter
-from .nkd_vector_mask import NKDVectorMask
-from .nkd_field_blur import NKDFieldBlur
-from .nkd_path_blur import NKDPathBlur
-from .nkd_basic_blur import NKDBasicBlur
-from .nkd_minimax_guides import NKDMiniMaxGuides
-from .nkd_event_curve import NKDEventCurveAudio
-from .nkd_paint import NKDPaint
-from .nkd_lora_control import NKDLoraControl
-from .nkd_resolution import NKDResolutionSelector
-from .nkd_loader import NKDLoader
-from . import nkd_spline_preview  # noqa: F401 — registers /nkd/spline/preview
+# Each module loads on its own. Several lean on parts of ComfyUI that are not a
+# public API (`comfy_api.latest._io`, `comfy_extras.compositor_blend`, the native
+# SAM3 and LTXV nodes...), and onnxruntime is optional: when one of those moves or
+# is missing, that module's nodes are skipped with a warning and every other node
+# still loads, instead of the whole pack failing to import.
+_MODULES = [
+    ("nkd_crop", ("NKDCrop", "NKDCropStitch")),
+    ("nkd_crop_stitch", ("NKDInpaintCrop", "NKDInpaintStitch")),
+    ("nkd_string_split", ("NKDStringSplit",)),
+    ("nkd_prompt_variables", ("NKDPromptVariables",)),
+    ("nkd_gradient_map", ("NKDGradientMap",)),
+    ("nkd_gradient_generate", ("NKDGradientGenerate",)),
+    ("nkd_curves", ("NKDCurves",)),
+    ("nkd_film_grain", ("NKDFilmGrain",)),
+    ("nkd_noise", ("NKDNoise",)),
+    ("nkd_solid_color", ("NKDSolidColor",)),
+    ("nkd_frequency", ("NKDFrequencySeparate", "NKDFrequencyCombine")),
+    ("nkd_color_warp", ("NKDColorWarp",)),
+    ("nkd_mask_ops", ("NKDMaskOps", "NKDMaskOpsLean")),
+    ("nkd_alpha_matte", ("NKDAlphaMatte", "NKDRefineMatte")),
+    ("nkd_merge", ("NKDMerge",)),
+    ("nkd_av_latent", ("NKDAudioMask", "NKDAVLatent", "NKDAVVideoEncode", "NKDAVLatentMask", "NKDAVLatentExtend")),
+    ("nkd_temporal_crop", ("NKDTemporalCrop", "NKDTemporalStitch")),
+    ("nkd_mask_painter", ("NKDMaskPainter",)),
+    ("nkd_vector_mask", ("NKDVectorMask",)),
+    ("nkd_field_blur", ("NKDFieldBlur",)),
+    ("nkd_path_blur", ("NKDPathBlur",)),
+    ("nkd_basic_blur", ("NKDBasicBlur",)),
+    ("nkd_minimax_guides", ("NKDMiniMaxGuides",)),
+    ("nkd_event_curve", ("NKDEventCurveAudio",)),
+    ("nkd_paint", ("NKDPaint",)),
+    ("nkd_lora_control", ("NKDLoraControl",)),
+    ("nkd_resolution", ("NKDResolutionSelector",)),
+    ("nkd_loader", ("NKDLoader",)),
+    ("nkd_mask_picker", ("NKDMaskPicker",)),
+    ("nkd_face_crop", ("NKDFaceCrop", "NKDFaceMask", "NKDFaceStitch")),
+    ("nkd_face_rig", ("NKDFaceRig",)),
+]
 
-try:
-    from .nkd_mask_picker import NKDMaskPicker
-except Exception as exc:  # needs ComfyUI's native SAM3 (late 2026)
-    NKDMaskPicker = None
-    logging.warning("[NKD Basic Tools] 😺NKD Mask Picker unavailable: %s", exc)
+# Modules that only register routes (and only where local routes are on).
+_ROUTE_MODULES = ["nkd_spline_preview", "nkd_face_rig_routes"]
 
-try:
-    from .nkd_face_crop import NKDFaceCrop, NKDFaceMask, NKDFaceStitch
-except Exception as exc:  # onnxruntime and friends are optional
-    NKDFaceCrop = NKDFaceMask = NKDFaceStitch = None
-    logging.warning("[NKD Basic Tools] 😺NKD Face Crop unavailable: %s", exc)
-
-try:
-    from .nkd_face_rig import NKDFaceRig
-    from . import nkd_face_rig_routes  # noqa: F401 — registers /nkd/facerig/*
-except Exception as exc:  # onnxruntime and friends are optional
-    NKDFaceRig = None
-    logging.warning("[NKD Basic Tools] 😺NKD Face Rig unavailable: %s", exc)
-
-logging.info("[NKD Basic Tools] loaded — Crop outputs: model, image, mask, latent, crop_data")
-
-WEB_DIRECTORY = "./js"
-
-
-class NKDBasicToolsExtension(ComfyExtension):
-    @override
-    async def get_node_list(self) -> list[type[io.ComfyNode]]:
-        nodes = [
-            NKDCrop,
-            NKDCropStitch,
-            NKDInpaintCrop,
-            NKDInpaintStitch,
-            NKDStringSplit,
-            NKDPromptVariables,
-            NKDGradientMap,
-            NKDGradientGenerate,
-            NKDCurves,
-            NKDFilmGrain,
-            NKDNoise,
-            NKDSolidColor,
-            NKDFrequencySeparate,
-            NKDFrequencyCombine,
-            NKDColorWarp,
-            NKDMaskOps,
-            NKDMaskOpsLean,
-            NKDAlphaMatte,
-            NKDRefineMatte,
-            NKDMerge,
-            NKDAudioMask,
-            NKDAVLatent,
-            NKDAVVideoEncode,
-            NKDAVLatentMask,
-            NKDAVLatentExtend,
-            NKDTemporalCrop,
-            NKDTemporalStitch,
-            NKDMaskPainter,
-            NKDVectorMask,
-            NKDFieldBlur,
-            NKDPathBlur,
-            NKDBasicBlur,
-            NKDMiniMaxGuides,
-            NKDEventCurveAudio,
-            NKDPaint,
-            NKDLoraControl,
-            NKDResolutionSelector,
-            NKDLoader,
-        ]
-        if NKDMaskPicker is not None:
-            nodes.append(NKDMaskPicker)
-        if NKDFaceCrop is not None:
-            nodes += [NKDFaceCrop, NKDFaceMask, NKDFaceStitch]
-        if NKDFaceRig is not None:
-            nodes.append(NKDFaceRig)
-        return nodes
-
-
-async def comfy_entrypoint() -> NKDBasicToolsExtension:
-    return NKDBasicToolsExtension()
-
-
-# Legacy mappings required for custom_nodes/ discovery
-NODE_CLASS_MAPPINGS = {
-    "NKDCrop": NKDCrop,
-    "NKDCropStitch": NKDCropStitch,
-    "NKDInpaintCrop": NKDInpaintCrop,
-    "NKDInpaintStitch": NKDInpaintStitch,
-    "NKDStringSplit": NKDStringSplit,
-    "NKDPromptVariables": NKDPromptVariables,
-    "NKDGradientMap": NKDGradientMap,
-    "NKDGradientGenerate": NKDGradientGenerate,
-    "NKDCurves": NKDCurves,
-    "NKDFilmGrain": NKDFilmGrain,
-    "NKDNoise": NKDNoise,
-    "NKDSolidColor": NKDSolidColor,
-    "NKDFrequencySeparate": NKDFrequencySeparate,
-    "NKDFrequencyCombine": NKDFrequencyCombine,
-    "NKDColorWarp": NKDColorWarp,
-    "NKDMaskOps": NKDMaskOps,
-    "NKDMaskOpsLean": NKDMaskOpsLean,
-    "NKDAlphaMatte": NKDAlphaMatte,
-    "NKDRefineMatte": NKDRefineMatte,
-    "NKDMerge": NKDMerge,
-    "NKDAudioMask": NKDAudioMask,
-    "NKDAVLatent": NKDAVLatent,
-    "NKDAVVideoEncode": NKDAVVideoEncode,
-    "NKDAVLatentMask": NKDAVLatentMask,
-    "NKDAVLatentExtend": NKDAVLatentExtend,
-    "NKDTemporalCrop": NKDTemporalCrop,
-    "NKDTemporalStitch": NKDTemporalStitch,
-    "NKDMaskPainter": NKDMaskPainter,
-    "NKDVectorMask": NKDVectorMask,
-    "NKDFieldBlur": NKDFieldBlur,
-    "NKDPathBlur": NKDPathBlur,
-    "NKDBasicBlur": NKDBasicBlur,
-    "NKDMiniMaxGuides": NKDMiniMaxGuides,
-    "NKDEventCurveAudio": NKDEventCurveAudio,
-    "NKDPaint": NKDPaint,
-    "NKDLoraControl": NKDLoraControl,
-    "NKDResolutionSelector": NKDResolutionSelector,
-    "NKDLoader": NKDLoader,
-}
-
-NODE_DISPLAY_NAME_MAPPINGS = {
+_DISPLAY = {
     "NKDCrop": "😺NKD Crop / Outpaint",
     "NKDCropStitch": "😺NKD Crop / Outpaint Stitch",
     "NKDInpaintCrop": "😺NKD Inpaint Crop",
@@ -193,22 +85,51 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "NKDLoraControl": "😺NKD LoRA Control",
     "NKDResolutionSelector": "😺NKD Resolution Selector",
     "NKDLoader": "😺NKD Loader",
+    "NKDMaskPicker": "😺NKD Mask Picker",
+    "NKDFaceCrop": "😺NKD Face Crop",
+    "NKDFaceMask": "😺NKD Face Mask",
+    "NKDFaceStitch": "😺NKD Face Stitch",
+    "NKDFaceRig": "😺NKD Face Rig",
 }
 
-if NKDMaskPicker is not None:
-    NODE_CLASS_MAPPINGS["NKDMaskPicker"] = NKDMaskPicker
-    NODE_DISPLAY_NAME_MAPPINGS["NKDMaskPicker"] = "😺NKD Mask Picker"
+NODE_CLASS_MAPPINGS = {}
+NODE_DISPLAY_NAME_MAPPINGS = {}
+_NODES = []
 
-if NKDFaceCrop is not None:
-    NODE_CLASS_MAPPINGS["NKDFaceCrop"] = NKDFaceCrop
-    NODE_CLASS_MAPPINGS["NKDFaceMask"] = NKDFaceMask
-    NODE_CLASS_MAPPINGS["NKDFaceStitch"] = NKDFaceStitch
-    NODE_DISPLAY_NAME_MAPPINGS["NKDFaceCrop"] = "😺NKD Face Crop"
-    NODE_DISPLAY_NAME_MAPPINGS["NKDFaceMask"] = "😺NKD Face Mask"
-    NODE_DISPLAY_NAME_MAPPINGS["NKDFaceStitch"] = "😺NKD Face Stitch"
+for _mod, _names in _MODULES:
+    try:
+        _m = importlib.import_module(f".{_mod}", __name__)
+        _classes = [getattr(_m, _n) for _n in _names]
+    except Exception as exc:
+        logging.warning("[NKD Basic Tools] %s unavailable (%s: %s)",
+                        ", ".join(_DISPLAY.get(n, n) for n in _names), type(exc).__name__, exc)
+        continue
+    for _n, _cls in zip(_names, _classes):
+        if _cls is None:
+            continue
+        NODE_CLASS_MAPPINGS[_n] = _cls
+        NODE_DISPLAY_NAME_MAPPINGS[_n] = _DISPLAY.get(_n, _n)
+        _NODES.append(_cls)
 
-if NKDFaceRig is not None:
-    NODE_CLASS_MAPPINGS["NKDFaceRig"] = NKDFaceRig
-    NODE_DISPLAY_NAME_MAPPINGS["NKDFaceRig"] = "😺NKD Face Rig"
+for _mod in _ROUTE_MODULES:
+    try:
+        importlib.import_module(f".{_mod}", __name__)
+    except Exception as exc:
+        logging.warning("[NKD Basic Tools] %s not loaded (%s: %s)", _mod, type(exc).__name__, exc)
+
+logging.info("[NKD Basic Tools] loaded %d nodes", len(_NODES))
+
+WEB_DIRECTORY = "./js"
+
+
+class NKDBasicToolsExtension(ComfyExtension):
+    @override
+    async def get_node_list(self) -> list[type[io.ComfyNode]]:
+        return list(_NODES)
+
+
+async def comfy_entrypoint() -> NKDBasicToolsExtension:
+    return NKDBasicToolsExtension()
+
 
 __all__ = ["NODE_CLASS_MAPPINGS", "NODE_DISPLAY_NAME_MAPPINGS", "WEB_DIRECTORY"]

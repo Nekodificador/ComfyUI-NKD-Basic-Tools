@@ -315,7 +315,7 @@ class NKDInpaintStitch(io.ComfyNode):
 
         if seamless_edges and not _HAS_CV2:
             logging.warning("NKD Inpaint Stitch: seamless_edges requires OpenCV "
-                            "(pip install opencv-python) — falling back to alpha blend.")
+                            "(pip install opencv-python-headless) — falling back to alpha blend.")
             seamless_edges = False
         post = match_colors > 0.0 or seamless_edges
         pristine = bg.clone() if post else None

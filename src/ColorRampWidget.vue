@@ -42,6 +42,7 @@
 import { onMounted, onBeforeUnmount, ref } from "vue";
 import { type Interp, expandStops, parseInterp } from "./rampInterp";
 import { nkdLucide } from "./nkd_modal";
+import { PRESET_NAME_RE, presetStore } from "./presetStore";
 import { themeFg, themeBg, onThemeChange } from "./canvasTheme";
 
 interface Stop { pos: number; color: string; mid?: number }
@@ -456,14 +457,25 @@ function forceResize(): boolean {
 const userPresets = ref<Preset[]>([]);
 const selectedPreset = ref<string>("");
 
+// In ComfyUI's per-user file store; same validation the old server-side store did.
+const HEX = /^#[0-9a-fA-F]{6}$/;
+const rampPresets = presetStore<Preset>("nkd_color_ramp_presets.json", "/nkd_color_ramp/presets", (p) => {
+  const name = typeof p?.name === "string" ? p.name.trim() : "";
+  if (!PRESET_NAME_RE.test(name) || !Array.isArray(p.stops) || p.stops.length < 2) return null;
+  const out: Stop[] = [];
+  for (const s of p.stops) {
+    const pos = Number(s?.pos), mid = Number(s?.mid ?? 0.5);
+    if (!Number.isFinite(pos) || typeof s?.color !== "string" || !HEX.test(s.color)) return null;
+    out.push({ pos: clamp01(pos), color: s.color, mid: Number.isFinite(mid) ? Math.min(0.95, Math.max(0.05, mid)) : 0.5 });
+  }
+  return { name, stops: out, interp: p.interp };
+});
+
 async function loadPresets(): Promise<void> {
   try {
-    const res = await fetch("/nkd_color_ramp/presets");
-    if (!res.ok) return;
-    const data = await res.json();
-    if (Array.isArray(data.user)) userPresets.value = data.user;
+    userPresets.value = await rampPresets.list();
   } catch {
-    // Endpoint not available — leave the dropdown empty.
+    // Store not reachable — leave the dropdown empty.
   }
 }
 
@@ -487,7 +499,7 @@ async function saveCurrentAsPreset(): Promise<void> {
   if (raw === null) return;
   const name = raw.trim();
   if (!name) return;
-  if (!/^[\w \-().]{1,64}$/.test(name)) {
+  if (!PRESET_NAME_RE.test(name)) {
     window.alert("Invalid name. Use letters, numbers, spaces, or - _ ( ) .");
     return;
   }
@@ -496,16 +508,7 @@ async function saveCurrentAsPreset(): Promise<void> {
 
   const payload = { name, stops: [...stops.value].sort((a, b) => a.pos - b.pos), interp: interp.value };
   try {
-    const res = await fetch("/nkd_color_ramp/presets", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      window.alert(`Save failed: ${err.error ?? res.statusText}`);
-      return;
-    }
+    await rampPresets.save(payload);
     await loadPresets();
     selectedPreset.value = name;
   } catch (e) {
@@ -518,12 +521,7 @@ async function deleteSelectedPreset(): Promise<void> {
   if (!name) return;
   if (!window.confirm(`Delete preset "${name}"?`)) return;
   try {
-    const res = await fetch(`/nkd_color_ramp/presets/${encodeURIComponent(name)}`, { method: "DELETE" });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      window.alert(`Delete failed: ${err.error ?? res.statusText}`);
-      return;
-    }
+    await rampPresets.remove(name);
     await loadPresets();
     selectedPreset.value = "";
   } catch (e) {

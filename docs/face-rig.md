@@ -29,9 +29,8 @@ a subgraph, and press the node's Run button: it computes just that branch and th
 rig picks the face up from there.
 
 It runs standalone, no other custom nodes needed. Weights (~600 MB) download
-automatically from Hugging Face into `models/liveportrait` on first use. If
-`ultralytics` is installed the crop uses the standard YOLOv8 face detector,
-otherwise OpenCV's own detector stands in.
+automatically from Hugging Face into `models/liveportrait` on first use. The
+face is found with OpenCV's own YuNet detector.
 
 <br clear="left">
 

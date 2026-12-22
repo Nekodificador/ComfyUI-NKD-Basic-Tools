@@ -24,9 +24,9 @@ from typing_extensions import override
 from comfy_api.latest import ComfyExtension, io
 
 try:
-    from .helpers import _luminance, _resize_mask, _srgb_to_linear, _linear_to_srgb
+    from .helpers import _luminance, _resize_mask, _srgb_to_linear, _linear_to_srgb, send_to_client
 except ImportError:  # standalone (tests) vs. package (ComfyUI) import context
-    from helpers import _luminance, _resize_mask, _srgb_to_linear, _linear_to_srgb
+    from helpers import _luminance, _resize_mask, _srgb_to_linear, _linear_to_srgb, send_to_client
 
 _EPS = 1e-6
 
@@ -154,11 +154,7 @@ def _send_source_to_widget(unique_id, image: torch.Tensor,
     pixel, so a mask from any source shows in the preview."""
     if not unique_id:
         return
-    try:
-        from server import PromptServer  # type: ignore
-        import base64
-    except Exception:
-        return
+    import base64
     t = image[0:1, ..., :3]
     h, w = int(t.shape[1]), int(t.shape[2])
     scale = min(512.0 / h, 512.0 / w, 1.0)
@@ -175,7 +171,7 @@ def _send_source_to_widget(unique_id, image: torch.Tensor,
         m = F.interpolate(m, size=(ph, pw), mode="bilinear", align_corners=False)
         payload["mask"] = base64.b64encode(
             m.clamp(0.0, 1.0).mul(255).byte().cpu().numpy().tobytes()).decode("ascii")
-    PromptServer.instance.send_sync(event, payload)
+    send_to_client(event, payload)
 
 
 class NKDFrequencySeparate(io.ComfyNode):

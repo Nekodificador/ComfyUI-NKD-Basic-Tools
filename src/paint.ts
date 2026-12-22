@@ -61,8 +61,11 @@ const PAINT_OPTS: PaintOpts = { widget: "layer", input: "image", subfolder: "nkd
 export interface PaintHandle {
   L: BrushLayer;
   row1: HTMLElement;
-  /** A mask the node baked itself: show it and take its name, without re-uploading. */
+  /** Take a layer value as is (e.g. "" to clear), without uploading. */
   adopt: (value: string) => void;
+  /** A mask the node baked itself, as a temp file: show it, then upload it like a painted
+   *  layer and take that name. The node never writes to input/ itself. */
+  adoptFile: (ref: MediaRef) => void;
   /** The upstream mask (alpha) the editor combines with the layer for display. */
   setUpstream: (c: HTMLCanvasElement | null) => void;
   upstream: () => HTMLCanvasElement | null;
@@ -908,7 +911,7 @@ export function setupPaintWidget(node: any, o: PaintOpts): PaintHandle | undefin
       if (saveAgain) { saveAgain = false; scheduleSave(); }
     }
   }
-  function loadLayer(v: string) {
+  function loadLayer(v: string, then?: () => void) {
     if (!v) {
       L.layer.getContext("2d")!.clearRect(0, 0, L.width, L.height);
       L.hasStrokes = false; scheduleDraw(); return;
@@ -933,7 +936,9 @@ export function setupPaintWidget(node: any, o: PaintOpts): PaintHandle | undefin
       }
       L.load(legacy ? greyToAlpha(img, img.naturalWidth, img.naturalHeight) : img);
       scheduleDraw();
+      then?.();
     };
+    if (then) img.crossOrigin = "anonymous";   // read back for the upload
     img.src = viewUrl(ref);
   }
 
@@ -1048,6 +1053,11 @@ export function setupPaintWidget(node: any, o: PaintOpts): PaintHandle | undefin
   return {
     L, row1,
     adopt: (v: string) => { clearTimeout(saveTimer); setLayerValue(v); loadLayer(v); },
+    adoptFile: (ref: MediaRef) => {
+      clearTimeout(saveTimer);
+      const path = `${ref.subfolder ? ref.subfolder + "/" : ""}${ref.filename}`;
+      loadLayer(`${path} [${ref.type || "temp"}]`, () => { void saveLayer(); });
+    },
     setUpstream: (c) => { upstream = c; scheduleDraw(); },
     upstream: () => upstream,
     redraw: scheduleDraw,

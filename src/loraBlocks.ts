@@ -13,13 +13,24 @@
  */
 import { app as comfyApp } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
+import { PRESET_NAME_RE, presetStore } from "./presetStore";
+
+// Block-rule presets, in ComfyUI's per-user file store. Rules are capped like the
+// old server-side store did.
+const loraPresets = presetStore<{ name: string; rules: string }>(
+  "nkd_lora_control_presets.json", "/nkd/lora/presets",
+  (p) => p && typeof p.name === "string" && PRESET_NAME_RE.test(p.name.trim())
+    && typeof p.rules === "string" && p.rules.length <= 16384
+    ? { name: p.name.trim(), rules: p.rules } : null);
 import { findW, hideWidget, mountDomWidget } from "./domHost";
 import { applyRules, impactColor, readThreshold, rowsFrom, serialise, type Row } from "./loraRules";
 import { attachFineRange } from "./fine_drag";
 import { themeFg, themeBg, onThemeChange } from "./canvasTheme";
 import { nkdLucide } from "./nkd_modal";
+import { routeMissing } from "./localRoute";
+import { uiFileUrl } from "./uiImages";
 
-// Every open panel's preset reloader. The list lives on disk and is shared by
+// Every open panel's preset reloader. The list lives in /userdata and is shared by
 // every node, so a save in one has to reach the others: they each fetched it
 // once when they were created and would otherwise show a stale menu forever.
 const openPanels = new Set<() => Promise<void>>();
@@ -163,22 +174,14 @@ function setup(node: any): void {
     if (raw === null) return;
     const name = raw.trim();
     if (!name) return;
-    if (!/^[\w \-().]{1,64}$/.test(name)) {
+    if (!PRESET_NAME_RE.test(name)) {
       window.alert("Invalid name. Use letters, numbers, spaces, or - _ ( ) .");
       return;
     }
     if (presets.some((p) => p.name.toLowerCase() === name.toLowerCase())
         && !window.confirm(`Overwrite existing preset "${name}"?`)) return;
     try {
-      const res = await api.fetchApi("/nkd/lora/presets", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, rules: serialise(rows, threshold) }),
-      });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        window.alert(`Save failed: ${err.error ?? res.statusText}`);
-        return;
-      }
+      await loraPresets.save({ name, rules: serialise(rows, threshold) });
       // Before the reload, not after: it is rebuildDial that reads `picked`
       // to select the row and enable Delete.
       picked = name;
@@ -193,13 +196,7 @@ function setup(node: any): void {
     e.stopPropagation();
     if (!picked || !window.confirm(`Delete preset "${picked}"?`)) return;
     try {
-      const res = await api.fetchApi(`/nkd/lora/presets/${encodeURIComponent(picked)}`,
-                                     { method: "DELETE" });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        window.alert(`Delete failed: ${err.error ?? res.statusText}`);
-        return;
-      }
+      await loraPresets.remove(picked);
       picked = "";
       await refreshAllPresets();
       commit();
@@ -239,6 +236,7 @@ function setup(node: any): void {
       `No: only the block shape is saved, and you set the strength on the loader.`);
     const strength = bake ? current : 1;
 
+    if (noRoute) { requestSaveOnRun(name, strength); return; }
     const post = (overwrite: boolean) => api.fetchApi("/nkd/lora/save", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ lora_name: src, rules: serialise(rows, threshold),
@@ -250,6 +248,7 @@ function setup(node: any): void {
     bakeBtn.disabled = true;
     try {
       let res = await post(false);
+      if (routeMissing(res)) { noRoute = true; requestSaveOnRun(name, strength); return; }
       if (res.status === 409) {
         const d = await res.json();
         if (!window.confirm(`"${d.path}" already exists. Overwrite?`)) return;
@@ -275,9 +274,7 @@ function setup(node: any): void {
 
   async function loadPresets() {
     try {
-      const res = await api.fetchApi("/nkd/lora/presets");
-      const data = await res.json();
-      presets = Array.isArray(data?.user) ? data.user : [];
+      presets = await loraPresets.list();
     } catch {
       presets = [];        // no presets is a fine state; never break the panel
     }
@@ -447,6 +444,19 @@ function setup(node: any): void {
 
   let mounted: { resizeToContent: () => void; minNodeWidth: () => number;
                  release: () => void } | null = null;
+  // A download asked of the next run (hosted server). It never goes into the widget,
+  // so the saved workflow never carries it: it is added to the rules of the queued
+  // prompt only, and dropped once a run answers, so later runs write nothing.
+  let pendingSave = "";
+  const DIRECTIVE = /^\s*#\s*nkd-save:.*$/gm;
+  if (blocksW) {
+    const own = blocksW.serializeValue;
+    blocksW.serializeValue = async function (this: any, ...args: any[]) {
+      const v = own ? await own.apply(this, args) : blocksW.value;
+      const clean = String(v ?? "").replace(DIRECTIVE, "").trimEnd();
+      return pendingSave ? clean + pendingSave : clean;
+    };
+  }
   function commit() {
     // NEVER write while the list is empty. `refresh` blanks the rows before the
     // fetch, and serialising that would overwrite a saved workflow's rules with
@@ -606,6 +616,21 @@ function setup(node: any): void {
 
   // ── data ──
   let loaded = "";
+  // The live block list and the save button use routes this pack registers only on a
+  // server you run yourself (local_routes_enabled in helpers.py). On a hosted server they
+  // are missing: the blocks then come from the node's own output after a run, and a save
+  // is a download made by the next run: a `# nkd-save:` comment added to that one
+  // prompt's rules (nkd_lora_control.py).
+  let noRoute = false;
+  const toast = (severity: string, detail: string, life = 8000) =>
+    (comfyApp as any).extensionManager?.toast?.add?.({ severity, summary: "😺NKD LoRA Control", detail, life });
+  function requestSaveOnRun(name: string, strength: number) {
+    if (!blocksW) return;
+    pendingSave = `\n# nkd-save: ${name} | ${strength}`;
+    note = `"${name}" downloads on the next run`;
+    info.textContent = note;
+    toast("info", `Queue the workflow once to download "${name}". Only that run saves it.`);
+  }
   async function refresh(force = false) {
     const name = String(loraW?.value ?? "");
     if (!name) { rows = []; status = "pick a LoRA"; commit(); return; }
@@ -616,6 +641,13 @@ function setup(node: any): void {
     rows = []; selection.clear(); commit();
     try {
       const res = await api.fetchApi(`/nkd/lora/blocks?name=${encodeURIComponent(name)}`);
+      if (routeMissing(res)) {
+        noRoute = true;
+        loaded = "";               // let the next run's output fill it in
+        rows = []; status = "queue the workflow once to list its blocks";
+        selection.clear(); commit(); mounted?.resizeToContent();
+        return;
+      }
       const data = await res.json();
       if (String(loraW?.value ?? "") !== name) return;     // user moved on
       if (!res.ok || data.error || !data.order?.length) {
@@ -699,7 +731,35 @@ function setup(node: any): void {
     const id = String(detail?.node ?? ""), self = String(node.id);
     // Inside a subgraph the id is compound, e.g. "916:915" — match the tail.
     if (id !== self && !id.endsWith(`:${self}`)) return;
-    note = String(detail?.output?.nkd_note?.[0] ?? "");
+    const out = detail?.output;
+    note = String(out?.nkd_note?.[0] ?? "");
+    // Blocks from the run, where the live route is missing.
+    const analysis = out?.nkd_blocks?.[0];
+    if (noRoute && analysis?.order?.length && !rows.length) {
+      const rules = String(blocksW?.value ?? "");
+      rows = rowsFrom(analysis);
+      applyRules(rules, rows);
+      threshold = readThreshold(rules);
+      rebuildDial();
+      status = "";
+      loaded = String(loraW?.value ?? "");
+      mounted?.resizeToContent();
+    }
+    // A download the run made: hand it to the browser, once, and forget the request.
+    const saved = out?.nkd_saved?.[0];
+    if (saved?.filename && pendingSave) {
+      pendingSave = "";
+      const a = document.createElement("a");
+      a.href = uiFileUrl(saved);
+      a.download = saved.filename;
+      document.body.appendChild(a); a.click(); a.remove();
+      toast("success", `Downloading ${saved.filename}. ` +
+        "Put it in your LoRAs folder to load it.", 12000);
+      note = `downloaded ${saved.filename}`;
+    } else if (pendingSave && note.includes("save failed")) {
+      pendingSave = "";
+      toast("error", note);
+    }
     commit();
   };
   api.addEventListener("executed", onExecuted);

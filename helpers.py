@@ -1,6 +1,7 @@
 from __future__ import annotations
 import json
 import math
+import os
 import re
 from typing import Optional, Tuple
 import numpy as np
@@ -1082,18 +1083,101 @@ _SOURCE_CACHE_MAX = 8
 _MASK_CACHE: "dict[str, torch.Tensor]" = {}
 
 
-def cached_source(unique_id):
+# ---------------------------------------------------------------------------
+# Who the frame belongs to
+# ---------------------------------------------------------------------------
+#
+# Node ids ("5", "12") are the same number in everyone's graph. On a server more
+# than one person uses, a cache keyed by node id alone hands one person's last
+# frame to anyone who asks for "5", and a websocket push without a `sid` goes to
+# every open tab. So the frame is keyed by the browser session that queued the
+# run — ComfyUI sets `PromptServer.instance.client_id` to it for the duration of
+# the execution — and pushed to that session only. The editor sends its
+# `api.clientId` back with a preview request, which is the same value.
+
+
+def current_client():
+    """The browser session (client id) whose prompt is executing, or None."""
+    try:
+        from server import PromptServer  # noqa: PLC0415
+        return getattr(PromptServer.instance, "client_id", None) or None
+    except Exception:
+        return None
+
+
+def cache_key(unique_id, client=None) -> str:
+    """The cache key for one node of one session. `client` None = the session
+    executing now (from inside a node) or no session at all (API runs)."""
+    return f"{client}:{unique_id}" if client else str(unique_id)
+
+
+def send_to_client(event: str, payload: dict, client=None) -> None:
+    """`send_sync` to the session that queued this run, not to every tab.
+    Falls back to ComfyUI's own default (everyone) only when there is no session,
+    which is a run queued through the plain API with no client id. Never raises."""
+    try:
+        from server import PromptServer  # noqa: PLC0415
+        PromptServer.instance.send_sync(event, payload, client or current_client())
+    except Exception:
+        pass
+
+
+def temp_image_ref(arr, prefix: str, fmt: str = "PNG", **save_kw) -> dict:
+    """Write an HxWxC uint8 array to ComfyUI's temp folder and return the
+    `{filename, subfolder, type}` item a node puts in its `ui` output.
+
+    This is how an editor backdrop reaches the browser everywhere: ComfyUI keeps
+    `ui` with the cached result and sends it again when the node is served from
+    cache, it lands in the history, and a hosted service such as Comfy Cloud
+    uploads and serves every file item in `ui`, under any key. The browser reads
+    it from `/view` like any preview image."""
+    import uuid  # noqa: PLC0415
+    import folder_paths  # noqa: PLC0415
+    from PIL import Image  # noqa: PLC0415
+    ext = "webp" if fmt.upper() == "WEBP" else "png"
+    name = f"{prefix}_{uuid.uuid4().hex[:12]}.{ext}"
+    if arr.ndim == 3 and arr.shape[-1] == 1:
+        arr = arr[..., 0]
+    img = Image.fromarray(arr, {2: "L", 3: "RGB", 4: "RGBA"}[arr.ndim if arr.ndim == 2 else arr.shape[-1]])
+    img.save(os.path.join(folder_paths.get_temp_directory(), name), fmt, **save_kw)
+    return {"filename": name, "subfolder": "", "type": "temp"}
+
+
+# ---------------------------------------------------------------------------
+# Routes that only make sense on a machine of your own
+# ---------------------------------------------------------------------------
+#
+# A few editors have an instant live preview that runs on the server the browser
+# talks to: the blur under a spline, the face rig, the LoRA block list. On a
+# hosted service such as Comfy Cloud the browser never reaches the machine that
+# runs the node, so those routes cannot work there, and a pack that registers
+# them gets its nodes switched off. Each of those editors falls back on its own
+# to running the node as a normal job when the route does not answer, so the
+# routes are a speed-up, not a requirement. Set COMFY_CLOUD=1 (or NKD_LOCAL_ROUTES=0)
+# and none of them is registered.
+
+
+def local_routes_enabled() -> bool:
+    import os  # noqa: PLC0415
+    truthy = ("1", "true", "yes", "on")
+    if os.environ.get("COMFY_CLOUD", "").strip().lower() in truthy:
+        return False
+    return os.environ.get("NKD_LOCAL_ROUTES", "1").strip().lower() in truthy
+
+
+def cached_source(unique_id, client=None):
     """(height, width, RGB uint8 bytes, full width) of the last frame pushed.
 
     The frame is downscaled; `full width` is the width the node actually
     rendered at, which is what pixel-denominated settings are expressed in.
+    `client` is the session asking: the frame of another session is not served.
     """
-    return _SOURCE_CACHE.get(str(unique_id))
+    return _SOURCE_CACHE.get(cache_key(unique_id, client))
 
 
-def cached_mask(unique_id):
+def cached_mask(unique_id, client=None):
     """The last mask this node ran with, [1,H,W] on CPU, or None."""
-    return _MASK_CACHE.get(str(unique_id))
+    return _MASK_CACHE.get(cache_key(unique_id, client))
 
 
 def node_id(cls, supplied=None):
@@ -1127,8 +1211,9 @@ def push_source(unique_id, image, event: str = "nkd-source", max_side: int = 102
         return
     try:
         import base64
-        from server import PromptServer
 
+        client = current_client()
+        key = cache_key(unique_id, client)
         frame = image[0] if hasattr(image, "shape") and len(image.shape) == 4 else image
         if hasattr(frame, "detach"):
             frame = frame.detach().cpu().numpy()
@@ -1151,23 +1236,24 @@ def push_source(unique_id, image, event: str = "nkd-source", max_side: int = 102
             _MASK_CACHE.pop(drop, None)
         # full_w travels with it: blur strengths are in pixels of the image the
         # NODE will render, so the preview needs the ratio to scale them down.
-        _SOURCE_CACHE[str(unique_id)] = (h, w, buf, full_w)
+        _SOURCE_CACHE.pop(key, None)              # re-insert: the newest goes last
+        _SOURCE_CACHE[key] = (h, w, buf, full_w)
 
         # One frame of it is enough: the preview renders a single frame anyway,
         # and holding a whole clip's masks here would dwarf the source cache.
         if mask is None:
-            _MASK_CACHE.pop(str(unique_id), None)
+            _MASK_CACHE.pop(key, None)
         else:
             m = mask.detach()
-            _MASK_CACHE[str(unique_id)] = (m if m.dim() == 3 else m.unsqueeze(0))[:1].cpu()
+            _MASK_CACHE[key] = (m if m.dim() == 3 else m.unsqueeze(0))[:1].cpu()
 
-        PromptServer.instance.send_sync(event, {
+        send_to_client(event, {
             "node": str(unique_id),
             "width": w, "height": h,
             "full_width": full_w, "full_height": full_h,
             "channels": channels,
             "data": base64.b64encode(sent).decode("ascii"),
-        })
+        }, client)
     except Exception:
         pass
 
@@ -1243,3 +1329,40 @@ def same_origin_only(handler):
             return web.json_response({"error": "cross-site requests are refused"}, status=403)
         return await handler(request)
     return wrapper
+
+
+# ---------------------------------------------------------------------------
+# Presets saved by older versions
+# ---------------------------------------------------------------------------
+#
+# Color Ramp and LoRA Control presets now live in ComfyUI's own per-user file
+# store (`/userdata`, through the frontend), which every server has, hosted ones
+# included. Older versions kept them in a JSON file of their own in the user
+# directory. This route hands that file to the frontend, read-only, so it can
+# move the presets across once; only registered where local routes are.
+
+
+def read_legacy_presets(filename: str) -> list:
+    try:
+        import folder_paths  # noqa: PLC0415
+        path = os.path.join(folder_paths.get_user_directory(), filename)
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        return [p for p in data if isinstance(p, dict) and "name" in p] if isinstance(data, list) else []
+    except Exception:
+        return []
+
+
+def register_legacy_presets(route: str, filename: str) -> None:
+    if not local_routes_enabled():
+        return
+    try:
+        from aiohttp import web  # noqa: PLC0415
+        from server import PromptServer  # noqa: PLC0415
+
+        @PromptServer.instance.routes.get(route)
+        async def _legacy_presets(request):
+            return web.json_response({"user": read_legacy_presets(filename)})
+    except Exception:  # no server (unit tests, scripts)
+        pass
+

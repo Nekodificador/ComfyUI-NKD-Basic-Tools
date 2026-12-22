@@ -16,7 +16,7 @@ from .nkd_color_ramp import (
     _sample_ramp,
     _warp_position,
 )
-from .helpers import _BLEND_MODES, _blend, _luminance
+from .helpers import _BLEND_MODES, _blend, _luminance, send_to_client
 from .nkd_frequency import _send_source_to_widget
 
 
@@ -26,13 +26,8 @@ def _send_size_to_widget(unique_id, width, height) -> None:
     constrain-proportion node), which the frontend can't read before execution."""
     if not unique_id:
         return
-    try:
-        from server import PromptServer  # type: ignore
-    except Exception:
-        return
-    PromptServer.instance.send_sync(
-        "nkd-gradient-size",
-        {"node_id": unique_id, "width": int(width), "height": int(height)})
+    send_to_client("nkd-gradient-size",
+                   {"node_id": unique_id, "width": int(width), "height": int(height)})
 
 
 class NKDGradientGenerate(io.ComfyNode):

@@ -5,10 +5,10 @@ import numpy as np
 
 try:
     from .color_core import mesh as _mesh, lut as _lut, cube as _cube, ryb as _ryb  # ComfyUI (package)
-    from .helpers import _safe_join, _safe_name
+    from .helpers import _safe_join, _safe_name, temp_image_ref
 except ImportError:
     from color_core import mesh as _mesh, lut as _lut, cube as _cube, ryb as _ryb   # standalone tests (sys.path)
-    from helpers import _safe_join, _safe_name
+    from helpers import _safe_join, _safe_name, temp_image_ref
 
 _LUT_SIZE = 33
 # Default mesh: columns anchored on the RYB wheel layout (engine OKLCh hues of
@@ -41,9 +41,9 @@ try:
     import folder_paths
 
     try:
-        from .helpers import node_id, preview_frames
+        from .helpers import preview_frames
     except ImportError:
-        from helpers import node_id, preview_frames
+        from helpers import preview_frames
 
     class NKDColorWarp(io.ComfyNode):
         @classmethod
@@ -68,80 +68,45 @@ try:
         def execute(cls, image, mesh, save_lut, lut_name, unique_id=None):
             np_img = image.cpu().numpy().astype(np.float64)  # (N,H,W,3)
             out = apply_mesh_to_batch(np_img, mesh, size=_LUT_SIZE)
-            if save_lut:
-                out_dir = folder_paths.get_output_directory()
-                path = _safe_join(out_dir, _safe_name(lut_name, "nkd_color_warp") + ".cube")
-                bake_cube(mesh, path, size=_LUT_SIZE)
-            _push_source(node_id(cls, unique_id), np_img)
             out_t = torch.from_numpy(out).to(image.device).to(image.dtype)
-            return io.NodeOutput(out_t, ui=ui.PreviewImage(preview_frames(out_t), cls=cls))
+            shown = ui.PreviewImage(preview_frames(out_t), cls=cls).as_dict()
+            shown.update(source_ui(np_img))
+            if save_lut:
+                # In output/, and named in `ui` so the browser can offer it for
+                # download: on a hosted server that is the only way to get it.
+                out_dir = folder_paths.get_output_directory()
+                name = _safe_name(lut_name, "nkd_color_warp") + ".cube"
+                bake_cube(mesh, _safe_join(out_dir, name), size=_LUT_SIZE)
+                shown["nkd_lut"] = [{"filename": name, "subfolder": "", "type": "output"}]
+            return io.NodeOutput(out_t, ui=shown)
 
 except Exception:  # not inside ComfyUI (e.g. running unit tests)
     NKDColorWarp = None
 
 
-# Last frame each node resolved, in insertion order (dict), so the oldest goes
-# first when it overflows. A few MB per entry at most — the frames are ≤1024px.
-_SOURCE_CACHE: dict = {}
-_SOURCE_CACHE_MAX = 8
+def source_ui(np_img) -> dict:
+    """The editor's backdrop, as `ui` items: the first frame (<=1024px, 8-bit) and a
+    16-bit companion (<=256px) for the viewer's scatter cloud, so strong warps don't
+    magnify quantization into streaks. PNG has no 16-bit RGB in PIL, so the companion
+    is stored as its high bytes beside its low bytes in one 8-bit image twice as wide.
 
-try:
-    from server import PromptServer as _PS
-    from aiohttp import web as _web
-
-    @_PS.instance.routes.get("/nkd/colorwarp/source")
-    async def _nkd_colorwarp_source(request):
-        """The frame this node last resolved, for the editor to open on.
-
-        Same payload as the websocket push. Needed because the push rides on
-        execution, and a node whose inputs did not change is served from the
-        executor's cache and never runs.
-        """
-        payload = _SOURCE_CACHE.get(request.rel_url.query.get("node_id", ""))
-        if payload is None:
-            return _web.Response(status=404, text="no frame for that node yet")
-        return _web.json_response(payload)
-except Exception:  # not inside ComfyUI (unit tests import this module bare)
-    pass
-
-
-def _push_source(unique_id, np_img):
-    if unique_id is None:
-        return
+    In `ui`, not a websocket push plus a route: ComfyUI sends `ui` again when the node
+    is served from cache, so a run after a page reload brings the frame back, and a
+    hosted service (Comfy Cloud) serves these files the same way it serves previews.
+    Never raises: a missing backdrop must not fail a render."""
     try:
-        from server import PromptServer
-        import base64
-        frame = np.clip(np_img[0], 0.0, 1.0)  # first frame, HWC (float)
-        # 16-bit companion (<=256 longest side, little-endian) for the viewer's
-        # scatter cloud: reconstructed from this instead of the 8-bit preview,
-        # so strong warps don't magnify quantization into streaks. The uint8
-        # frame below stays for the on-screen preview (displays are 8-bit).
+        frame = np.clip(np_img[0, ..., :3], 0.0, 1.0)  # first frame, HWC (float)
         sh, sw = frame.shape[:2]
         s_step = max(int(np.ceil(max(sh, sw) / 256)), 1)
         s16 = frame[::s_step, ::s_step]
-        s16_h, s16_w = s16.shape[:2]
-        s16_buf = (s16 * 65535.0 + 0.5).astype("<u2").tobytes()
-        h, w = frame.shape[:2]
-        longest = max(h, w)
+        q = (s16 * 65535.0 + 0.5).astype(np.uint16)
+        packed = np.concatenate([(q >> 8).astype(np.uint8), (q & 255).astype(np.uint8)], axis=1)
+        longest = max(sh, sw)
         if longest > 1024:
             step = int(np.ceil(longest / 1024))
             frame = frame[::step, ::step]
-            h, w = frame.shape[:2]
-        buf = (frame * 255.0 + 0.5).astype(np.uint8).tobytes()
-        payload = {
-            "node": str(unique_id),
-            "width": w, "height": h,
-            "data": base64.b64encode(buf).decode("ascii"),
-            "s16_width": s16_w, "s16_height": s16_h,
-            "scatter16": base64.b64encode(s16_buf).decode("ascii"),
-        }
-        # Keep it: the push only fires when this node actually executes, and
-        # ComfyUI skips it whenever nothing upstream changed — which is the
-        # normal state when you go to open the editor. The frontend fetches
-        # this over /nkd/colorwarp/source instead of forcing a re-run.
-        _SOURCE_CACHE[str(unique_id)] = payload
-        while len(_SOURCE_CACHE) > _SOURCE_CACHE_MAX:
-            _SOURCE_CACHE.pop(next(iter(_SOURCE_CACHE)))
-        PromptServer.instance.send_sync("nkd-colorwarp-source", payload)
+        view = (frame * 255.0 + 0.5).astype(np.uint8)
+        return {"nkd_cw_source": [temp_image_ref(view, "nkd_cw_source", compress_level=1)],
+                "nkd_cw_s16": [temp_image_ref(packed, "nkd_cw_s16", compress_level=1)]}
     except Exception:
-        pass  # a missing backdrop must never fail a render
+        return {}

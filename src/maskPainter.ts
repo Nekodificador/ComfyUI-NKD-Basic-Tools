@@ -2,7 +2,8 @@
  * 😺NKD Mask Painter — 😺NKD Paint's canvas in mask mode (paint.ts does the editing).
  *
  * This file is only what the node adds on top: what execute() sends back (a layer it baked
- * from the upstream mask, and the upstream mask itself for the combined display), Reseed,
+ * from the upstream mask, uploaded from here; a clear; the fingerprints the next run
+ * compares against; the upstream mask itself for the combined display), Reseed,
  * re-running on Clear, and the green node while it carries a mask.
  */
 import { app as comfyApp } from "../../scripts/app.js";
@@ -43,7 +44,17 @@ function setup(node: any) {
   const origExecuted = node.onExecuted;
   node.onExecuted = function (this: any, out: any) {
     origExecuted?.apply(this, arguments);
-    if (out?.nkd_layer) h.adopt(String(out.nkd_layer[0] ?? ""));
+    // Fingerprints of this run's image and upstream mask: the next run compares against
+    // them (on_image_change, Replace). On the node, so they travel with the workflow and
+    // the server keeps nothing between runs.
+    if (Array.isArray(out?.nkd_fp)) {
+      node.properties ??= {};
+      node.properties.nkd_image_fp = String(out.nkd_fp[0] ?? "");
+      node.properties.nkd_upstream_fp = String(out.nkd_fp[1] ?? "");
+    }
+    const bake: MediaRef | undefined = out?.nkd_bake?.[0];
+    if (bake) h.adoptFile(bake);
+    else if (out?.nkd_clear) h.adopt("");
     const ref: MediaRef | undefined = out?.nkd_upstream?.[0];
     if (!ref) { h.setUpstream(null); return; }
     const img = new Image();
